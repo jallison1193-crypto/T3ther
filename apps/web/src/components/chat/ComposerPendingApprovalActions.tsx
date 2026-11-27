@@ -1,4 +1,5 @@
 import {
+  type BotAllowRuleTarget,
   type ProviderApprovalDecision,
   type ProviderApprovalOption,
   type RuntimeRequestId,
@@ -6,6 +7,7 @@ import {
 import { msg, useGT, useMessages } from "gt-react";
 import { memo } from "react";
 import { EllipsisIcon, TriangleAlertIcon } from "lucide-react";
+import { formatBotAllowRuleTarget } from "~/bots/botAllowRuleCopy";
 import { Button, InlineButton } from "../ui/button";
 import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
 import { composerFloatingLayerProps } from "./composerEventScope";
@@ -18,6 +20,7 @@ interface ComposerPendingApprovalActionsProps {
   canRespond: boolean;
   disabled?: boolean;
   options?: ReadonlyArray<ProviderApprovalOption> | undefined;
+  botAllowRuleTarget?: BotAllowRuleTarget | undefined;
   onRespondToApproval: (
     requestId: RuntimeRequestId,
     decision: ProviderApprovalDecision,
@@ -47,25 +50,31 @@ export const ComposerPendingApprovalActions = memo(function ComposerPendingAppro
   canRespond,
   disabled = false,
   options = DEFAULT_APPROVAL_OPTIONS,
+  botAllowRuleTarget,
   onRespondToApproval,
 }: ComposerPendingApprovalActionsProps) {
   const gt = useGT();
   const m = useMessages();
   // Provider options carry server-authored labels; only the built-in defaults are translated.
   const optionLabel = (label: string) => (options === DEFAULT_APPROVAL_OPTIONS ? m(label) : label);
-  const primaryOptions = options.filter(
-    (option) => option.decision === "decline" || option.decision === "accept",
-  );
-  const moreOptions = options.filter(
-    (option) => option.decision !== "decline" && option.decision !== "accept",
-  );
+  const isBotRuleOption = (option: ProviderApprovalOption) =>
+    botAllowRuleTarget !== undefined && option.decision === "acceptAlways";
+  const isPrimary = (option: ProviderApprovalOption) =>
+    option.decision === "decline" || option.decision === "accept" || isBotRuleOption(option);
+  const primaryOptions = options.filter(isPrimary);
+  const moreOptions = options.filter((option) => !isPrimary(option));
+  const ruleDescription =
+    botAllowRuleTarget && primaryOptions.some(isBotRuleOption)
+      ? gt("Rule target · {target}", { target: formatBotAllowRuleTarget(botAllowRuleTarget, m) })
+      : undefined;
 
   return (
     <>
       {primaryOptions.map((option) => {
         const buttonProps = {
           disabled: disabled || isResponding || !canRespond,
-          "aria-description": option.warning,
+          "aria-description":
+            option.warning ?? (isBotRuleOption(option) ? ruleDescription : undefined),
           onClick: () => {
             if (!disabled && !isResponding && canRespond) {
               void onRespondToApproval(requestId, option.decision);
@@ -76,7 +85,7 @@ export const ComposerPendingApprovalActions = memo(function ComposerPendingAppro
           <>
             {option.warning ? <TriangleAlertIcon className="size-3 shrink-0" /> : null}
             <span className={presentation === "inline" ? "whitespace-normal" : "max-w-40 truncate"}>
-              {optionLabel(option.label)}
+              {isBotRuleOption(option) ? gt("Always allow") : optionLabel(option.label)}
             </span>
           </>
         );
@@ -105,6 +114,11 @@ export const ComposerPendingApprovalActions = memo(function ComposerPendingAppro
           button
         );
       })}
+      {ruleDescription ? (
+        <span className="basis-full whitespace-pre-wrap text-muted-foreground select-text wrap-anywhere">
+          {ruleDescription}
+        </span>
+      ) : null}
       {moreOptions.length > 0 ? (
         <Menu>
           <MenuTrigger

@@ -16,6 +16,7 @@ export const BOT_PAUSED_REASON = "This bot is paused";
 export const BOT_DAILY_RUN_LIMIT_REASON = "Daily run limit reached";
 export const BOT_DAILY_TOKEN_LIMIT_REASON = "Daily token limit reached";
 export const BOT_UNSUPPORTED_PROVIDER_REASON = "This provider is not supported for bots.";
+export const BOT_ALLOWED_BY_RULE_REASON = "Allowed by your rule";
 
 export const BotGateUnsupportedReasonCode = Schema.Literals([
   "no_approval_callback",
@@ -155,6 +156,21 @@ export const BotAllowRuleTarget = Schema.Union([
 ]);
 export type BotAllowRuleTarget = typeof BotAllowRuleTarget.Type;
 
+export function formatBotAllowRuleOptionLabel(target: BotAllowRuleTarget): string {
+  switch (target.kind) {
+    case "domain":
+      return `Always allow requests to ${target.domain}`;
+    case "tool_send":
+      return target.recipientScope === "exact"
+        ? `Always allow ${target.toolName} to ${target.recipient}`
+        : `Always allow ${target.toolName} to any recipient`;
+    case "shell_command":
+      return `Always allow command: ${target.command}`;
+    case "delete_in_bot_folder":
+      return `Always allow deleting ${target.relativePath} in bot folder`;
+  }
+}
+
 export function botAllowRuleTargetKey(target: BotAllowRuleTarget): string {
   switch (target.kind) {
     case "domain":
@@ -185,6 +201,23 @@ export function matchesBotAllowRuleTarget(
     return candidateTarget.kind === "tool_send" && ruleTarget.toolName === candidateTarget.toolName;
   }
   return botAllowRuleTargetKey(ruleTarget) === botAllowRuleTargetKey(candidateTarget);
+}
+
+export const BotAllowRuleId = TrimmedNonEmptyString.pipe(Schema.brand("BotAllowRuleId"));
+export type BotAllowRuleId = typeof BotAllowRuleId.Type;
+
+export const BotAllowRule = Schema.Struct({
+  id: BotAllowRuleId,
+  target: BotAllowRuleTarget,
+  createdAt: IsoDateTime,
+  lastUsedAt: Schema.optionalKey(IsoDateTime),
+});
+export type BotAllowRule = typeof BotAllowRule.Type;
+
+export function resolveBotAllowRules(
+  profile: { readonly allowRules?: ReadonlyArray<BotAllowRule> | undefined } | null | undefined,
+): ReadonlyArray<BotAllowRule> {
+  return profile?.allowRules ?? [];
 }
 
 export const BotLimitMode = Schema.Literals(["runs_and_tokens", "runs_only", "none"]);
@@ -254,6 +287,9 @@ export const BotProfile = Schema.Struct({
   limits: Schema.optionalKey(BotLimits),
   approvals: Schema.optionalKey(BotApprovalsMode),
   payments: Schema.optionalKey(BotPaymentsMode),
+  allowRules: Schema.optionalKey(Schema.Array(BotAllowRule)),
+  allowRuleGeneration: Schema.optionalKey(NonNegativeInt),
+  allowRuleRevocations: Schema.optionalKey(Schema.Record(Schema.String, NonNegativeInt)),
 });
 export type BotProfile = typeof BotProfile.Type;
 
@@ -278,6 +314,7 @@ export const BotRecord = Schema.Struct({
   limits: Schema.optionalKey(BotLimits),
   approvals: Schema.optionalKey(BotApprovalsMode),
   payments: Schema.optionalKey(BotPaymentsMode),
+  allowRules: Schema.optionalKey(Schema.Array(BotAllowRule)),
   workspaceRoot: TrimmedNonEmptyString,
   createdAt: IsoDateTime,
   updatedAt: IsoDateTime,
@@ -350,7 +387,17 @@ export type BotErrorReason = typeof BotErrorReason.Type;
 export class BotOperationError extends Schema.TaggedError<BotOperationError>()(
   "BotOperationError",
   {
-    operation: Schema.Literals(["list", "get", "getUsage", "create", "update", "delete", "run"]),
+    operation: Schema.Literals([
+      "list",
+      "get",
+      "getUsage",
+      "create",
+      "update",
+      "delete",
+      "run",
+      "removeAllowRule",
+      "clearAllowRules",
+    ]),
     reason: BotErrorReason,
     projectId: Schema.optional(ProjectId),
     detail: Schema.optional(Schema.String),

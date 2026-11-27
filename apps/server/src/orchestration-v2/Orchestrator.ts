@@ -24,10 +24,10 @@ import {
 } from "../sourceControl/threadPullRequests.ts";
 import {
   ORCHESTRATION_V2_WORKSPACE_PREPARATION_FAILURE_CODE,
+  BOT_ALLOWED_BY_RULE_REASON,
   type ChatAttachment,
   CommandId,
   type GuestMessageId,
-  isBotProject,
   isCompactionCommandMessage,
   isDeliveredProviderTurn,
   isOrchestrationV2WorkActive,
@@ -234,6 +234,9 @@ import {
 import { planThreadDeletion } from "./ThreadDeletion.ts";
 import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import * as ServerSettings from "../serverSettings.ts";
+import { BotRuleApproval, prepareBotRuntimeRequestResponse } from "../bots/BotAllowRules.ts";
+import { BackgroundBotApprovalDecline } from "../bots/botApprovalContext.ts";
+import { BOT_HELD_APPROVAL_OPTIONS } from "../bots/botActionPolicy.ts";
 
 const isMessageQuestionAnswer = Schema.is(
   Schema.Union([TrimmedNonEmptyString, Schema.NonEmptyArray(TrimmedNonEmptyString)]),
@@ -710,6 +713,7 @@ function commandThreadId(command: OrchestrationV2ServerCommand): ThreadId {
     case "queued-run.cancel":
     case "queued-run.edit":
     case "runtime-request.respond":
+    case "runtime-request.rule-used":
     case "runtime-request.delivery.fail":
     case "thread.user-input.dismiss":
     case "checkpoint.rollback":
@@ -11624,6 +11628,27 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           cause: `Runtime request ${command.requestId} was not found.`,
         });
       }
+      const approval = context.item?.type === "approval_request" ? context.item : undefined;
+      const backgroundDecline = yield* BackgroundBotApprovalDecline;
+      const now = yield* DateTime.now;
+      if (backgroundDecline !== undefined) {
+        const thread = yield* projectionStore
+          .getThread(command.threadId)
+          .pipe(mapDispatchError(command));
+        if (
+          command.decision !== "decline" ||
+          thread.deletedAt !== null ||
+          thread.projectId !== backgroundDecline ||
+          approval === undefined ||
+          approval.botBackgroundApproval !== undefined ||
+          approval.status !== "waiting"
+        )
+          return yield* new OrchestratorDispatchError({
+            commandId: command.commandId,
+            commandType: command.type,
+            cause: "This background bot approval is no longer waiting.",
+          });
+      }
       if (runtimeRequest.status !== "pending") {
         return yield* new OrchestratorDispatchError({
           commandId: command.commandId,
@@ -11651,19 +11676,6 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           commandType: command.type,
           cause: "Feedback requires a live approval that supports it and a decline decision.",
         });
-      }
-      if (command.decision === "acceptForSession" || command.decision === "acceptAlways") {
-        const thread = yield* projectionStore
-          .getThread(command.threadId)
-          .pipe(mapDispatchError(command));
-        const settings = yield* serverSettings.getSettings.pipe(Effect.orDie);
-        if (isBotProject(settings, thread.projectId)) {
-          return yield* new OrchestratorDispatchError({
-            commandId: command.commandId,
-            commandType: command.type,
-            cause: "Bots only support approving once or declining.",
-          });
-        }
       }
       const providerSessionId =
         runtimeRequest.responseCapability.type === "live"
@@ -11695,6 +11707,36 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           cause: `Provider session ${providerSessionId} was not found.`,
         });
       }
+      const botApproval =
+        command.decision === "acceptForSession" || command.decision === "acceptAlways"
+          ? yield* prepareBotRuntimeRequestResponse({
+              commandId: command.commandId,
+              threadId: command.threadId,
+              decision: command.decision,
+              runtimeRequest,
+              approvalNode: context.node,
+              approvalItem: context.item,
+              providerSession,
+            }).pipe(
+              Effect.provideService(ProjectionStoreV2, projectionStore),
+              Effect.provideService(ProjectStore.ProjectStoreV2, projects),
+              Effect.provideService(ServerSettings.ServerSettingsService, serverSettings),
+              Effect.provideService(FileSystem.FileSystem, fileSystem),
+              Effect.provideService(Path.Path, path),
+              mapDispatchError(command),
+            )
+          : undefined;
+      const grant = botApproval?.grant;
+      const grantEffect: PendingOrchestrationEffectV2 | undefined =
+        grant === undefined
+          ? undefined
+          : {
+              id: `effect:${command.commandId}:bot-allow-rule.grant:${command.requestId}`,
+              commandId: command.commandId,
+              threadId: command.threadId,
+              request: { type: "bot-allow-rule.grant", ...grant, createdAt: now },
+            };
+      const providerDecision = botApproval?.providerDecision ?? command.decision;
       let answers = command.answers;
       if (runtimeRequest.kind === "user_input" && answers !== undefined) {
         const decoded = yield* decodeUserInputAnswers(answers).pipe(mapDispatchError(command));
@@ -11790,7 +11832,6 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         }
       }
 
-      const now = yield* DateTime.now;
       const resolvedRequest = {
         ...runtimeRequest,
         status: "resolved" as const,
@@ -11998,22 +12039,78 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           });
         }
       }
-      yield* Ref.update(effects, (existing) => [
-        ...existing,
+      const responseEffectId = `effect:${command.commandId}:runtime-request.respond:${command.requestId}`;
+      const ruleApproval = yield* BotRuleApproval;
+      const responseEffects: Array<PendingOrchestrationEffectV2> = [
+        ...(grantEffect === undefined ? [] : [grantEffect]),
         {
-          id: `effect:${command.commandId}:runtime-request.respond:${command.requestId}`,
+          id: responseEffectId,
           commandId: command.commandId,
           threadId: command.threadId,
           request: {
             type: "runtime-request.respond",
             providerSessionId,
             requestId: command.requestId,
-            ...(command.decision === undefined ? {} : { decision: command.decision }),
+            ...(providerDecision === undefined ? {} : { decision: providerDecision }),
             ...(command.feedback === undefined ? {} : { feedback: command.feedback }),
             ...(answers === undefined ? {} : { answers }),
           },
         } satisfies PendingOrchestrationEffectV2,
-      ]);
+      ];
+      if (ruleApproval !== undefined && command.decision === "accept") {
+        responseEffects.push({
+          id: `effect:${command.commandId}:bot-allow-rule.used:${command.requestId}`,
+          commandId: command.commandId,
+          threadId: command.threadId,
+          request: {
+            type: "bot-allow-rule.used",
+            ...ruleApproval,
+            requestId: command.requestId,
+            responseEffectId,
+          },
+        });
+      }
+      yield* Ref.update(effects, (existing) => [...existing, ...responseEffects]);
+    },
+  );
+
+  const dispatchRuntimeRequestRuleUsed = Effect.fn("Orchestrator.dispatchRuntimeRequestRuleUsed")(
+    function* (
+      command: Extract<
+        OrchestrationV2InternalCommand,
+        { readonly type: "runtime-request.rule-used" }
+      >,
+      events: Ref.Ref<Array<OrchestrationV2DomainEvent>>,
+    ) {
+      const { request, item } = yield* projectionStore
+        .getRuntimeResponseContext(command.threadId, command.requestId)
+        .pipe(mapDispatchError(command));
+      if (
+        request?.status !== "resolved" ||
+        request.decision !== "accept" ||
+        item?.type !== "approval_request"
+      )
+        return;
+      const now = yield* DateTime.now;
+      const { fullAccessOverride: _stripped, ...approval } = item;
+      yield* emit(
+        events,
+        command,
+      )({
+        type: "turn-item.updated",
+        threadId: command.threadId,
+        ...(item.runId === null ? {} : { runId: item.runId }),
+        ...(item.nodeId === null ? {} : { nodeId: item.nodeId }),
+        occurredAt: now,
+        payload: {
+          ...approval,
+          reason: BOT_ALLOWED_BY_RULE_REASON,
+          botAllowRuleId: command.ruleId,
+          botAllowRuleTarget: command.target,
+          options: [...BOT_HELD_APPROVAL_OPTIONS],
+          updatedAt: now,
+        },
+      });
     },
   );
 
@@ -16460,6 +16557,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         break;
       case "runtime-request.delivery.fail":
         yield* dispatchRuntimeRequestDeliveryFail(command, events);
+        break;
+      case "runtime-request.rule-used":
+        yield* dispatchRuntimeRequestRuleUsed(command, events);
         break;
       case "thread.background-work.settle":
         yield* dispatchBackgroundWorkSettle(command, events, effects);

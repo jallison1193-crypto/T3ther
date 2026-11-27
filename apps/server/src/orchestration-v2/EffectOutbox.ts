@@ -1,4 +1,6 @@
 import {
+  BotAllowRuleId,
+  BotAllowRuleTarget,
   CheckpointId,
   CheckpointScopeId,
   CommandId,
@@ -6,6 +8,7 @@ import {
   ModelSelection,
   NodeId,
   NonNegativeInt,
+  ProjectId,
   ProviderSessionId,
   RunAttemptId,
   ProviderApprovalDecision,
@@ -94,6 +97,23 @@ export const OrchestrationEffectRequestV2 = Schema.Union([
     ),
   }),
   Schema.Struct({
+    type: Schema.Literal("bot-allow-rule.grant"),
+    projectId: ProjectId,
+    target: BotAllowRuleTarget,
+    ruleId: BotAllowRuleId,
+    createdAt: Schema.DateTimeUtcFromString,
+    generation: Schema.optionalKey(NonNegativeInt),
+    targetRevocations: Schema.optionalKey(NonNegativeInt),
+  }),
+  Schema.Struct({
+    type: Schema.Literal("bot-allow-rule.used"),
+    projectId: ProjectId,
+    target: BotAllowRuleTarget,
+    ruleId: BotAllowRuleId,
+    requestId: RuntimeRequestId,
+    responseEffectId: Schema.String,
+  }),
+  Schema.Struct({
     type: Schema.Literal("runtime-request.respond"),
     providerSessionId: ProviderSessionId,
     requestId: RuntimeRequestId,
@@ -147,6 +167,8 @@ export type OrchestrationEffectRequestV2 = typeof OrchestrationEffectRequestV2.T
 export const REPLAY_SAFE_EFFECT_TYPES_AFTER_PROCESS_LOSS = [
   "provider-runtime.continue",
   "provider-session.detach",
+  "bot-allow-rule.grant",
+  "bot-allow-rule.used",
   "provider-thread.rollback",
   "checkpoint.capture",
   "scheduled-tasks.cleanup",
@@ -769,6 +791,15 @@ export const layer: Layer.Layer<EffectOutboxV2, never, SqlClient.SqlClient> = La
             FROM orchestration_v2_effect_outbox
             WHERE status IN ('succeeded', 'cancelled')
               AND completed_at < ${cutoff}
+              AND NOT (
+                effect_type = 'runtime-request.respond'
+                AND EXISTS (
+                  SELECT 1 FROM orchestration_v2_effect_outbox AS audit
+                  WHERE audit.command_id = orchestration_v2_effect_outbox.command_id
+                    AND audit.effect_type = 'bot-allow-rule.used'
+                    AND audit.status IN ('pending', 'running')
+                )
+              )
               AND NOT (
                 effect_type = 'provider-runtime.continue'
                 AND EXISTS (

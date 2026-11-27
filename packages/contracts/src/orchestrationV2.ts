@@ -48,6 +48,7 @@ import {
   TurnItemId,
 } from "./baseSchemas.ts";
 import { AuthMcpClientAccess } from "./auth.ts";
+import { BotAllowRuleId, BotAllowRuleTarget } from "./bot.ts";
 import { ChatAttachment } from "./chatAttachment.ts";
 import { ThreadGuestShare } from "./guestShare.ts";
 import { StoredThreadTags, ThreadTag } from "./threadTags.ts";
@@ -1418,6 +1419,10 @@ export function isQueuedProviderThreadPlaceholder(
   );
 }
 
+const BotBackgroundApproval = Schema.Struct({
+  action: Schema.optionalKey(Schema.Struct({ itemId: TurnItemId, fingerprint: Schema.String })),
+});
+
 export const OrchestrationV2RuntimeRequest = Schema.Struct({
   id: RuntimeRequestId,
   nodeId: NodeId,
@@ -2023,6 +2028,9 @@ export const OrchestrationV2TurnItem = Schema.Union([
     appName: Schema.optional(Schema.String),
     pushHooks: Schema.optional(ProviderApprovalPushHooks),
     options: Schema.optional(Schema.Array(ProviderApprovalOption)),
+    botAllowRuleTarget: Schema.optionalKey(BotAllowRuleTarget),
+    botAllowRuleId: Schema.optionalKey(BotAllowRuleId),
+    botBackgroundApproval: Schema.optionalKey(BotBackgroundApproval),
   }),
   Schema.Struct({
     ...OrchestrationV2TurnItemBaseFields,
@@ -2925,6 +2933,9 @@ export const OrchestrationV2TurnItemJson = Schema.Union([
     appName: Schema.optional(Schema.String),
     pushHooks: Schema.optional(ProviderApprovalPushHooks),
     options: Schema.optional(Schema.Array(ProviderApprovalOption)),
+    botAllowRuleTarget: Schema.optionalKey(BotAllowRuleTarget),
+    botAllowRuleId: Schema.optionalKey(BotAllowRuleId),
+    botBackgroundApproval: Schema.optionalKey(BotBackgroundApproval),
   }),
   Schema.Struct({
     ...OrchestrationV2TurnItemJsonBaseFields,
@@ -4005,6 +4016,14 @@ const OrchestrationV2InternalCommand = Schema.Union([
     commandId: CommandId,
     threadId: ThreadId,
     requestId: RuntimeRequestId,
+  }),
+  Schema.Struct({
+    type: Schema.Literal("runtime-request.rule-used"),
+    commandId: CommandId,
+    threadId: ThreadId,
+    requestId: RuntimeRequestId,
+    ruleId: BotAllowRuleId,
+    target: BotAllowRuleTarget,
   }),
   /** The provider did not confirm a Stop of this turn in time. */
   Schema.Struct({

@@ -624,9 +624,17 @@ export function LiveWorkEntryTimelineRow({
   const threadLabel = threadReadLabel(label, row.entry, threadTarget, m);
 
   const item = row.entry.projectedItem?.item;
-  const pendingApproval =
-    item?.type === "approval_request" ? ctx.pendingApprovals.get(item.requestId) : undefined;
-  if (pendingApproval) return <TimelinePendingApprovalRow approval={pendingApproval} />;
+  if (item?.type === "approval_request") {
+    const pendingApproval = ctx.pendingApprovals.get(item.requestId);
+    if (pendingApproval) {
+      return (
+        <TimelinePendingApprovalRow
+          approval={pendingApproval}
+          botAllowRuleTarget={item.botAllowRuleTarget}
+        />
+      );
+    }
+  }
 
   const failed = workEntryDisplayIndicatesToolFailure(row.entry);
   const thoughtLine =

@@ -45,7 +45,7 @@ import * as Schema from "effect/Schema";
 import * as Rpc from "effect/rpc/Rpc";
 import * as RpcGroup from "effect/rpc/RpcGroup";
 import * as RpcMiddleware from "effect/rpc/RpcMiddleware";
-import { IsoDateTime, NonNegativeInt, TrimmedNonEmptyString } from "./baseSchemas.ts";
+import { IsoDateTime, NonNegativeInt, ProjectId, TrimmedNonEmptyString } from "./baseSchemas.ts";
 import { SecretSourceCheckResult } from "./settingsSecretValue.ts";
 import { SecretReference } from "./secretReference.ts";
 import {
@@ -88,6 +88,7 @@ import {
 } from "./acpRegistry.ts";
 import { ExternalLauncherError, LaunchEditorInput } from "./editor.ts";
 import {
+  BotAllowRuleId,
   BotCreateInput,
   BotDeleteInput,
   BotDeleteResult,
@@ -747,6 +748,8 @@ export const WS_METHODS = {
   botsCreate: "bots.create",
   botsUpdate: "bots.update",
   botsDelete: "bots.delete",
+  botsRemoveAllowRule: "bots.removeAllowRule",
+  botsClearAllowRules: "bots.clearAllowRules",
   botsRun: "bots.run",
 
   cloudGetRelayClientStatus: "cloud.getRelayClientStatus",
@@ -2713,6 +2716,18 @@ const WsBotsDeleteRpc = Rpc.make(WS_METHODS.botsDelete, {
   error: Schema.Union([BotOperationError, EnvironmentAuthorizationError]),
 });
 
+const WsBotsRemoveAllowRuleRpc = Rpc.make(WS_METHODS.botsRemoveAllowRule, {
+  payload: Schema.Struct({ projectId: ProjectId, ruleId: BotAllowRuleId }),
+  success: Schema.Struct({ removed: Schema.Boolean }),
+  error: Schema.Union([BotOperationError, EnvironmentAuthorizationError]),
+});
+
+const WsBotsClearAllowRulesRpc = Rpc.make(WS_METHODS.botsClearAllowRules, {
+  payload: Schema.Struct({ projectId: Schema.optional(ProjectId) }),
+  success: Schema.Struct({ removedCount: NonNegativeInt }),
+  error: Schema.Union([BotOperationError, EnvironmentAuthorizationError]),
+});
+
 const WsBotsRunRpc = Rpc.make(WS_METHODS.botsRun, {
   payload: BotRunInput,
   success: BotRunResult,
@@ -2857,6 +2872,8 @@ export const WsRpcGroup = RpcGroup.make(
   WsBotsCreateRpc,
   WsBotsUpdateRpc,
   WsBotsDeleteRpc,
+  WsBotsRemoveAllowRuleRpc,
+  WsBotsClearAllowRulesRpc,
   WsBotsRunRpc,
   WsServerReportClientActivityRpc,
   WsCloudGetRelayClientStatusRpc,

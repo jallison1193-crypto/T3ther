@@ -1,4 +1,5 @@
 import {
+  type BotAllowRuleId,
   type BotCreateInput,
   type BotDeleteResult,
   type BotLimits,
@@ -17,6 +18,7 @@ import {
   type ServerSettings,
   isBotPaused,
   isBotProject,
+  resolveBotAllowRules,
   resolveBotApprovalsMode,
   resolveBotGateCapability,
   resolveBotLimits,
@@ -38,6 +40,7 @@ import * as ProjectService from "../project/ProjectService.ts";
 import * as ProviderInstanceRegistry from "../provider/ProviderInstanceRegistry.ts";
 import * as ScheduledTaskService from "../scheduledTasks/ScheduledTaskService.ts";
 import * as ServerSettingsService from "../serverSettings.ts";
+import { clearBotAllowRules, removeBotAllowRule } from "./BotAllowRules.ts";
 import {
   localDayStartUtc,
   makeBotGateResolver,
@@ -88,6 +91,7 @@ function normalizeBotLimits(limits: BotLimits): BotLimits {
 function toBotRecord(project: Project, settings: ServerSettings): BotRecord {
   const overrides = settings.projectSettingsOverrides[project.id];
   const resolvedLimits = resolveBotLimits(overrides?.bot);
+  const allowRules = resolveBotAllowRules(overrides?.bot);
   return {
     projectId: project.id,
     name: project.title,
@@ -101,6 +105,7 @@ function toBotRecord(project: Project, settings: ServerSettings): BotRecord {
     },
     approvals: resolveBotApprovalsMode(overrides?.bot),
     payments: resolveBotPaymentsMode(overrides?.bot),
+    ...(allowRules.length > 0 ? { allowRules } : {}),
     workspaceRoot: project.workspaceRoot,
     createdAt: project.createdAt,
     updatedAt: project.updatedAt,
@@ -119,6 +124,15 @@ export class BotService extends Context.Service<
     readonly triggerBlock: (projectId: ProjectId) => Effect.Effect<string | undefined>;
     /** Starts a run by hand. Refused for every reason a trigger is, daily limits included. */
     readonly run: (input: BotRunInput) => Effect.Effect<BotRunResult, BotOperationError>;
+    /** Removes a single remembered approval rule from one bot. */
+    readonly removeAllowRule: (input: {
+      readonly projectId: ProjectId;
+      readonly ruleId: BotAllowRuleId;
+    }) => Effect.Effect<{ readonly removed: boolean }, BotOperationError>;
+    /** Clears remembered approval rules for one bot, or across all bots when `projectId` is omitted. */
+    readonly clearAllowRules: (input?: {
+      readonly projectId?: ProjectId | undefined;
+    }) => Effect.Effect<{ readonly removedCount: number }, BotOperationError>;
   }
 >()("t3/bots/BotService") {}
 
@@ -138,10 +152,7 @@ const make = Effect.gen(function* () {
 
   const resolveBotGate = makeBotGateResolver(providerInstancesOption);
 
-  const readSettings = (
-    operation: "list" | "get" | "getUsage" | "create" | "update" | "delete" | "run",
-    projectId?: ProjectId,
-  ) =>
+  const readSettings = (operation: BotOperationError["operation"], projectId?: ProjectId) =>
     serverSettings.getSettings.pipe(
       Effect.mapError(
         (cause) =>
@@ -170,7 +181,7 @@ const make = Effect.gen(function* () {
         );
 
   const loadBotProject = Effect.fn("BotService.loadBotProject")(function* (
-    operation: "get" | "getUsage" | "update" | "delete" | "run",
+    operation: BotOperationError["operation"],
     projectId: ProjectId,
     settings: ServerSettings,
   ) {
@@ -679,6 +690,46 @@ const make = Effect.gen(function* () {
     return { projectId, threadId: launched.threadId };
   });
 
+  const removeAllowRule: BotService["Service"]["removeAllowRule"] = Effect.fn(
+    "BotService.removeAllowRule",
+  )(function* (input) {
+    const settings = yield* readSettings("removeAllowRule", input.projectId);
+    yield* loadBotProject("removeAllowRule", input.projectId, settings);
+    return yield* removeBotAllowRule(input).pipe(
+      Effect.provideService(ServerSettingsService.ServerSettingsService, serverSettings),
+      Effect.mapError(
+        (cause) =>
+          new BotOperationError({
+            operation: "removeAllowRule",
+            reason: "settings_failed",
+            projectId: input.projectId,
+            cause,
+          }),
+      ),
+    );
+  });
+
+  const clearAllowRules: BotService["Service"]["clearAllowRules"] = Effect.fn(
+    "BotService.clearAllowRules",
+  )(function* (input) {
+    if (input?.projectId !== undefined) {
+      const settings = yield* readSettings("clearAllowRules", input.projectId);
+      yield* loadBotProject("clearAllowRules", input.projectId, settings);
+    }
+    return yield* clearBotAllowRules(input).pipe(
+      Effect.provideService(ServerSettingsService.ServerSettingsService, serverSettings),
+      Effect.mapError(
+        (cause) =>
+          new BotOperationError({
+            operation: "clearAllowRules",
+            reason: "settings_failed",
+            ...(input?.projectId === undefined ? {} : { projectId: input.projectId }),
+            cause,
+          }),
+      ),
+    );
+  });
+
   return BotService.of({
     list,
     get,
@@ -688,6 +739,8 @@ const make = Effect.gen(function* () {
     delete: deleteBot,
     triggerBlock,
     run,
+    removeAllowRule,
+    clearAllowRules,
   });
 });
 

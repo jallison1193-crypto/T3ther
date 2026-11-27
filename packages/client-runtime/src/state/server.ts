@@ -2125,6 +2125,18 @@ export function createServerEnvironmentAtoms<R, E>(
       scheduler: configScheduler,
       concurrency: configConcurrency,
     }),
+    removeBotAllowRule: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:bots:remove-allow-rule",
+      tag: WS_METHODS.botsRemoveAllowRule,
+      scheduler: configScheduler,
+      concurrency: configConcurrency,
+    }),
+    clearBotAllowRules: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:bots:clear-allow-rules",
+      tag: WS_METHODS.botsClearAllowRules,
+      scheduler: configScheduler,
+      concurrency: configConcurrency,
+    }),
     // Off the config lane, like scheduled-task run-now: a slow launch must not stall settings.
     runBot: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:server:bots:run",

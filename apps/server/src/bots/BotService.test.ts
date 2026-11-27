@@ -6,6 +6,7 @@ import {
   BOT_DAILY_TOKEN_LIMIT_REASON,
   BOT_PAUSED_REASON,
   BOTS_DISABLED_REASON,
+  BotAllowRuleId,
   botGateUnsupportedFallbackReason,
   BotProfile,
   DEFAULT_BOT_LIMITS,
@@ -37,6 +38,7 @@ import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as ScheduledTaskService from "../scheduledTasks/ScheduledTaskService.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as BotService from "./BotService.ts";
+import { grantBotAllowRule } from "./BotAllowRules.ts";
 import { localDayStartUtc, resolveBotTriggerBlock } from "./botUsage.ts";
 
 const EPOCH_ISO = "2026-10-01T12:00:00.000Z";
@@ -799,5 +801,94 @@ describe("BotService", () => {
         (yield* settings.getSettings).projectSettingsOverrides[defaultBot.projectId]?.bot,
       ).toEqual({ paused: true });
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect(
+    "preserves allowRules across bot updates and supports targeted removal and per-bot / all-bot clearing",
+    () =>
+      Effect.gen(function* () {
+        const { service, settings, ordinaryProjectId } = yield* makeHarness();
+
+        const botA = yield* service.create({ name: "Bot A", goal: "Initial goal" });
+        const botB = yield* service.create({ name: "Bot B", goal: "Other goal" });
+
+        const grantedA1 = yield* grantBotAllowRule({
+          projectId: botA.projectId,
+          target: { kind: "domain", domain: "api.example.com" },
+          id: BotAllowRuleId.make("rule-a1"),
+        }).pipe(Effect.provideService(ServerSettings.ServerSettingsService, settings));
+        const grantedA2 = yield* grantBotAllowRule({
+          projectId: botA.projectId,
+          target: {
+            kind: "tool_send",
+            toolName: "slack_send_message",
+            recipientScope: "exact",
+            recipient: "#team-updates",
+          },
+          id: BotAllowRuleId.make("rule-a2"),
+        }).pipe(Effect.provideService(ServerSettings.ServerSettingsService, settings));
+        const grantedB1 = yield* grantBotAllowRule({
+          projectId: botB.projectId,
+          target: { kind: "domain", domain: "docs.example.com" },
+          id: BotAllowRuleId.make("rule-b1"),
+        }).pipe(Effect.provideService(ServerSettings.ServerSettingsService, settings));
+
+        // Editing goal, paused, limits, approvals, and payments preserves all allow rules.
+        const updatedA = yield* service.update({
+          projectId: botA.projectId,
+          goal: "Edited goal",
+          paused: true,
+          limits: { mode: "runs_only", runsPerDay: 5 },
+          approvals: "provider",
+          payments: "ask",
+        });
+        expect(updatedA.allowRules).toEqual([grantedA1.rule, grantedA2.rule]);
+        expect((yield* service.get(botA.projectId)).allowRules).toEqual([
+          grantedA1.rule,
+          grantedA2.rule,
+        ]);
+
+        // Targeted removal removes only the specified rule from Bot A.
+        expect(
+          yield* service.removeAllowRule({
+            projectId: botA.projectId,
+            ruleId: grantedA1.rule.id,
+          }),
+        ).toEqual({ removed: true });
+        expect(
+          yield* service.removeAllowRule({
+            projectId: botA.projectId,
+            ruleId: grantedA1.rule.id,
+          }),
+        ).toEqual({ removed: false });
+        expect((yield* service.get(botA.projectId)).allowRules).toEqual([grantedA2.rule]);
+        expect((yield* service.get(botB.projectId)).allowRules).toEqual([grantedB1.rule]);
+
+        // Rejects ordinary projects and missing ids.
+        const notABot = yield* service
+          .removeAllowRule({ projectId: ordinaryProjectId, ruleId: grantedA2.rule.id })
+          .pipe(Effect.flip);
+        expect(notABot.reason).toBe("not_a_bot");
+
+        // Clearing one bot leaves other bots intact and omits empty allowRules.
+        expect(yield* service.clearAllowRules({ projectId: botA.projectId })).toEqual({
+          removedCount: 1,
+        });
+        expect((yield* service.get(botA.projectId)).allowRules).toBeUndefined();
+        expect(
+          (yield* settings.getSettings).projectSettingsOverrides[botA.projectId]?.bot?.allowRules,
+        ).toBeUndefined();
+        expect((yield* service.get(botB.projectId)).allowRules).toEqual([grantedB1.rule]);
+
+        // Clearing all bots removes remaining rules across every bot.
+        yield* grantBotAllowRule({
+          projectId: botA.projectId,
+          target: { kind: "domain", domain: "status.example.com" },
+          id: BotAllowRuleId.make("rule-a3"),
+        }).pipe(Effect.provideService(ServerSettings.ServerSettingsService, settings));
+        expect(yield* service.clearAllowRules()).toEqual({ removedCount: 2 });
+        expect((yield* service.get(botA.projectId)).allowRules).toBeUndefined();
+        expect((yield* service.get(botB.projectId)).allowRules).toBeUndefined();
+      }).pipe(Effect.scoped, Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
   );
 });

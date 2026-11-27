@@ -1,4 +1,5 @@
 import {
+  BotAllowRuleId,
   MessageId,
   RuntimeRequestId,
   CheckpointId,
@@ -20,7 +21,10 @@ import {
   type OrchestrationV2TurnItem,
 } from "@t3tools/contracts";
 import type { ThreadRuntimeSummary } from "@t3tools/client-runtime/state/shell";
-import { deriveMessagesTimelineRows } from "./components/chat/MessagesTimeline.logic";
+import {
+  deriveMessagesTimelineRows,
+  workEntryDisplayLabel,
+} from "./components/chat/MessagesTimeline.logic";
 import * as DateTime from "effect/DateTime";
 import { describe, expect, it } from "vite-plus/test";
 
@@ -1273,6 +1277,27 @@ describe("native provider presentation in the v2 timeline", () => {
         "incremental projection",
       )
       .toEqual(expectedMessageIds);
+  });
+
+  it("keeps the saved rule reason visible when a bot approval also has a title and prompt", () => {
+    const [entry] = deriveTimelineEntriesFromVisibleTurnItems({
+      visibleTurnItems: [
+        visible({
+          ...base,
+          type: "approval_request",
+          title: "Command approval",
+          requestId: RuntimeRequestId.make("bot-approval"),
+          requestKind: "command",
+          prompt: "Allow pwd?",
+          botAllowRuleId: BotAllowRuleId.make("remember-pwd"),
+          botAllowRuleTarget: { kind: "shell_command", command: "pwd" },
+        }),
+      ],
+      optimisticMessages: [],
+    });
+    if (entry?.kind !== "work") throw new Error("Expected an approval work entry");
+    expect(workEntryDisplayLabel(entry.entry, undefined)).toBe("Allowed by your rule");
+    expect(entry.entry.detail).toBe("Allow pwd?");
   });
 
   it("excludes checkpoint-only work from the timeline", () => {

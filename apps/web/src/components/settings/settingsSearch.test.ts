@@ -131,6 +131,10 @@ describe("searchSettings", () => {
       id: "bots-list",
       to: "/settings/bots",
     });
+    expect(searchSettings("bot allow rules")[0]).toMatchObject({
+      id: "bot-allow-rules",
+      to: "/settings/bots",
+    });
     expect(movedSettingsPath("/settings/general", "bots-enabled")).toBe("/settings/bots");
   });
 

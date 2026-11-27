@@ -1,93 +1,116 @@
 import {
+  type BotAllowRuleTarget,
   CommandId,
   EventId,
   type OrchestrationV2DomainEvent,
-  type OrchestrationV2TurnItem,
+  type OrchestrationV2ProviderSession,
+  type ProviderApprovalOption,
+  ProjectId,
   type RuntimeRequestId,
   type ThreadId,
+  botAllowRuleTargetsEqual,
   isBotProject,
+  resolveBotAllowRules,
   resolveBotPaymentsMode,
 } from "@t3tools/contracts";
 import * as KeyedLock from "@t3tools/shared/KeyedLock";
+import { stableStringify } from "@t3tools/shared/relaySigning";
 import * as Context from "effect/Context";
+import * as Digest from "effect/crypto/Digest";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
+import * as Hex from "effect/encoding/Hex";
+import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
+import * as Path from "effect/Path";
 import type * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 
 import * as EventSink from "../orchestration-v2/EventSink.ts";
 import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
+import * as ProjectStore from "../orchestration-v2/ProjectStore.ts";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
 import { forkParked } from "../serverActivation.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import {
-  BOT_HELD_APPROVAL_OPTIONS,
   BOT_PAY_BLOCKED_FEEDBACK,
-  type BotActionRequest,
   botHeldApprovalReason,
-  classifyBotAction,
+  isShellToolName,
 } from "./botActionPolicy.ts";
+import {
+  approvalOptionsEqual,
+  botHeldApprovalOptionsForTarget,
+  findMatchingBotAllowRule,
+  BotRuleApproval,
+} from "./BotAllowRules.ts";
+import { deriveBotAllowRuleTarget } from "./botAllowRuleTarget.ts";
+import {
+  type ApprovalTurnItem,
+  BackgroundBotApprovalDecline,
+  botApprovalActionFilter,
+  type ResolvedBotApprovalContext,
+  classifyResolvedBotApprovalContext,
+  isApprovalRuntimeRequestKind,
+  resolveBotApprovalContext,
+} from "./botApprovalContext.ts";
 import { formatBotPaymentHeldReason } from "./botPaymentDetails.ts";
 
-type ApprovalTurnItem = Extract<OrchestrationV2TurnItem, { readonly type: "approval_request" }>;
-
-function isAlreadyHeld(item: ApprovalTurnItem, expectedReason: string): boolean {
+function isAlreadyHeld(
+  item: ApprovalTurnItem,
+  expectedReason: string,
+  expectedOptions: ReadonlyArray<ProviderApprovalOption>,
+  expectedTarget: BotAllowRuleTarget | null,
+): boolean {
   if (item.reason !== expectedReason) return false;
   if (item.fullAccessOverride !== undefined) return false;
-  if (item.options === undefined || item.options.length !== BOT_HELD_APPROVAL_OPTIONS.length) {
+  if (item.botAllowRuleId !== undefined) return false;
+  if (expectedTarget === null) {
+    if (item.botAllowRuleTarget !== undefined) return false;
+  } else if (
+    item.botAllowRuleTarget === undefined ||
+    !botAllowRuleTargetsEqual(item.botAllowRuleTarget, expectedTarget)
+  ) {
     return false;
   }
-  return item.options.every(
-    (option, index) =>
-      option.decision === BOT_HELD_APPROVAL_OPTIONS[index]?.decision &&
-      option.label === BOT_HELD_APPROVAL_OPTIONS[index]?.label,
-  );
+  return approvalOptionsEqual(item.options, expectedOptions);
 }
 
-function extractSiblingActionDetails(input: {
-  readonly approvalItem: ApprovalTurnItem;
-  readonly parentNodeId: string | null | undefined;
-  readonly turnItems: ReadonlyArray<OrchestrationV2TurnItem>;
-}): Pick<BotActionRequest, "toolName" | "command" | "fileChanges"> & {
-  readonly toolInput?: unknown;
-} {
-  const nativeId = input.approvalItem.nativeItemRef?.nativeId;
-  const siblings = input.turnItems.filter((candidate) => {
-    if (candidate.id === input.approvalItem.id) return false;
-    if (input.parentNodeId != null && candidate.nodeId === input.parentNodeId) return true;
-    return nativeId !== undefined && candidate.nativeItemRef?.nativeId === nativeId;
-  });
-
-  let toolName: string | undefined;
-  let toolInput: unknown;
-  let command: string | undefined;
-  let fileChanges: BotActionRequest["fileChanges"];
-
-  for (const sibling of siblings) {
-    if (sibling.type === "dynamic_tool" && sibling.toolName !== null) {
-      toolName = sibling.toolName;
-      toolInput = sibling.input;
-    } else if (sibling.type === "web_search" && sibling.title !== null) {
-      toolName ??= sibling.title;
-    } else if (sibling.type === "command_execution" && sibling.input.trim().length > 0) {
-      command = sibling.input;
-    } else if (sibling.type === "file_change" && sibling.changes !== undefined) {
-      fileChanges = sibling.changes;
-    }
+function backgroundApprovalAction(
+  approval: ApprovalTurnItem,
+  context: ResolvedBotApprovalContext,
+  session: OrchestrationV2ProviderSession | undefined,
+  digest: Digest.Digest["Service"],
+) {
+  const tool = context.associatedTool;
+  // Projected shell and file summaries can omit effective cwd, arguments or other inputs.
+  if (
+    context.ambiguous ||
+    context.uncertain ||
+    session === undefined ||
+    tool?.toolName === undefined ||
+    tool.toolSource?.kind === "browser" ||
+    tool.toolSource?.kind === "computer" ||
+    context.action.toolName === undefined ||
+    isShellToolName(context.action.toolName) ||
+    tool.input === undefined
+  ) {
+    return Effect.undefined;
   }
-
-  return { toolName, toolInput, command, fileChanges };
-}
-
-function isApprovalRuntimeRequestKind(kind: string): boolean {
-  return (
-    kind === "command" ||
-    kind === "file-read" ||
-    kind === "file-change" ||
-    kind === "mcp-elicitation" ||
-    kind === "permission"
+  const serialized = Option.liftThrowable(stableStringify)([
+    session.providerInstanceId,
+    session.cwd,
+    approval.requestKind,
+    approval.appName,
+    tool.toolSource?.key,
+    tool.toolName,
+    tool.input,
+  ]);
+  if (Option.isNone(serialized)) return Effect.undefined;
+  return digest.digest(Digest.sha256, new TextEncoder().encode(serialized.value)).pipe(
+    Effect.map((hash) => ({ itemId: tool.id, fingerprint: Hex.encode(hash) })),
+    Effect.orElseSucceed(() => undefined),
   );
 }
 
@@ -118,9 +141,30 @@ export class BotActionGateReactor extends Context.Service<
 const make = Effect.gen(function* () {
   const engine = yield* Orchestrator.OrchestratorV2;
   const projections = yield* ProjectionStore.ProjectionStoreV2;
+  const projects = yield* ProjectStore.ProjectStoreV2;
   const eventSink = yield* EventSink.EventSinkV2;
   const serverSettings = yield* ServerSettings.ServerSettingsService;
+  const fileSystem = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
   const random = yield* SecureRandom.SecureRandom;
+  const digest = yield* Digest.Digest;
+
+  const holds = yield* KeyedLock.make<ProjectId>();
+  const approvalKey = (threadId: ThreadId, requestId: RuntimeRequestId) =>
+    JSON.stringify([threadId, requestId]);
+
+  const decline = (threadId: ThreadId, requestId: RuntimeRequestId, projectId: ProjectId) =>
+    engine
+      .dispatch({
+        type: "runtime-request.respond",
+        commandId: CommandId.make(
+          `server:bot-approval:duplicate:${approvalKey(threadId, requestId)}`,
+        ),
+        threadId,
+        requestId,
+        decision: "decline",
+      })
+      .pipe(Effect.provideService(BackgroundBotApprovalDecline, projectId));
 
   const handle: BotActionGateReactor["Service"]["handle"] = Effect.fnUntraced(
     function* (event) {
@@ -146,95 +190,184 @@ const make = Effect.gen(function* () {
         return;
       }
       // Wait for the matching approval_request turn item (Claude emits runtime-request before turn-item).
-      if (item === undefined || item.type !== "approval_request") {
+      if (
+        item?.type !== "approval_request" ||
+        item.status !== "waiting" ||
+        item.botBackgroundApproval !== undefined
+      ) {
         return;
       }
 
-      const { turnItems } = yield* projections.getThreadRecords(event.threadId, ["turnItems"]);
-      const sibling = extractSiblingActionDetails({
+      const [{ turnItems }, projectOption] = yield* Effect.all([
+        projections.getThreadRecords(event.threadId, ["turnItems"], botApprovalActionFilter(item)),
+        projects.get(thread.projectId).pipe(Effect.orElseSucceed(() => Option.none())),
+      ]);
+      const botFolder =
+        Option.isSome(projectOption) && projectOption.value.deletedAt === null
+          ? projectOption.value.workspaceRoot
+          : undefined;
+      const approvalContext = resolveBotApprovalContext({
         approvalItem: item,
-        parentNodeId: context.node?.parentNodeId,
+        approvalNode: context.node,
         turnItems,
+        botFolder,
+        sessionCwd: context.session?.cwd,
       });
 
-      const classification = classifyBotAction({
-        kind: item.requestKind,
-        toolName: sibling.toolName,
-        command: sibling.command,
-        prompt: item.prompt,
-        appName: item.appName,
-        fileChanges: sibling.fileChanges,
-      });
-
+      const classification = classifyResolvedBotApprovalContext(approvalContext);
       const commandId = CommandId.make(`server:bot-action-gate:${event.threadId}:${request.id}`);
 
-      if (classification.decision === "allow") {
-        yield* engine.dispatch({
-          type: "runtime-request.respond",
-          commandId,
-          threadId: event.threadId,
-          requestId: request.id,
-          decision: "accept",
-        });
-        return;
-      }
+      const background =
+        item.runId !== null &&
+        request.responseCapability.type === "live" &&
+        (yield* projections.isScheduledBotRun(event.threadId, item.runId));
+      const action = background
+        ? yield* backgroundApprovalAction(item, approvalContext, context.session, digest)
+        : undefined;
+      const resolve = Effect.gen(function* () {
+        if (background) {
+          const current = yield* projections.getRuntimeResponseContext(event.threadId, requestId);
+          if (
+            current.request?.status !== "pending" ||
+            current.request.responseCapability.type !== "live" ||
+            current.item?.type !== "approval_request" ||
+            current.item.status !== "waiting" ||
+            current.item.botBackgroundApproval !== undefined
+          ) {
+            return;
+          }
+          if (
+            action !== undefined &&
+            (yield* projections.hasMatchingBackgroundBotApproval(
+              thread.projectId,
+              action.fingerprint,
+            ))
+          ) {
+            yield* decline(event.threadId, requestId, thread.projectId);
+            return;
+          }
+        }
 
-      const paymentsMode = resolveBotPaymentsMode(
-        settings.projectSettingsOverrides[thread.projectId]?.bot,
-      );
-      const holdAsPayment =
-        classification.decision === "block" &&
-        classification.category === "pay" &&
-        paymentsMode === "ask";
-
-      if (classification.decision === "block" && !holdAsPayment) {
-        const supportsFeedback =
-          request.responseCapability.type === "live" &&
-          request.responseCapability.supportsFeedback === true;
-        yield* engine.dispatch({
-          type: "runtime-request.respond",
-          commandId,
-          threadId: event.threadId,
-          requestId: request.id,
-          decision: "decline",
-          ...(supportsFeedback ? { feedback: BOT_PAY_BLOCKED_FEEDBACK } : {}),
-        });
-        return;
-      }
-
-      // `ask` (and `pay` under payments=ask): leave pending for the user, label why it was held, and restrict to Approve once / Decline.
-      const reason = holdAsPayment
-        ? formatBotPaymentHeldReason({
-            command: sibling.command,
-            prompt: item.prompt,
-            toolName: sibling.toolName,
-            toolInput: sibling.toolInput,
-          })
-        : botHeldApprovalReason(classification.category);
-      if (isAlreadyHeld(item, reason)) return;
-
-      const now = yield* DateTime.now;
-      const eventId = EventId.make(yield* random.uuidV4());
-      const { fullAccessOverride: _stripped, ...restItem } = item;
-      const updatedItem: ApprovalTurnItem = {
-        ...restItem,
-        reason,
-        options: [...BOT_HELD_APPROVAL_OPTIONS],
-        updatedAt: now,
-      };
-      yield* eventSink.write({
-        events: [
-          {
-            id: eventId,
-            type: "turn-item.updated",
+        if (classification.decision === "allow") {
+          yield* engine.dispatch({
+            type: "runtime-request.respond",
+            commandId,
             threadId: event.threadId,
-            ...(item.runId === null ? {} : { runId: item.runId }),
-            ...(item.nodeId === null ? {} : { nodeId: item.nodeId }),
-            occurredAt: now,
-            payload: updatedItem,
-          },
-        ],
+            requestId: request.id,
+            decision: "accept",
+          });
+          return;
+        }
+
+        const botProfile = settings.projectSettingsOverrides[thread.projectId]?.bot;
+        const paymentsMode = resolveBotPaymentsMode(botProfile);
+        const holdAsPayment =
+          classification.decision === "block" &&
+          classification.category === "pay" &&
+          paymentsMode === "ask";
+
+        if (classification.decision === "block" && !holdAsPayment) {
+          const supportsFeedback =
+            request.responseCapability.type === "live" &&
+            request.responseCapability.supportsFeedback === true;
+          yield* engine.dispatch({
+            type: "runtime-request.respond",
+            commandId,
+            threadId: event.threadId,
+            requestId: request.id,
+            decision: "decline",
+            ...(supportsFeedback ? { feedback: BOT_PAY_BLOCKED_FEEDBACK } : {}),
+          });
+          return;
+        }
+
+        const derivedTarget =
+          holdAsPayment ||
+          botFolder === undefined ||
+          request.responseCapability.type !== "live" ||
+          approvalContext.ambiguous ||
+          approvalContext.uncertain ||
+          approvalContext.targetInput === null
+            ? null
+            : yield* deriveBotAllowRuleTarget(approvalContext.targetInput).pipe(
+                Effect.provideService(FileSystem.FileSystem, fileSystem),
+                Effect.provideService(Path.Path, path),
+              );
+
+        if (derivedTarget !== null) {
+          const accepted = yield* serverSettings.withSettingsSnapshot((latestSettings) => {
+            if (!latestSettings.botsEnabled || !isBotProject(latestSettings, thread.projectId)) {
+              return Effect.succeed(false);
+            }
+            const rule = findMatchingBotAllowRule(
+              resolveBotAllowRules(latestSettings.projectSettingsOverrides[thread.projectId]?.bot),
+              derivedTarget,
+            );
+            if (rule === undefined) return Effect.succeed(false);
+            return engine
+              .dispatch({
+                type: "runtime-request.respond",
+                commandId,
+                threadId: event.threadId,
+                requestId: request.id,
+                decision: "accept",
+              })
+              .pipe(
+                Effect.provideService(BotRuleApproval, {
+                  projectId: thread.projectId,
+                  ruleId: rule.id,
+                  target: derivedTarget,
+                }),
+                Effect.as(true),
+              );
+          });
+          if (accepted) return;
+        }
+
+        // `ask` (and `pay` under payments=ask): leave pending for the user with exact server options.
+        const reason = holdAsPayment
+          ? formatBotPaymentHeldReason({
+              command: approvalContext.action.command,
+              prompt: item.prompt,
+              toolName: approvalContext.action.toolName,
+              toolInput: approvalContext.toolInput,
+            })
+          : botHeldApprovalReason(classification.category);
+        const expectedOptions = botHeldApprovalOptionsForTarget(derivedTarget);
+        if (!background && isAlreadyHeld(item, reason, expectedOptions, derivedTarget)) return;
+
+        const now = yield* DateTime.now;
+        const eventId = EventId.make(yield* random.uuidV4());
+        const {
+          fullAccessOverride: _strippedOverride,
+          botAllowRuleTarget: _strippedTarget,
+          botAllowRuleId: _strippedRuleId,
+          ...restItem
+        } = item;
+        const updatedItem: ApprovalTurnItem = {
+          ...restItem,
+          reason,
+          options: [...expectedOptions],
+          ...(derivedTarget === null ? {} : { botAllowRuleTarget: derivedTarget }),
+          ...(background ? { botBackgroundApproval: action === undefined ? {} : { action } } : {}),
+          updatedAt: now,
+        };
+        yield* eventSink.writeIfTurnItemUnchanged({
+          expected: item,
+          events: [
+            {
+              id: eventId,
+              type: "turn-item.updated",
+              threadId: event.threadId,
+              ...(item.runId === null ? {} : { runId: item.runId }),
+              ...(item.nodeId === null ? {} : { nodeId: item.nodeId }),
+              occurredAt: now,
+              payload: updatedItem,
+            },
+          ],
+        });
       });
+      yield* background ? holds.withLock(thread.projectId, resolve) : resolve;
     },
     (effect, event) =>
       effect.pipe(
@@ -252,11 +385,14 @@ const make = Effect.gen(function* () {
     function* () {
       const threadReactions = yield* KeyedLock.makeRunner<ThreadId>();
       yield* forkParked(
-        Stream.runForEach(engine.streamDomainEvents, (event) =>
-          requestIdFromEvent(event) === null
-            ? Effect.void
-            : threadReactions.run(event.threadId, handle(event)),
-        ).pipe(
+        Effect.gen(function* () {
+          const latest = yield* eventSink.latestSequence();
+          yield* Stream.runForEach(eventSink.stream({ afterSequence: latest }), ({ event }) =>
+            requestIdFromEvent(event) === null
+              ? Effect.void
+              : threadReactions.run(event.threadId, handle(event)),
+          );
+        }).pipe(
           Effect.catchCause((cause) =>
             Effect.logWarning("bot action gate event stream failed", { cause }),
           ),

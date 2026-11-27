@@ -585,6 +585,12 @@ export const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("bots list manage pause resume triggers schedule webhook")],
   },
   {
+    id: "bot-allow-rules",
+    title: msg("Bot allow rules"),
+    to: "/settings/bots",
+    searchTerms: [msg("bot permissions approvals always allow revoke remove clear rules")],
+  },
+  {
     id: "bot-default-model",
     title: msg("Default model for new bots"),
     to: "/settings/bots",

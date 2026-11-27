@@ -4,6 +4,7 @@ import {
   ProviderUserInputAnswers,
   RuntimeRequestId,
   ThreadId,
+  isBotProject,
 } from "@t3tools/contracts";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -11,6 +12,7 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
+import * as ServerSettings from "../serverSettings.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
 import * as ProviderSessionManager from "./ProviderSessionManager.ts";
 
@@ -73,10 +75,33 @@ export const layer: Layer.Layer<
   Effect.gen(function* () {
     const projections = yield* ProjectionStore.ProjectionStoreV2;
     const sessions = yield* ProviderSessionManager.ProviderSessionManagerV2;
+    const serverSettingsOption = yield* Effect.serviceOption(ServerSettings.ServerSettingsService);
 
     return RuntimeRequestServiceV2.of({
       respond: Effect.fn("RuntimeRequestService.respond")(
         function* (input) {
+          if (input.decision === "acceptAlways" || input.decision === "acceptForSession") {
+            const activeSettingsOption = Option.isSome(serverSettingsOption)
+              ? serverSettingsOption
+              : yield* Effect.serviceOption(ServerSettings.ServerSettingsService);
+            if (Option.isSome(activeSettingsOption)) {
+              const [thread, settings] = yield* Effect.all([
+                projections.getThread(input.threadId),
+                activeSettingsOption.value.getSettings,
+              ]);
+              if (isBotProject(settings, thread.projectId)) {
+                return yield* new RuntimeRequestResponseExecutionError({
+                  reason: "unexpected-failure",
+                  threadId: input.threadId,
+                  providerSessionId: input.providerSessionId,
+                  requestId: input.requestId,
+                  cause: new Error(
+                    "Bots never send session-wide or permanent approval decisions to providers.",
+                  ),
+                });
+              }
+            }
+          }
           const request = yield* projections.getRuntimeRequest(input.threadId, input.requestId);
           if (request === undefined) {
             return yield* new RuntimeRequestResponseExecutionError({

@@ -22,7 +22,9 @@ import {
   type ProjectsSidebarGroupInput,
   type ProjectsSidebarThread,
 } from "../components/sidebar/ProjectsSidebar.logic";
+import { m } from "../i18n/messages";
 import { deriveProviderInstanceEntries } from "../providerInstances";
+import { formatBotAllowRuleTarget } from "./botAllowRuleCopy";
 import {
   botSettingsSelectionKeyFromSearch,
   deriveBotSidebarEntries,
@@ -46,6 +48,26 @@ import {
   resolveFirstSupportedBotModelSelection,
   shouldBlockBotNavigation,
 } from "./bots.logic";
+
+it("distinguishes exact and any-recipient bot rules without changing the tool name", () => {
+  expect(
+    formatBotAllowRuleTarget(
+      {
+        kind: "tool_send",
+        recipientScope: "exact",
+        toolName: "slack_send_message",
+        recipient: "#team-updates",
+      },
+      m,
+    ),
+  ).toBe("slack_send_message to #team-updates");
+  expect(
+    formatBotAllowRuleTarget(
+      { kind: "tool_send", recipientScope: "any", toolName: "slack_send_message" },
+      m,
+    ),
+  ).toBe("slack_send_message to any recipient");
+});
 
 const ENV_LOCAL = EnvironmentId.make("env-local");
 const ORDINARY_PROJECT = ProjectId.make("project-ordinary");

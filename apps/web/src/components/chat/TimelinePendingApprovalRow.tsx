@@ -4,13 +4,14 @@ import {
   PUSH_HOOKS_APPROVAL_LABEL,
   PUSH_HOOKS_APPROVAL_QUESTION,
 } from "@t3tools/client-runtime/state/thread-requests";
+import type { BotAllowRuleTarget } from "@t3tools/contracts";
 import { msg, T, useMessages } from "gt-react";
 import { ShieldIcon } from "lucide-react";
 import { memo, use } from "react";
 import { type PendingApproval } from "../../session-logic";
 import { InlineButton } from "../ui/button";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
-import { ApprovalText } from "./ApprovalText";
+import { ApprovalRequestText } from "./ApprovalText";
 import { ComposerPendingApprovalActions } from "./ComposerPendingApprovalActions";
 import { PushHooksApprovalDetails } from "./PushHooksApprovalDetails";
 import { ToolActivityIconView, type WorkEntryIconName } from "./TimelineToolActivityIcon";
@@ -46,10 +47,18 @@ const APPROVAL_PRESENTATION = {
 
 export const TimelinePendingApprovalRow = memo(function TimelinePendingApprovalRow({
   approval,
+  botAllowRuleTarget,
 }: {
   approval: PendingApproval;
+  botAllowRuleTarget?: BotAllowRuleTarget | undefined;
 }) {
-  const { respondingRequestIds, canOperateThread, onRespondToApproval } = use(TimelineRowCtx);
+  const {
+    respondingRequestIds,
+    canOperateThread,
+    onRespondToApproval,
+    activeThreadEnvironmentId,
+    turnItemSource,
+  } = use(TimelineRowCtx);
   const m = useMessages();
   const presentation = APPROVAL_PRESENTATION[approval.requestKind];
   // T3 Code's own question reads as the app asking: a plain sentence, then what it names.
@@ -76,8 +85,11 @@ export const TimelinePendingApprovalRow = memo(function TimelinePendingApprovalR
             {m(PUSH_HOOKS_APPROVAL_QUESTION)}
           </span>
         ) : (
-          <ApprovalText
-            text={approval.detail || m(presentation.label)}
+          <ApprovalRequestText
+            approval={approval}
+            environmentId={activeThreadEnvironmentId}
+            source={turnItemSource?.detail}
+            fallback={m(presentation.label)}
             label={m(presentation.detailLabel)}
           />
         )
@@ -110,6 +122,7 @@ export const TimelinePendingApprovalRow = memo(function TimelinePendingApprovalR
                     isResponding={respondingRequestIds.includes(approval.requestId)}
                     canRespond={canRespond}
                     options={approval.options}
+                    botAllowRuleTarget={botAllowRuleTarget}
                     onRespondToApproval={onRespondToApproval}
                   />
                 </>

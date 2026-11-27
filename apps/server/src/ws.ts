@@ -2584,6 +2584,8 @@ export const layerWsRpc = (
           Effect.annotateCurrentSpan({ "bot.project_id": input.projectId }).pipe(
             Effect.andThen(bots.delete(input.projectId)),
           ),
+        [WS_METHODS.botsRemoveAllowRule]: (input) => bots.removeAllowRule(input),
+        [WS_METHODS.botsClearAllowRules]: (input) => bots.clearAllowRules(input),
         [WS_METHODS.botsRun]: (input) =>
           Effect.annotateCurrentSpan({ "bot.project_id": input.projectId }).pipe(
             Effect.andThen(bots.run(input)),

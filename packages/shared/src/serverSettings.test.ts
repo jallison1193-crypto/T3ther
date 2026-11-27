@@ -1,4 +1,5 @@
 import {
+  BotAllowRuleId,
   DEFAULT_SERVER_SETTINGS,
   ProjectId,
   ProviderDriverKind,
@@ -655,6 +656,71 @@ describe("serverSettings helpers", () => {
       newWorktreesStartFromOrigin: true,
       providerInstances: {},
     });
+  });
+
+  it("preserves bot allowRules across stale client writes and ignores allowRules in generic patches", () => {
+    const botProjectId = ProjectId.make("project-bot");
+    const ordinaryProjectId = ProjectId.make("project-ordinary");
+    const savedRule = {
+      id: BotAllowRuleId.make("rule-1"),
+      target: { kind: "domain" as const, domain: "api.example.com" },
+      createdAt: "2026-11-27T10:00:00.000Z",
+    };
+    const forgedRule = {
+      id: BotAllowRuleId.make("rule-forged"),
+      target: { kind: "domain" as const, domain: "evil.example.com" },
+      createdAt: "2026-11-27T10:05:00.000Z",
+    };
+    const current = {
+      ...DEFAULT_SERVER_SETTINGS,
+      projectSettingsOverrides: {
+        [botProjectId]: {
+          projectInstructions: "Old goal",
+          bot: { paused: false, allowRules: [savedRule] },
+        },
+      },
+    };
+
+    // Stale client updating project override without `bot` keeps stored bot + allowRules.
+    const withoutBot = applyServerSettingsPatch(current, {
+      projectSettingsOverrides: {
+        [botProjectId]: { projectInstructions: "New goal" },
+      },
+    });
+    expect(withoutBot.projectSettingsOverrides[botProjectId]?.bot?.allowRules).toEqual([savedRule]);
+
+    // Stale client replacing `bot` profile without `allowRules` still preserves stored rules.
+    const staleBotReplace = applyServerSettingsPatch(withoutBot, {
+      projectSettingsOverrides: {
+        [botProjectId]: { bot: { paused: true } },
+      },
+    });
+    expect(staleBotReplace.projectSettingsOverrides[botProjectId]?.bot).toEqual({
+      paused: true,
+      allowRules: [savedRule],
+    });
+
+    // Generic settings patch cannot forge, replace, or clear allowRules on bots or ordinary projects.
+    const forgedAttempt = applyServerSettingsPatch(staleBotReplace, {
+      projectSettingsOverrides: {
+        [botProjectId]: { bot: { paused: false, allowRules: [forgedRule] } },
+        [ordinaryProjectId]: { bot: { allowRules: [forgedRule] } },
+      },
+    });
+    expect(forgedAttempt.projectSettingsOverrides[botProjectId]?.bot).toEqual({
+      paused: false,
+      allowRules: [savedRule],
+    });
+    expect(forgedAttempt.projectSettingsOverrides[ordinaryProjectId]?.bot).toEqual({});
+
+    const clearAttempt = applyServerSettingsPatch(forgedAttempt, {
+      projectSettingsOverrides: {
+        [botProjectId]: { bot: { paused: false, allowRules: [] } },
+      },
+    });
+    expect(clearAttempt.projectSettingsOverrides[botProjectId]?.bot?.allowRules).toEqual([
+      savedRule,
+    ]);
   });
 
   it("upserts and removes usageLimitSources per entry so concurrent edits cannot clobber", () => {

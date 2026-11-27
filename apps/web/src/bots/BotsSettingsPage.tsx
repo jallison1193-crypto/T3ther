@@ -60,6 +60,7 @@ import { useEnvironmentQuery } from "~/state/query";
 import { EMPTY_SERVER_PROVIDERS, serverEnvironment } from "~/state/server";
 import { useEnvironmentsWithScope } from "~/state/session";
 import { useAtomCommand } from "~/state/use-atom-command";
+import { AllBotAllowRulesSettings } from "./BotAllowRulesSettings";
 import { BotLimitModeSelect, BotLimitNumberInputs } from "./BotLimitsControls";
 import { BotModelPicker } from "./BotModelPicker";
 import { BotSettingsPanel } from "./BotSettingsPanel";
@@ -452,6 +453,8 @@ export function BotsSettingsPage({
           />
         </SettingsRow>
       </SettingsSection>
+
+      <AllBotAllowRulesSettings environments={loadedEnvironments} />
 
       <SettingsSection
         {...setting("bots-list")}

@@ -5,12 +5,14 @@ import type {
   OrchestrationV2ThreadProjection,
   OrchestrationV2RuntimeRequest,
   OrchestrationV2UserInputQuestion,
+  BotAllowRuleTarget,
   ProviderApprovalFullAccessOverride,
   ProviderApprovalOption,
   ProviderApprovalPushHooks,
   ProviderApprovalDecision,
   ProviderRequestKind,
   RuntimeRequestId,
+  TurnItemId,
 } from "@t3tools/contracts";
 import { Atom } from "effect/reactivity";
 import { parseThreadKey, threadKey } from "./entities.ts";
@@ -18,7 +20,11 @@ import { getProjectionArrayReplacementIndex } from "./orchestrationV2Projection.
 import type { EnvironmentThreadShell } from "./models.ts";
 import * as DateTime from "effect/DateTime";
 import type { AtomCommandResult } from "./runtime.ts";
-import type { ThreadStructure, ThreadStructureVisibleTurnItem } from "./models.ts";
+import type {
+  ThreadStructure,
+  ThreadStructureTurnItem,
+  ThreadStructureVisibleTurnItem,
+} from "./models.ts";
 import { mFallback, msg } from "gt-i18n";
 import type { MFunctionType } from "gt-i18n/types";
 
@@ -57,14 +63,31 @@ export interface ThreadPendingApproval {
   readonly requestKind: ProviderRequestKind;
   readonly createdAt: string;
   readonly detail?: string;
+  readonly toolDetail?: { readonly threadId: ThreadId; readonly itemId: TurnItemId };
   readonly reason?: string;
   readonly fullAccessOverride?: ProviderApprovalFullAccessOverride;
   readonly appName?: string;
   /** Set when T3 Code itself asks to run a repository's push hooks; `detail` is the same in one sentence. */
   readonly pushHooks?: ProviderApprovalPushHooks;
   readonly options?: ReadonlyArray<ProviderApprovalOption>;
+  readonly botAllowRuleTarget?: BotAllowRuleTarget;
   readonly responseCapability: "live" | "not_resumable";
   readonly supportsFeedback?: boolean;
+}
+
+export function approvalToolDetailText(item: ThreadStructureTurnItem | null | undefined) {
+  if (item?.type !== "dynamic_tool" || item.input === undefined || !item.toolName) return undefined;
+  if (
+    typeof item.input === "object" &&
+    item.input !== null &&
+    "truncated" in item.input &&
+    item.input.truncated === true &&
+    "summary" in item.input
+  ) {
+    return undefined;
+  }
+  const input = typeof item.input === "string" ? item.input : JSON.stringify(item.input, null, 2);
+  return `${item.toolName}\n${input}`;
 }
 
 export interface ApprovalTextPart {
@@ -526,11 +549,25 @@ export function derivePendingThreadRequests(
     const item = projection.turnItems.findLast(
       (candidate) => candidate.type === "approval_request" && candidate.requestId === request.id,
     );
+    const actionItemId =
+      item?.type === "approval_request" ? item.botBackgroundApproval?.action?.itemId : undefined;
+    const tool =
+      actionItemId === undefined
+        ? undefined
+        : projection.turnItems.find((candidate) => candidate.id === actionItemId);
+    const detail =
+      approvalToolDetailText(tool) ?? (item?.type === "approval_request" ? item.prompt : undefined);
     approvals.push({
       requestId: request.id,
       requestKind: request.kind,
       createdAt: DateTime.formatIso(request.createdAt),
-      ...(item?.type === "approval_request" && item.prompt ? { detail: item.prompt } : {}),
+      ...(detail ? { detail } : {}),
+      ...(item?.type === "approval_request" && item.botAllowRuleTarget
+        ? { botAllowRuleTarget: item.botAllowRuleTarget }
+        : {}),
+      ...(item && actionItemId !== undefined
+        ? { toolDetail: { threadId: item.threadId, itemId: actionItemId } }
+        : {}),
       ...(item?.type === "approval_request" && item.reason ? { reason: item.reason } : {}),
       ...(item?.type === "approval_request" && item.fullAccessOverride
         ? { fullAccessOverride: item.fullAccessOverride }

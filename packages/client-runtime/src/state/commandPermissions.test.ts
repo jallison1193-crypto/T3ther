@@ -165,6 +165,8 @@ describe("command permissions", () => {
     { method: WS_METHODS.botsCreate, scope: AuthSettingsWriteScope },
     { method: WS_METHODS.botsUpdate, scope: AuthSettingsWriteScope },
     { method: WS_METHODS.botsDelete, scope: AuthSettingsWriteScope },
+    { method: WS_METHODS.botsRemoveAllowRule, scope: AuthSettingsWriteScope },
+    { method: WS_METHODS.botsClearAllowRules, scope: AuthSettingsWriteScope },
     { method: WS_METHODS.serverReclaimDatabaseSpace, scope: AuthEnvironmentMaintainScope },
     { method: WS_METHODS.workspaceAddTaskFolderRepository, scope: AuthSourceControlWriteScope },
     { method: WS_METHODS.providerMcpSignInStart, scope: AuthProvidersManageScope },

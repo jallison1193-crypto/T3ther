@@ -339,11 +339,17 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
     setExpanded(next);
   };
   const failureItem = workEntry.projectedItem?.item;
-  const pendingApproval =
-    failureItem?.type === "approval_request"
-      ? ctx.pendingApprovals.get(failureItem.requestId)
-      : undefined;
-  if (pendingApproval) return <TimelinePendingApprovalRow approval={pendingApproval} />;
+  if (failureItem?.type === "approval_request") {
+    const pendingApproval = ctx.pendingApprovals.get(failureItem.requestId);
+    if (pendingApproval) {
+      return (
+        <TimelinePendingApprovalRow
+          approval={pendingApproval}
+          botAllowRuleTarget={failureItem.botAllowRuleTarget}
+        />
+      );
+    }
+  }
   if (failureItem?.type === "error" && failureItem.status === "failed") {
     const warning = failureItem.failure.class === "usage_limit";
     const resetAt = failureItem.failure.resetAt;

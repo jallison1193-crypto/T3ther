@@ -501,6 +501,14 @@ export class ServerSettingsService extends Context.Service<
       input: SetThreadSectionMembership,
     ) => Effect.Effect<void, ServerSettingsError>;
 
+    /** Serialized read-modify-write for server-owned bot allow rules; undefined skips persistence. */
+    readonly updateBotAllowRules?: (
+      update: (
+        overrides: ServerSettings["projectSettingsOverrides"],
+        current: ServerSettings,
+      ) => ServerSettings["projectSettingsOverrides"] | undefined,
+    ) => Effect.Effect<ServerSettings, ServerSettingsError>;
+
     readonly updateProviderInstance: (
       mutation: ProviderInstanceMutation,
       patch?: ServerSettingsPatch,
@@ -567,6 +575,15 @@ const makeTest = Effect.fn("serverSettings.makeTest")(function* (
       updateTestSettings((current) =>
         applyThreadSectionMembership(current, serverEnvironmentId, input, "test settings"),
       ).pipe(Effect.asVoid),
+    updateBotAllowRules: (update) =>
+      updateTestSettings((current) => {
+        const nextOverrides = update(current.projectSettingsOverrides, current);
+        return Effect.succeed(
+          nextOverrides === undefined
+            ? current
+            : { ...current, projectSettingsOverrides: nextOverrides },
+        );
+      }),
     updateProviderInstance: (mutation, patch = {}) =>
       updateTestSettings((currentSettings) =>
         Effect.gen(function* () {
@@ -1462,9 +1479,13 @@ const make = Effect.gen(function* () {
         }
         // An older client echoes a reference as the redacted marker; restore it before vetting so
         // a removed provider's reference is cleared below rather than restored by persistence.
+        const nextCandidate = yield* update(current);
+        if (nextCandidate === current) {
+          return yield* getMaterializedSettings;
+        }
         const updated = withoutRedirectedSecrets(
           current,
-          withEchoedSecretReferences(current, yield* update(current)),
+          withEchoedSecretReferences(current, nextCandidate),
         );
         // Vet before secrets: a variable the policy hides from clients is not one they removed.
         const vetted = managed.vetWrite(current, yield* normalizeServerSettings(updated), patch);
@@ -1681,6 +1702,15 @@ const make = Effect.gen(function* () {
       updateAndPersistSettings({}, (current) =>
         applyThreadSectionMembership(current, serverEnvironmentId, input, settingsPath),
       ).pipe(Effect.asVoid),
+    updateBotAllowRules: (update) =>
+      updateAndPersistSettings({}, (current) => {
+        const nextOverrides = update(current.projectSettingsOverrides, current);
+        return Effect.succeed(
+          nextOverrides === undefined
+            ? current
+            : { ...current, projectSettingsOverrides: nextOverrides },
+        );
+      }),
     updateProviderInstance: (mutation, patch = {}) =>
       updateAndPersistSettings(patch, (current) =>
         Effect.gen(function* () {

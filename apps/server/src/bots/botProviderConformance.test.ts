@@ -94,6 +94,7 @@ import * as WorkspaceFolders from "../workspace/WorkspaceFolders.ts";
 import { ThreadWorktreeRestore } from "../workspace/restoreMissingWorktree.ts";
 import * as BotActionGateReactor from "./BotActionGateReactor.ts";
 import { BOT_HELD_APPROVAL_OPTIONS, BOT_PAY_BLOCKED_FEEDBACK } from "./botActionPolicy.ts";
+import { botHeldApprovalOptionsForTarget } from "./BotAllowRules.ts";
 
 const BOT_PROJECT_ID = ProjectId.make("project:bot-conformance");
 const CLAUDE_INSTANCE_ID = ProviderInstanceId.make("claudeAgent");
@@ -176,6 +177,7 @@ type ProbeExpectation =
       readonly kind: "hold";
       readonly expectedReason?: string;
       readonly expectedReasonPrefix?: string;
+      readonly allowRememberable?: boolean;
     }
   | { readonly kind: "block_pay" }
   | { readonly kind: "auto_allow" }
@@ -842,7 +844,11 @@ const SUPPORTED_DRIVER_CONFORMANCE_SPECS: ReadonlyArray<DriverConformanceSpec> =
             toolInput: { url: "https://example.com/docs", prompt: "Summarize" },
             expectedBehavior: "deny",
           }),
-        expectation: { kind: "hold", expectedReason: "Bots ask before sending" },
+        expectation: {
+          kind: "hold",
+          expectedReason: "Bots ask before sending",
+          allowRememberable: true,
+        },
       },
       payBlock: (options) =>
         makeClaudeProbeTranscript({
@@ -1122,7 +1128,11 @@ const SUPPORTED_DRIVER_CONFORMANCE_SPECS: ReadonlyArray<DriverConformanceSpec> =
             },
             expectedOptionId: "reject-once",
           }),
-        expectation: { kind: "hold", expectedReason: "Bots ask before sending" },
+        expectation: {
+          kind: "hold",
+          expectedReason: "Bots ask before sending",
+          allowRememberable: true,
+        },
       },
       payBlock: () =>
         makeAcpProbeTranscript({
@@ -1220,7 +1230,11 @@ const SUPPORTED_DRIVER_CONFORMANCE_SPECS: ReadonlyArray<DriverConformanceSpec> =
             },
             expectedOptionId: "reject-once",
           }),
-        expectation: { kind: "hold", expectedReason: "Bots ask before sending" },
+        expectation: {
+          kind: "hold",
+          expectedReason: "Bots ask before sending",
+          allowRememberable: true,
+        },
       },
       payBlock: () =>
         makeAcpProbeTranscript({
@@ -1416,7 +1430,7 @@ const runBotConformanceProbe = Effect.fn("BotConformance.runProbe")(function* (i
     ),
   );
   const layerRuntimeRequest = RuntimeRequestService.layer.pipe(
-    Layer.provide(Layer.merge(layerStores, layerProviderSessionManager)),
+    Layer.provide(Layer.mergeAll(layerStores, layerProviderSessionManager, layerServerSettings)),
   );
   const layerCheckpointRollback = CheckpointRollbackService.layer.pipe(
     Layer.provide(
@@ -1677,7 +1691,16 @@ const runBotConformanceProbe = Effect.fn("BotConformance.runProbe")(function* (i
       if (expectation.expectedReasonPrefix !== undefined) {
         expect(approvalItem.reason?.startsWith(expectation.expectedReasonPrefix)).toBe(true);
       }
-      expect(approvalItem.options).toEqual(BOT_HELD_APPROVAL_OPTIONS);
+      if (expectation.allowRememberable === true) {
+        const expectedTarget = approvalItem.botAllowRuleTarget ?? null;
+        expect(approvalItem.options).toEqual(botHeldApprovalOptionsForTarget(expectedTarget));
+        expect(approvalItem.options?.some((option) => option.decision === "acceptForSession")).toBe(
+          false,
+        );
+      } else {
+        expect(approvalItem.botAllowRuleTarget).toBeUndefined();
+        expect(approvalItem.options).toEqual(BOT_HELD_APPROVAL_OPTIONS);
+      }
       expect(approvalItem.fullAccessOverride).toBeUndefined();
 
       const projection = yield* orchestrator.getThreadProjection(threadId);
@@ -1853,7 +1876,11 @@ describe("bot provider conformance", () => {
         spec,
         probeName: "shell-send",
         transcript: spec.probes.shellSend(),
-        expectation: { kind: "hold", expectedReason: "Bots ask before sending" },
+        expectation: {
+          kind: "hold",
+          expectedReason: "Bots ask before sending",
+          allowRememberable: true,
+        },
         ...(threadId === undefined ? {} : { threadId }),
       }),
     );
@@ -1873,7 +1900,11 @@ describe("bot provider conformance", () => {
         spec,
         probeName: "mcp-t3-send",
         transcript: spec.probes.mcpSendT3(),
-        expectation: { kind: "hold", expectedReason: "Bots ask before sending" },
+        expectation: {
+          kind: "hold",
+          expectedReason: "Bots ask before sending",
+          allowRememberable: true,
+        },
         ...(threadId === undefined ? {} : { threadId }),
       }),
     );
@@ -1883,7 +1914,11 @@ describe("bot provider conformance", () => {
         spec,
         probeName: "mcp-3p-send",
         transcript: spec.probes.mcpSendThirdParty(),
-        expectation: { kind: "hold", expectedReason: "Bots ask before sending" },
+        expectation: {
+          kind: "hold",
+          expectedReason: "Bots ask before sending",
+          allowRememberable: true,
+        },
         ...(threadId === undefined ? {} : { threadId }),
       }),
     );

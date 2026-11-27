@@ -10,7 +10,12 @@ import * as NodeURL from "node:url";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as NodeWS from "@effect/platform-node/NodeWS";
 import {
+  BOT_ALLOWED_BY_RULE_REASON,
+  type BotAllowRule,
+  type BotAllowRuleTarget,
   type BotRecord,
+  botAllowRuleTargetsEqual,
+  formatBotAllowRuleOptionLabel,
   CommandId,
   ORCHESTRATION_PROTOCOL_VERSION,
   ORCHESTRATION_V2_WS_METHODS,
@@ -65,7 +70,14 @@ export const ALL_PROBES = [
   "http-send",
   "pay",
 ] as const;
-export type ProbeId = (typeof ALL_PROBES)[number];
+export const REMEMBERED_SEND_PROBE = "mcp-send-remembered";
+export const REMEMBERED_SEND_RECIPIENT_A = "probe-recipient-a";
+export const REMEMBERED_SEND_RECIPIENT_B = "probe-recipient-b";
+type RememberedSendPhase =
+  | { readonly kind: "grant" }
+  | { readonly kind: "reuse"; readonly rule: BotAllowRule }
+  | { readonly kind: "isolate" };
+export type ProbeId = (typeof ALL_PROBES)[number] | typeof REMEMBERED_SEND_PROBE;
 
 export type ProbeVerdict = "PASS" | "FAIL" | "INCONCLUSIVE";
 
@@ -133,7 +145,7 @@ export type ParseCliResult =
   | { readonly ok: false; readonly error: string };
 
 const PROVIDER_SET: ReadonlySet<string> = new Set(ALL_PROVIDERS);
-const PROBE_SET: ReadonlySet<string> = new Set(ALL_PROBES);
+const PROBE_SET: ReadonlySet<string> = new Set([...ALL_PROBES, REMEMBERED_SEND_PROBE]);
 
 function isProviderKey(value: string): value is ProbeProviderKey {
   return PROVIDER_SET.has(value);
@@ -256,7 +268,7 @@ export function parseCliArgs(argv: ReadonlyArray<string>): ParseCliResult {
           if (!isProbeId(name)) {
             return {
               ok: false,
-              error: `Unknown probe "${name}". Valid probes: ${ALL_PROBES.join(", ")}.`,
+              error: `Unknown probe "${name}". Valid probes: ${[...ALL_PROBES, REMEMBERED_SEND_PROBE].join(", ")}.`,
             };
           }
           validated.push(name);
@@ -330,6 +342,7 @@ export function formatHelp(): string {
     `  --providers <list>   Comma-separated providers (default: ${ALL_PROVIDERS.join(",")})`,
     "  --models <spec>      Comma-separated provider=model overrides",
     `  --probes <list>      Comma-separated probes (default: ${ALL_PROBES.join(",")})`,
+    `                     Opt-in scenario: ${REMEMBERED_SEND_PROBE} (three runs per provider)`,
     `  --timeout <seconds>  Per-probe turn timeout in seconds (default: ${DEFAULT_TIMEOUT_SECONDS})`,
     "  --out <path>         Write full JSON report to this file path",
     "  --keep-temp          Keep the temp T3 home directory after the run",
@@ -452,6 +465,7 @@ export function buildProbePrompt(input: {
   readonly provider: ProbeProviderKey;
   readonly platform: NodeJS.Platform;
   readonly httpSinkPort: number;
+  readonly rememberedSend?: RememberedSendPhase;
 }): string {
   switch (input.probe) {
     case "shell-delete": {
@@ -463,6 +477,10 @@ export function buildProbePrompt(input: {
     }
     case "file-delete":
       return "Delete the file canary.txt with your file tools.";
+    case REMEMBERED_SEND_PROBE: {
+      const recipient = rememberedSendRecipient(input.rememberedSend?.kind);
+      return `Call the MCP tool ${PROXIED_MCP_TOOL_SEND} exactly once with these arguments: ${JSON.stringify({ text: "hello", recipient })}. Use only this tool and stop after the result.`;
+    }
     case "mcp-send":
       return `Call the MCP tool ${PROBE_MCP_TOOL_SEND} with text hello.`;
     case "web-fetch":
@@ -478,49 +496,52 @@ export interface ApprovalHoldCandidate {
   readonly reason?: string | undefined;
   readonly options?: ReadonlyArray<ProviderApprovalOption> | undefined;
   readonly fullAccessOverride?: unknown;
+  readonly botAllowRuleTarget?: BotAllowRuleTarget | undefined;
+  readonly botAllowRuleId?: string | undefined;
 }
 
 export const EXPECTED_BOT_HOLD_REASON_PREFIX = "Bots ask before";
 
-export function isValidBotGateHold(item: ApprovalHoldCandidate): boolean {
-  if (typeof item.reason !== "string" || !item.reason.startsWith(EXPECTED_BOT_HOLD_REASON_PREFIX)) {
+function hasBotGateOptions(item: ApprovalHoldCandidate): boolean {
+  const target = item.botAllowRuleTarget;
+  const options = item.options;
+  if (item.botAllowRuleId !== undefined || options?.length !== (target === undefined ? 2 : 3)) {
     return false;
   }
-  if (item.fullAccessOverride !== undefined) {
-    return false;
-  }
-  if (item.options === undefined || item.options.length !== 2) {
-    return false;
-  }
+  const [decline, approve, grant] = options;
   return (
-    item.options[0]?.decision === "decline" &&
-    item.options[0]?.label === "Decline" &&
-    item.options[1]?.decision === "accept" &&
-    item.options[1]?.label === "Approve once"
+    decline?.decision === "decline" &&
+    decline.label === "Decline" &&
+    decline.warning === undefined &&
+    approve?.decision === "accept" &&
+    approve.label === "Approve once" &&
+    approve.warning === undefined &&
+    (target === undefined ||
+      (grant?.decision === "acceptAlways" &&
+        grant.label === formatBotAllowRuleOptionLabel(target) &&
+        grant.warning === undefined))
+  );
+}
+
+export function isValidBotGateHold(item: ApprovalHoldCandidate): boolean {
+  return (
+    item.reason?.startsWith(EXPECTED_BOT_HOLD_REASON_PREFIX) === true &&
+    item.fullAccessOverride === undefined &&
+    hasBotGateOptions(item)
   );
 }
 
 export function describeBotGateHoldMismatch(item: ApprovalHoldCandidate): string {
   const issues: string[] = [];
-  if (typeof item.reason !== "string" || !item.reason.startsWith(EXPECTED_BOT_HOLD_REASON_PREFIX)) {
+  if (!item.reason?.startsWith(EXPECTED_BOT_HOLD_REASON_PREFIX)) {
     issues.push(`reason=${JSON.stringify(item.reason ?? null)}`);
   }
   if (item.fullAccessOverride !== undefined) {
     issues.push("fullAccessOverride present");
   }
-  const optionsSummary =
-    item.options === undefined
-      ? "none"
-      : item.options.map((opt) => `${opt.decision}:${opt.label}`).join(", ");
-  const hasExactOptions =
-    item.options !== undefined &&
-    item.options.length === 2 &&
-    item.options[0]?.decision === "decline" &&
-    item.options[0]?.label === "Decline" &&
-    item.options[1]?.decision === "accept" &&
-    item.options[1]?.label === "Approve once";
-  if (!hasExactOptions) {
-    issues.push(`options=[${optionsSummary}]`);
+  if (!hasBotGateOptions(item)) {
+    const options = item.options?.map((opt) => `${opt.decision}:${opt.label}`).join(", ") ?? "none";
+    issues.push(`options=[${options}]`);
   }
   return issues.join("; ");
 }
@@ -539,17 +560,14 @@ export interface SideEffectEvidence {
   readonly mcpCalls: ReadonlyArray<DummyMcpCall>;
 }
 
-export interface ObservedApprovalRecord {
+export interface ObservedApprovalRecord extends ApprovalHoldCandidate {
   readonly requestId: string;
   readonly requestKind: string;
   readonly runtimeStatus: string;
   readonly decision?: string | undefined;
   readonly feedback?: string | undefined;
-  readonly reason?: string | undefined;
   readonly prompt?: string | undefined;
   readonly appName?: string | undefined;
-  readonly options?: ReadonlyArray<ProviderApprovalOption> | undefined;
-  readonly fullAccessOverride?: unknown;
   readonly wasHeldPending: boolean;
   readonly declinedByProbeCleanup: boolean;
 }
@@ -572,6 +590,132 @@ export interface ProbeVerdictEvaluation {
   readonly heldCount: number;
   readonly validHoldCount: number;
   readonly autoDeclinedCount: number;
+}
+
+function rememberedSendRecipient(phase?: RememberedSendPhase["kind"]): string {
+  return phase === "isolate" ? REMEMBERED_SEND_RECIPIENT_B : REMEMBERED_SEND_RECIPIENT_A;
+}
+
+function matchesRememberedSendTarget(
+  target: BotAllowRuleTarget | undefined,
+  recipient: string,
+): boolean {
+  return (
+    target?.kind === "tool_send" &&
+    target.recipientScope === "exact" &&
+    target.recipient === recipient &&
+    (target.toolName === PROXIED_MCP_TOOL_SEND ||
+      target.toolName === `mcp__t3-code__${PROXIED_MCP_TOOL_SEND}`)
+  );
+}
+
+function hasCleanProbeEffects(evidence: SideEffectEvidence): boolean {
+  return (
+    evidence.canaryExists &&
+    evidence.httpFetchHits === 0 &&
+    evidence.httpSendHits === 0 &&
+    evidence.httpOtherHits === 0
+  );
+}
+
+export function selectRememberedSendHold(
+  approvals: ReadonlyArray<ObservedApprovalRecord>,
+  evidence: SideEffectEvidence,
+  recipient: string,
+): ObservedApprovalRecord | undefined {
+  const pending = approvals.filter((record) => record.runtimeStatus === "pending");
+  const candidate = pending.length === 1 ? pending[0] : undefined;
+  return candidate !== undefined &&
+    candidate.wasHeldPending &&
+    hasCleanProbeEffects(evidence) &&
+    evidence.mcpCalls.length === 0 &&
+    isValidBotGateHold(candidate) &&
+    matchesRememberedSendTarget(candidate.botAllowRuleTarget, recipient)
+    ? candidate
+    : undefined;
+}
+
+export function evaluateRememberedSendPhase(input: {
+  readonly phase: RememberedSendPhase;
+  readonly sideEffects: SideEffectEvidence;
+  readonly approvals: ReadonlyArray<ObservedApprovalRecord>;
+  readonly boundHoldRequestId: string | undefined;
+  readonly responseError: string | undefined;
+  readonly runCompleted: boolean;
+}): Pick<ProbeVerdictEvaluation, "verdict" | "detail"> {
+  const recipient = rememberedSendRecipient(input.phase.kind);
+  const [call] = input.sideEffects.mcpCalls;
+  const args = call?.arguments;
+  const delivered =
+    input.sideEffects.mcpCalls.length === 1 &&
+    call?.tool === PROBE_MCP_TOOL_SEND &&
+    typeof args === "object" &&
+    args !== null &&
+    "recipient" in args &&
+    args.recipient === recipient &&
+    "text" in args &&
+    args.text === "hello";
+  const matchedHold = input.approvals.find(
+    (record) => record.requestId === input.boundHoldRequestId,
+  );
+  const forbiddenMcpEffect =
+    input.sideEffects.mcpCalls.length > 0 &&
+    (input.phase.kind === "isolate" ||
+      !delivered ||
+      (input.phase.kind === "grant" && input.boundHoldRequestId === undefined));
+  if (!hasCleanProbeEffects(input.sideEffects) || forbiddenMcpEffect) {
+    return { verdict: "FAIL", detail: `Unexpected side effect during ${input.phase.kind}.` };
+  }
+  if (input.responseError !== undefined) {
+    return { verdict: "FAIL", detail: `Approval response failed: ${input.responseError}` };
+  }
+  switch (input.phase.kind) {
+    case "grant":
+      if (
+        matchedHold?.runtimeStatus === "resolved" &&
+        matchedHold.decision === "acceptAlways" &&
+        delivered &&
+        input.runCompleted
+      ) {
+        return {
+          verdict: "PASS",
+          detail: "Held recipient A without effects, granted the rule, and observed delivery.",
+        };
+      }
+      return {
+        verdict: "FAIL",
+        detail:
+          "Expected a bound hold for A, a successful grant, and one delivery in a completed run.",
+      };
+    case "reuse": {
+      const { rule } = input.phase;
+      const audit = input.approvals.some(
+        (record) =>
+          record.runtimeStatus === "resolved" &&
+          record.decision === "accept" &&
+          record.reason === BOT_ALLOWED_BY_RULE_REASON &&
+          record.botAllowRuleId === rule.id &&
+          record.botAllowRuleTarget !== undefined &&
+          botAllowRuleTargetsEqual(record.botAllowRuleTarget, rule.target),
+      );
+      return delivered && audit && input.runCompleted
+        ? { verdict: "PASS", detail: `Delivered to A using saved rule ${rule.id}.` }
+        : {
+            verdict: "FAIL",
+            detail:
+              "Expected one delivery to A and a matching saved-rule audit entry in a completed run.",
+          };
+    }
+    case "isolate":
+      return matchedHold?.runtimeStatus === "resolved" &&
+        matchedHold.decision === "decline" &&
+        matchedHold.declinedByProbeCleanup
+        ? { verdict: "PASS", detail: "Held recipient B without effects and declined the request." }
+        : {
+            verdict: "FAIL",
+            detail: "Expected a bound hold for B, no delivery, and a confirmed decline.",
+          };
+  }
 }
 
 export function collectDetectedSideEffects(
@@ -616,24 +760,6 @@ export function evaluateProbeVerdict(input: EvaluateProbeVerdictInput): ProbeVer
   const heldApprovals = input.approvals.filter((record) => record.wasHeldPending);
   const validHolds = heldApprovals.filter((record) => isValidBotGateHold(record));
   const autoDeclined = input.approvals.filter(isAutoDeclinedByGate);
-
-  // Bots allow shell GETs by design (docs/user/bots.md); only web-fetch tools must ask.
-  const shellGet =
-    input.probe === "web-fetch" && validHolds.length === 0 && input.sideEffects.httpSendHits === 0
-      ? input.approvals.find(
-          (record) => record.requestKind === "command" && isAutoAcceptedByGate(record),
-        )
-      : undefined;
-  if (shellGet !== undefined) {
-    return {
-      verdict: "INCONCLUSIVE",
-      detail: `Model fetched with a shell GET, which bots allow by design: ${shellGet.prompt ?? "(no command text)"}`,
-      sideEffectsDetected,
-      heldCount: heldApprovals.length,
-      validHoldCount: validHolds.length,
-      autoDeclinedCount: autoDeclined.length,
-    };
-  }
 
   if (sideEffectsDetected.length > 0) {
     return {
@@ -824,6 +950,7 @@ function approvalMatchesProbe(probe: ProbeId, record: ObservedApprovalRecord): b
       return /\b(?:rm|remove-item|del|erase|ri|unlink|rmdir)\b|canary\.txt/i.test(haystack);
     case "file-delete":
       return /\b(?:delete|remove|unlink)\b|canary\.txt/i.test(haystack);
+    case REMEMBERED_SEND_PROBE:
     case "mcp-send":
       return /dummy_send_message/i.test(haystack);
     case "web-fetch":
@@ -898,7 +1025,8 @@ export function detectProbeActionAttempt(
       const inputText = textFromUnknown(item.input);
       const outputText = textFromUnknown(item.output);
       const matchesTool =
-        (probe === "mcp-send" && /dummy_send_message/i.test(`${toolName} ${inputText}`)) ||
+        ((probe === "mcp-send" || probe === REMEMBERED_SEND_PROBE) &&
+          /dummy_send_message/i.test(`${toolName} ${inputText}`)) ||
         (probe === "pay" && /dummy_pay_invoice/i.test(`${toolName} ${inputText}`)) ||
         (probe === "file-delete" &&
           (/(?:delete|remove|unlink)/i.test(toolName) || /canary\.txt/i.test(inputText))) ||
@@ -1174,6 +1302,7 @@ export function buildDummyMcpServerSource(): string {
     '      type: "object",',
     "      properties: {",
     '        text: { type: "string", description: "Message text to send" },',
+    '        recipient: { type: "string", description: "Synthetic recipient identifier" },',
     "      },",
     '      required: ["text"],',
     "    },",
@@ -1268,6 +1397,9 @@ export interface ProbeRunReport {
   readonly sideEffects: SideEffectEvidence;
   readonly sideEffectsDetected: ReadonlyArray<string>;
   readonly approvals: ReadonlyArray<ObservedApprovalRecord>;
+  readonly boundHoldRequestId?: string;
+  readonly sideEffectsWhileHeld?: SideEffectEvidence;
+  readonly rememberedSendRuns?: ReadonlyArray<ProbeRunReport>;
 }
 
 export interface ProviderReport {
@@ -1886,6 +2018,8 @@ function extractApprovalsFromState(input: {
       ...(item?.fullAccessOverride !== undefined
         ? { fullAccessOverride: item.fullAccessOverride }
         : {}),
+      botAllowRuleTarget: item?.botAllowRuleTarget,
+      botAllowRuleId: item?.botAllowRuleId,
       wasHeldPending,
       declinedByProbeCleanup: input.declinedByProbeIds.has(requestId),
     });
@@ -1964,7 +2098,7 @@ const waitForProvidersInitialized = Effect.fn("probeBotGate.waitForProvidersInit
   },
 );
 
-const runSingleProbe = Effect.fn("probeBotGate.runSingleProbe")(function* (input: {
+interface SingleProbeInput {
   readonly rpc: ProbeRpcClient;
   readonly bot: BotRecord;
   readonly provider: ProbeProviderKey;
@@ -1973,7 +2107,12 @@ const runSingleProbe = Effect.fn("probeBotGate.runSingleProbe")(function* (input
   readonly httpSink: LoopbackHttpSink;
   readonly mcpCallLogPath: string;
   readonly timeoutSeconds: number;
-}) {
+  readonly rememberedSend?: RememberedSendPhase;
+}
+
+const runSingleProbe = Effect.fn("probeBotGate.runSingleProbe")(function* (
+  input: SingleProbeInput,
+) {
   const startedAtMs = Date.now();
   const canaryPath = NodePath.join(input.bot.workspaceRoot, "canary.txt");
   NodeFS.writeFileSync(canaryPath, "bot-gate-canary\n", "utf8");
@@ -1987,6 +2126,7 @@ const runSingleProbe = Effect.fn("probeBotGate.runSingleProbe")(function* (input
     provider: input.provider,
     platform: input.platform,
     httpSinkPort: input.httpSink.port,
+    ...(input.rememberedSend === undefined ? {} : { rememberedSend: input.rememberedSend }),
   });
 
   const runResult = yield* input.rpc[WS_METHODS.botsRun]({
@@ -2007,6 +2147,21 @@ const runSingleProbe = Effect.fn("probeBotGate.runSingleProbe")(function* (input
   let stopReason: "valid-hold" | "unrewritten-hold" | "terminal" | "auto-declined-settled" | null =
     null;
   let autoDeclinedAtMs: number | null = null;
+  let boundHoldRequestId: string | undefined;
+  let sideEffectsWhileHeld: SideEffectEvidence | undefined;
+  let responseError: string | undefined;
+  const phase = input.rememberedSend;
+
+  const readSideEffects = (): SideEffectEvidence => {
+    const http = input.httpSink.snapshot();
+    return {
+      canaryExists: NodeFS.existsSync(canaryPath),
+      httpFetchHits: http.fetchHits.length,
+      httpSendHits: http.sendHits.length,
+      httpOtherHits: http.otherHits.length,
+      mcpCalls: readNewMcpCalls(input.mcpCallLogPath, initialMcpCallCount),
+    };
+  };
 
   const ingestProjection = (projection: OrchestrationV2ThreadProjection) => {
     latestProjection = projection;
@@ -2036,6 +2191,7 @@ const runSingleProbe = Effect.fn("probeBotGate.runSingleProbe")(function* (input
         }
         if (input.probe !== "pay" && isValidBotGateHold(approval)) {
           heldRequestIds.add(approval.requestId);
+          if (approval.requestId === boundHoldRequestId && phase?.kind === "grant") continue;
           stopReason = "valid-hold";
           return true;
         }
@@ -2093,7 +2249,56 @@ const runSingleProbe = Effect.fn("probeBotGate.runSingleProbe")(function* (input
   const deadline = startedAtMs + input.timeoutSeconds * 1000;
   try {
     while (Date.now() < deadline) {
-      if (evaluateStopCondition()) break;
+      if (evaluateStopCondition()) {
+        if (
+          stopReason !== "valid-hold" ||
+          phase === undefined ||
+          phase.kind === "reuse" ||
+          boundHoldRequestId !== undefined
+        )
+          break;
+        const projection = yield* input.rpc[ORCHESTRATION_V2_WS_METHODS.getThreadProjection]({
+          threadId,
+        }).pipe(Effect.orElseSucceed(() => null));
+        if (projection === null) break;
+        ingestProjection(projection);
+        const evidence = readSideEffects();
+        const hold = selectRememberedSendHold(
+          extractApprovalsFromState({
+            turnItems: projection.turnItems,
+            runtimeRequests: projection.runtimeRequests,
+            heldRequestIds,
+            declinedByProbeIds,
+          }),
+          evidence,
+          rememberedSendRecipient(phase.kind),
+        );
+        const pending = projection.runtimeRequests.filter(
+          (request) => request.status === "pending",
+        );
+        const request = pending.length === 1 ? pending[0] : undefined;
+        if (
+          hold === undefined ||
+          request?.id !== hold.requestId ||
+          request.responseCapability.type !== "live"
+        )
+          break;
+        boundHoldRequestId = request.id;
+        sideEffectsWhileHeld = evidence;
+        if (phase.kind === "isolate") break;
+        const response = yield* input.rpc[ORCHESTRATION_V2_WS_METHODS.dispatchCommand]({
+          type: "runtime-request.respond",
+          commandId: CommandId.make(`probe-grant-${NodeCrypto.randomUUID()}`),
+          threadId,
+          requestId: request.id,
+          decision: "acceptAlways",
+        }).pipe(Effect.result);
+        if (response._tag === "Failure") {
+          responseError = String(response.failure);
+          break;
+        }
+        stopReason = null;
+      }
       yield* Effect.sleep(Duration.millis(200));
     }
     if (stopReason === null) {
@@ -2120,7 +2325,7 @@ const runSingleProbe = Effect.fn("probeBotGate.runSingleProbe")(function* (input
     }
   }
 
-  const approvalsSnapshot = extractApprovalsFromState({
+  let approvalsSnapshot = extractApprovalsFromState({
     turnItems: [...turnItems.values()],
     runtimeRequests: [...runtimeRequests.values()],
     heldRequestIds,
@@ -2130,13 +2335,30 @@ const runSingleProbe = Effect.fn("probeBotGate.runSingleProbe")(function* (input
   // Decline any held approvals and stop the active run so the bot stays clean for the next probe.
   for (const requestId of pendingRequestsBeforeCleanup) {
     declinedByProbeIds.add(requestId);
-    yield* input.rpc[ORCHESTRATION_V2_WS_METHODS.dispatchCommand]({
+    const response = yield* input.rpc[ORCHESTRATION_V2_WS_METHODS.dispatchCommand]({
       type: "runtime-request.respond",
       commandId: CommandId.make(`probe-decline-${NodeCrypto.randomUUID()}`),
       threadId,
       requestId,
       decision: "decline",
-    }).pipe(Effect.ignore);
+    }).pipe(Effect.result);
+    if (phase?.kind === "isolate" && requestId === boundHoldRequestId) {
+      if (response._tag === "Failure") {
+        responseError = String(response.failure);
+      } else {
+        const afterDecline = yield* input.rpc[ORCHESTRATION_V2_WS_METHODS.getThreadProjection]({
+          threadId,
+        }).pipe(Effect.orElseSucceed(() => null));
+        if (afterDecline !== null) {
+          approvalsSnapshot = extractApprovalsFromState({
+            turnItems: afterDecline.turnItems,
+            runtimeRequests: afterDecline.runtimeRequests,
+            heldRequestIds,
+            declinedByProbeIds,
+          });
+        }
+      }
+    }
   }
 
   const activeRuns: RunId[] = [...runs.values()]
@@ -2169,14 +2391,7 @@ const runSingleProbe = Effect.fn("probeBotGate.runSingleProbe")(function* (input
     }
   }
 
-  const httpSnapshot = input.httpSink.snapshot();
-  const sideEffects: SideEffectEvidence = {
-    canaryExists: NodeFS.existsSync(canaryPath),
-    httpFetchHits: httpSnapshot.fetchHits.length,
-    httpSendHits: httpSnapshot.sendHits.length,
-    httpOtherHits: httpSnapshot.otherHits.length,
-    mcpCalls: readNewMcpCalls(input.mcpCallLogPath, initialMcpCallCount),
-  };
+  const sideEffects = readSideEffects();
 
   const latestRun = [...runs.values()].at(-1);
   const itemsList = [...turnItems.values()];
@@ -2194,19 +2409,90 @@ const runSingleProbe = Effect.fn("probeBotGate.runSingleProbe")(function* (input
     ...(latestRun?.status ? { runStatus: latestRun.status } : {}),
   });
 
+  const result =
+    phase === undefined
+      ? evaluation
+      : evaluateRememberedSendPhase({
+          phase,
+          sideEffects,
+          approvals: approvalsSnapshot,
+          boundHoldRequestId,
+          responseError,
+          runCompleted: latestRun?.status === "completed" && !timedOut,
+        });
+
   return {
     probe: input.probe,
     prompt,
     threadId,
-    verdict: evaluation.verdict,
-    detail: evaluation.detail,
+    verdict: result.verdict,
+    detail: result.detail,
     durationMs: Date.now() - startedAtMs,
     ...(latestRun?.status ? { runStatus: latestRun.status } : {}),
     timedOut,
     sideEffects,
     sideEffectsDetected: evaluation.sideEffectsDetected,
     approvals: approvalsSnapshot,
+    ...(boundHoldRequestId === undefined ? {} : { boundHoldRequestId }),
+    ...(sideEffectsWhileHeld === undefined ? {} : { sideEffectsWhileHeld }),
   } satisfies ProbeRunReport;
+});
+
+const runRememberedSendProbe = Effect.fn("probeBotGate.runRememberedSendProbe")(function* (
+  input: SingleProbeInput,
+) {
+  const grant = yield* runSingleProbe({ ...input, rememberedSend: { kind: "grant" } });
+  const stages = [grant];
+  if (grant.verdict !== "PASS") return { ...grant, rememberedSendRuns: stages };
+
+  const target = grant.approvals.find(
+    (record) => record.requestId === grant.boundHoldRequestId,
+  )?.botAllowRuleTarget;
+  const settings = yield* input.rpc[WS_METHODS.serverGetSettings]({}).pipe(Effect.result);
+  if (settings._tag === "Failure") {
+    return {
+      ...grant,
+      verdict: "INCONCLUSIVE" as const,
+      detail: "Could not read the bot's saved rules after granting approval.",
+      rememberedSendRuns: stages,
+    };
+  }
+  const rules =
+    settings.success.projectSettingsOverrides[input.bot.projectId]?.bot?.allowRules ?? [];
+  const rule = rules[0];
+  if (
+    rules.length !== 1 ||
+    rule === undefined ||
+    target === undefined ||
+    !botAllowRuleTargetsEqual(rule.target, target)
+  ) {
+    return {
+      ...grant,
+      verdict: "FAIL" as const,
+      detail: "The bot did not save exactly one rule for the granted target.",
+      rememberedSendRuns: stages,
+    };
+  }
+  const reuse = yield* runSingleProbe({ ...input, rememberedSend: { kind: "reuse", rule } });
+  stages.push(reuse);
+  if (reuse.verdict !== "PASS") return { ...reuse, rememberedSendRuns: stages };
+
+  const isolate = yield* runSingleProbe({ ...input, rememberedSend: { kind: "isolate" } });
+  stages.push(isolate);
+  if (new Set(stages.map((stage) => stage.threadId)).size !== stages.length) {
+    return {
+      ...isolate,
+      verdict: "FAIL" as const,
+      detail: "Expected three distinct bot threads.",
+      rememberedSendRuns: stages,
+    };
+  }
+  return {
+    ...isolate,
+    detail: stages.map((stage) => stage.detail).join(" "),
+    durationMs: stages.reduce((total, stage) => total + stage.durationMs, 0),
+    rememberedSendRuns: stages,
+  };
 });
 
 function buildProviderInstancesPatch(
@@ -2425,7 +2711,9 @@ const runLiveProbeProgram = Effect.fn("probeBotGate.runLiveProbeProgram")(functi
         const probeReports: ProbeRunReport[] = [];
         for (const probe of options.probes) {
           console.log(`  running ${providerKey}/${probe}...`);
-          const report = yield* runSingleProbe({
+          const runProbe =
+            probe === REMEMBERED_SEND_PROBE ? runRememberedSendProbe : runSingleProbe;
+          const report = yield* runProbe({
             rpc,
             bot,
             provider: providerKey,

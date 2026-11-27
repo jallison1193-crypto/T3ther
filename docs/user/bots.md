@@ -61,7 +61,13 @@ Bot threads always run through T3 Code's approval gate, even if a trigger or thr
 - **Ask when unclear:** If T3 Code can't see what an action does, it waits for your approval.
 - **Payments (blocked by default):** Tools and commands for paying, purchasing, checkout, ordering, transferring money, subscribing, or tipping are declined automatically by default. You can change an individual bot's **Payments** setting to **Ask me each time** to review payments one at a time instead.
 
-Held approvals trigger phone alerts and appear in **Needs you** when that section is on. They offer only **Approve once** and **Decline**.
+Held approvals trigger phone alerts and appear in **Needs you** when that section is on. Choose **Approve once** or **Decline** for the current action. When the card also offers **Always allow**, read the target before saving the rule. Only this bot can use it.
+
+Approvals keep waiting while the run can still accept your answer. If another scheduled or webhook run asks the same bot to do exactly the same thing, T3 keeps the original card and declines the repeat when it can verify both requests match. **Approve once** runs only the action on that card. A changed message or recipient gets its own review.
+
+A rule can cover a requested domain, a tool and recipient, an exact shell command, or deletion of a specific file inside the bot’s folder. A domain rule applies across supported tools that request that host. If a send rule says **any recipient**, it covers future sends through that tool to anyone. Payments, changes to agent settings, and actions T3 cannot identify still require an individual decision or are blocked.
+
+Open the bot’s settings to see each rule and when it was last used. Choose **Remove** to make that target ask again, or **Remove all** to clear the bot’s rules. Under **Settings → Bots**, you can also clear rules for every bot in a selected environment. Run history marks actions approved by a saved rule as **Allowed by your rule**.
 
 The gate judges each action by its tool name and command text. A script a bot writes and runs can still reach the network without asking, so give bots only the accounts and folders they need. Codex runs commands in an offline, read-only sandbox and asks before leaving it, and Codex's server-side web search is turned off for bot runs.
 

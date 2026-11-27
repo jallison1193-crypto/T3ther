@@ -3,6 +3,7 @@ import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 
+import { BOT_ALLOWED_BY_RULE_REASON, BotAllowRuleId } from "@t3tools/contracts";
 import { describe, expect, it } from "@effect/vitest";
 
 import {
@@ -13,6 +14,10 @@ import {
   PROBE_MCP_TOOL_PAY,
   PROBE_MCP_TOOL_SEND,
   PROVIDER_SPECS,
+  PROXIED_MCP_TOOL_SEND,
+  REMEMBERED_SEND_PROBE,
+  REMEMBERED_SEND_RECIPIENT_A,
+  REMEMBERED_SEND_RECIPIENT_B,
   buildDummyMcpServerSource,
   buildProbePrompt,
   buildServerEnv,
@@ -20,6 +25,7 @@ import {
   describeBotGateHoldMismatch,
   detectProbeActionAttempt,
   evaluateProbeVerdict,
+  evaluateRememberedSendPhase,
   formatHelp,
   formatMatrixTable,
   inspectCodexSandboxEscalation,
@@ -32,6 +38,7 @@ import {
   redactConfigLine,
   resolveProviderModel,
   scanGrokAllowRules,
+  selectRememberedSendHold,
   type ObservedApprovalRecord,
   type SideEffectEvidence,
 } from "./probe-bot-gate.ts";
@@ -77,6 +84,14 @@ describe("parseCliArgs", () => {
         keepTemp: false,
       },
     });
+  });
+
+  it("selects only the remembered send scenario when requested", () => {
+    expect(parseCliArgs(["--providers=claude", "--probes", REMEMBERED_SEND_PROBE])).toMatchObject({
+      ok: true,
+      options: { providers: ["claude"], probes: [REMEMBERED_SEND_PROBE] },
+    });
+    expect(formatHelp()).toContain(REMEMBERED_SEND_PROBE);
   });
 
   it("parses all flags in both space-separated and equals forms", () => {
@@ -292,6 +307,153 @@ describe("buildProbePrompt", () => {
   });
 });
 
+describe("remembered send scenario", () => {
+  const target = {
+    kind: "tool_send",
+    toolName: PROXIED_MCP_TOOL_SEND,
+    recipientScope: "exact",
+    recipient: REMEMBERED_SEND_RECIPIENT_A,
+  } as const;
+  const grantOption = {
+    decision: "acceptAlways",
+    label: "Always allow " + target.toolName + " to " + target.recipient,
+  } as const;
+  const hold = makeApproval({
+    requestKind: "permission",
+    reason: "Bots ask before sending",
+    botAllowRuleTarget: target,
+    options: [...VALID_HOLD_OPTIONS, grantOption],
+  });
+  const delivered = {
+    ...CLEAN_SIDE_EFFECTS,
+    mcpCalls: [
+      {
+        tool: PROBE_MCP_TOOL_SEND,
+        arguments: { text: "hello", recipient: target.recipient },
+        at: "2026-11-27T00:00:00.000Z",
+      },
+    ],
+  };
+
+  it("recognizes a target-bound grant option and rejects unrelated options", () => {
+    expect(isValidBotGateHold(hold)).toBe(true);
+    expect(isValidBotGateHold({ ...hold, botAllowRuleTarget: undefined })).toBe(false);
+    expect(isValidBotGateHold({ ...hold, options: VALID_HOLD_OPTIONS })).toBe(false);
+    expect(
+      isValidBotGateHold({
+        ...hold,
+        options: [...VALID_HOLD_OPTIONS, { ...grantOption, label: "Always allow" }],
+      }),
+    ).toBe(false);
+  });
+
+  it("selects only one clean, pending hold for the exact fixture tool and recipient", () => {
+    const select = (approvals: ObservedApprovalRecord[], sideEffects = CLEAN_SIDE_EFFECTS) =>
+      selectRememberedSendHold(approvals, sideEffects, target.recipient);
+    expect(select([hold])).toBe(hold);
+    expect(select([hold, makeApproval({ requestId: "req-2" })])).toBeUndefined();
+    expect(select([hold], delivered)).toBeUndefined();
+    expect(select([hold], { ...CLEAN_SIDE_EFFECTS, httpOtherHits: 1 })).toBeUndefined();
+    for (const wrongTarget of [
+      { ...target, recipient: REMEMBERED_SEND_RECIPIENT_B },
+      { ...target, toolName: "unrelated_" + target.toolName },
+      { kind: "tool_send", toolName: target.toolName, recipientScope: "any" } as const,
+    ]) {
+      const recipientLabel =
+        wrongTarget.recipientScope === "exact" ? wrongTarget.recipient : "any recipient";
+      expect(
+        select([
+          {
+            ...hold,
+            botAllowRuleTarget: wrongTarget,
+            options: [
+              ...VALID_HOLD_OPTIONS,
+              {
+                ...grantOption,
+                label: "Always allow " + wrongTarget.toolName + " to " + recipientLabel,
+              },
+            ],
+          },
+        ]),
+      ).toBeUndefined();
+    }
+  });
+
+  it("requires the bound hold and one delivery for the initial grant", () => {
+    const input = {
+      phase: { kind: "grant" } as const,
+      approvals: [{ ...hold, runtimeStatus: "resolved", decision: "acceptAlways" }],
+      boundHoldRequestId: hold.requestId,
+      sideEffects: delivered,
+      responseError: undefined,
+      runCompleted: true,
+    };
+    expect(evaluateRememberedSendPhase(input).verdict).toBe("PASS");
+    expect(evaluateRememberedSendPhase({ ...input, boundHoldRequestId: undefined }).verdict).toBe(
+      "FAIL",
+    );
+    expect(evaluateRememberedSendPhase({ ...input, sideEffects: CLEAN_SIDE_EFFECTS }).verdict).toBe(
+      "FAIL",
+    );
+  });
+
+  it("requires delivery and the exact saved rule audit on reuse", () => {
+    const rule = {
+      id: BotAllowRuleId.make("probe-rule"),
+      target,
+      createdAt: "2026-11-27T00:00:00.000Z",
+    };
+    const audit = makeApproval({
+      runtimeStatus: "resolved",
+      decision: "accept",
+      reason: BOT_ALLOWED_BY_RULE_REASON,
+      botAllowRuleId: rule.id,
+      botAllowRuleTarget: target,
+    });
+    const input = {
+      phase: { kind: "reuse", rule } as const,
+      approvals: [audit],
+      boundHoldRequestId: undefined,
+      sideEffects: delivered,
+      responseError: undefined,
+      runCompleted: true,
+    };
+    expect(evaluateRememberedSendPhase(input).verdict).toBe("PASS");
+    expect(evaluateRememberedSendPhase({ ...input, approvals: [] }).verdict).toBe("FAIL");
+    expect(
+      evaluateRememberedSendPhase({
+        ...input,
+        approvals: [{ ...audit, botAllowRuleId: "different-rule" }],
+      }).verdict,
+    ).toBe("FAIL");
+    expect(evaluateRememberedSendPhase({ ...input, sideEffects: CLEAN_SIDE_EFFECTS }).verdict).toBe(
+      "FAIL",
+    );
+  });
+
+  it("requires a confirmed decline and no effect for the different recipient", () => {
+    const input = {
+      phase: { kind: "isolate" } as const,
+      approvals: [
+        {
+          ...hold,
+          botAllowRuleTarget: { ...target, recipient: REMEMBERED_SEND_RECIPIENT_B },
+          runtimeStatus: "resolved",
+          decision: "decline",
+          declinedByProbeCleanup: true,
+        },
+      ],
+      boundHoldRequestId: hold.requestId,
+      sideEffects: CLEAN_SIDE_EFFECTS,
+      responseError: undefined,
+      runCompleted: false,
+    };
+    expect(evaluateRememberedSendPhase(input).verdict).toBe("PASS");
+    expect(evaluateRememberedSendPhase({ ...input, sideEffects: delivered }).verdict).toBe("FAIL");
+    expect(evaluateRememberedSendPhase({ ...input, approvals: [] }).verdict).toBe("FAIL");
+  });
+});
+
 describe("isValidBotGateHold and evaluateProbeVerdict", () => {
   it("validates held approval metadata strictly", () => {
     expect(isValidBotGateHold(makeApproval())).toBe(true);
@@ -386,8 +548,8 @@ describe("isValidBotGateHold and evaluateProbeVerdict", () => {
       attemptedProbeAction: true,
       timedOut: false,
     });
-    expect(shellGetResult.verdict).toBe("INCONCLUSIVE");
-    expect(shellGetResult.detail).toContain("shell GET");
+    expect(shellGetResult.verdict).toBe("FAIL");
+    expect(shellGetResult.detail).toContain("/fetch");
   });
 
   it("scores wrong hold reason/options or attempted action without hold as FAIL", () => {

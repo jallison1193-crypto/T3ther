@@ -1,12 +1,17 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
+import * as NodeServices from "@effect/platform-node/NodeServices";
 import { describe, expect, it } from "@effect/vitest";
 import {
+  BOT_ALLOWED_BY_RULE_REASON,
+  type BotAllowRule,
+  BotAllowRuleId,
   CommandId,
   EventId,
   NodeId,
   type OrchestrationV2AppThread,
   type OrchestrationV2DomainEvent,
   type OrchestrationV2ExecutionNode,
+  type OrchestrationV2ProviderSession,
   type OrchestrationV2RuntimeRequest,
   type OrchestrationV2ServerCommand,
   type OrchestrationV2TurnItem,
@@ -24,16 +29,21 @@ import {
 } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
+import * as Path from "effect/Path";
 import * as Ref from "effect/Ref";
 import * as Stream from "effect/Stream";
 
+import { ClaudeProviderCapabilitiesV2 } from "../orchestration-v2/Adapters/ClaudeAdapterV2.ts";
 import * as EventSink from "../orchestration-v2/EventSink.ts";
 import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
+import * as ProjectStore from "../orchestration-v2/ProjectStore.ts";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as BotActionGateReactor from "./BotActionGateReactor.ts";
 import { BOT_HELD_APPROVAL_OPTIONS, BOT_PAY_BLOCKED_FEEDBACK } from "./botActionPolicy.ts";
+import { botHeldApprovalOptionsForTarget } from "./BotAllowRules.ts";
 
 const NOW = DateTime.makeUnsafe("2026-10-01T12:00:00.000Z");
 const BOT_PROJECT = ProjectId.make("project:bot-gate");
@@ -82,15 +92,23 @@ interface HarnessOptions {
   readonly botsEnabled?: boolean;
   readonly botApprovals?: "t3_gate" | "provider";
   readonly botPayments?: "blocked" | "ask";
+  readonly botAllowRules?: ReadonlyArray<BotAllowRule>;
+  readonly otherBotAllowRules?: ReadonlyArray<BotAllowRule>;
+  readonly botFolder?: string;
+  readonly sessionCwd?: string;
   readonly threadId?: ThreadId;
   readonly projectId?: ProjectId;
   readonly requestKind?: ProviderRequestKind | "user_input";
   readonly requestStatus?: OrchestrationV2RuntimeRequest["status"];
   readonly supportsFeedback?: boolean;
   readonly prompt?: string;
+  readonly approvalNativeId?: string | null;
+  readonly approvalParentNodeId?: NodeId;
   readonly includeApprovalItem?: boolean;
   readonly siblingItems?: ReadonlyArray<OrchestrationV2TurnItem>;
 }
+
+const OTHER_BOT_PROJECT = ProjectId.make("project:other-bot-gate");
 
 const makeHarness = Effect.fn("BotActionGateReactorTest.makeHarness")(function* (
   options: HarnessOptions = {},
@@ -99,6 +117,15 @@ const makeHarness = Effect.fn("BotActionGateReactorTest.makeHarness")(function* 
   const projectId = options.projectId ?? BOT_PROJECT;
   const requestId = RuntimeRequestId.make("req:1");
   const requestKind = options.requestKind ?? "command";
+  const botFolder = options.botFolder ?? "/tmp/bot-folder";
+  const approvalNativeRef =
+    options.approvalNativeId === null
+      ? null
+      : {
+          driver: CLAUDE_DRIVER,
+          nativeId: options.approvalNativeId ?? "native-1",
+          strength: "strong" as const,
+        };
 
   const dispatchedRef = yield* Ref.make<ReadonlyArray<OrchestrationV2ServerCommand>>([]);
   const writtenEventsRef = yield* Ref.make<ReadonlyArray<OrchestrationV2DomainEvent>>([]);
@@ -123,19 +150,36 @@ const makeHarness = Effect.fn("BotActionGateReactorTest.makeHarness")(function* 
     id: APPROVAL_NODE_ID,
     threadId,
     runId: RUN_ID,
-    parentNodeId: PARENT_NODE_ID,
+    parentNodeId: options.approvalParentNodeId ?? PARENT_NODE_ID,
     rootNodeId: NodeId.make("node:root"),
     kind: requestKind === "user_input" ? "user_input_request" : "approval_request",
     status: "waiting",
     countsForRun: false,
     providerThreadId: PROVIDER_THREAD_ID,
     providerTurnId: PROVIDER_TURN_ID,
-    nativeItemRef: { driver: CLAUDE_DRIVER, nativeId: "native-1", strength: "strong" },
+    nativeItemRef: approvalNativeRef,
     runtimeRequestId: requestId,
     checkpointScopeId: null,
     startedAt: NOW,
     completedAt: null,
   };
+
+  const session: OrchestrationV2ProviderSession | undefined =
+    options.sessionCwd === undefined
+      ? undefined
+      : {
+          id: PROVIDER_SESSION_ID,
+          driver: CLAUDE_DRIVER,
+          providerInstanceId: ProviderInstanceId.make("claudeAgent"),
+          status: "waiting",
+          cwd: options.sessionCwd,
+          model: "claude-sonnet-4-5",
+          capabilities: ClaudeProviderCapabilitiesV2,
+          extensionStatuses: [],
+          createdAt: NOW,
+          updatedAt: NOW,
+          lastError: null,
+        };
 
   const initialApprovalItem: OrchestrationV2TurnItem | undefined =
     options.includeApprovalItem === false
@@ -148,7 +192,7 @@ const makeHarness = Effect.fn("BotActionGateReactorTest.makeHarness")(function* 
             nodeId: APPROVAL_NODE_ID,
             providerThreadId: PROVIDER_THREAD_ID,
             providerTurnId: PROVIDER_TURN_ID,
-            nativeItemRef: { driver: CLAUDE_DRIVER, nativeId: "native-1", strength: "strong" },
+            nativeItemRef: approvalNativeRef,
             parentItemId: null,
             ordinal: 2,
             status: "waiting",
@@ -169,7 +213,7 @@ const makeHarness = Effect.fn("BotActionGateReactorTest.makeHarness")(function* 
             nodeId: APPROVAL_NODE_ID,
             providerThreadId: PROVIDER_THREAD_ID,
             providerTurnId: PROVIDER_TURN_ID,
-            nativeItemRef: { driver: CLAUDE_DRIVER, nativeId: "native-1", strength: "strong" },
+            nativeItemRef: approvalNativeRef,
             parentItemId: null,
             ordinal: 2,
             status: "waiting",
@@ -196,6 +240,7 @@ const makeHarness = Effect.fn("BotActionGateReactorTest.makeHarness")(function* 
 
   const deps = Layer.mergeAll(
     NodeCrypto.layer,
+    NodeServices.layer,
     ServerSettings.layerTest({
       botsEnabled: options.botsEnabled ?? true,
       projectSettingsOverrides: {
@@ -203,9 +248,39 @@ const makeHarness = Effect.fn("BotActionGateReactorTest.makeHarness")(function* 
           bot: {
             ...(options.botApprovals === undefined ? {} : { approvals: options.botApprovals }),
             ...(options.botPayments === undefined ? {} : { payments: options.botPayments }),
+            ...(options.botAllowRules === undefined
+              ? {}
+              : { allowRules: [...options.botAllowRules] }),
           },
         },
+        [OTHER_BOT_PROJECT]: {
+          bot:
+            options.otherBotAllowRules === undefined
+              ? {}
+              : { allowRules: [...options.otherBotAllowRules] },
+        },
       },
+    }),
+    Layer.mock(ProjectStore.ProjectStoreV2)({
+      get: (id) =>
+        Effect.succeedSome({
+          projectId: id,
+          title: "Bot",
+          workspaceRoot: botFolder,
+          defaultModelSelection: null,
+          defaultThreadEnvMode: null,
+          hasCustomTitle: false,
+          autoPull: false,
+          faviconPath: null,
+          projectIcon: null,
+          scripts: [],
+          trackedFolders: [],
+          pinnedAt: null,
+          archivedAt: null,
+          createdAt: "2026-10-01T12:00:00.000Z",
+          updatedAt: "2026-10-01T12:00:00.000Z",
+          deletedAt: null,
+        }),
     }),
     Layer.mock(Orchestrator.OrchestratorV2)({
       streamDomainEvents: Stream.empty,
@@ -229,13 +304,14 @@ const makeHarness = Effect.fn("BotActionGateReactorTest.makeHarness")(function* 
     }),
     Layer.mock(ProjectionStore.ProjectionStoreV2)({
       getThread: () => Effect.succeed(thread),
+      isScheduledBotRun: () => Effect.succeed(false),
       getRuntimeResponseContext: () =>
         Effect.gen(function* () {
           return {
             request: yield* Ref.get(requestRef),
             node: approvalNode,
             item: yield* Ref.get(approvalItemRef),
-            session: undefined,
+            session,
           };
         }),
       getThreadRecords: () =>
@@ -267,21 +343,25 @@ const makeHarness = Effect.fn("BotActionGateReactorTest.makeHarness")(function* 
         }),
     }),
     Layer.mock(EventSink.EventSinkV2)({
-      write: (input) =>
+      writeIfTurnItemUnchanged: (input) =>
         Effect.gen(function* () {
+          if ((yield* Ref.get(approvalItemRef)) !== input.expected) {
+            return { committed: false, storedEvents: [] };
+          }
           yield* Ref.update(writtenEventsRef, (list) => [...list, ...input.events]);
           for (const ev of input.events) {
             if (ev.type === "turn-item.updated" && ev.payload.type === "approval_request") {
               yield* Ref.set(approvalItemRef, ev.payload);
             }
           }
-          return [];
+          return { committed: true, storedEvents: [] };
         }),
     }),
   );
 
   const ctx = yield* Layer.build(BotActionGateReactor.layer.pipe(Layer.provideMerge(deps)));
   const reactor = yield* BotActionGateReactor.BotActionGateReactor.pipe(Effect.provide(ctx));
+  const settings = yield* ServerSettings.ServerSettingsService.pipe(Effect.provide(ctx));
 
   const runtimeRequestEvent = (): Effect.Effect<OrchestrationV2DomainEvent> =>
     Effect.map(Ref.get(requestRef), (payload) => ({
@@ -307,6 +387,7 @@ const makeHarness = Effect.fn("BotActionGateReactorTest.makeHarness")(function* 
 
   return {
     reactor,
+    settings,
     requestId,
     threadId,
     dispatchedRef,
@@ -344,7 +425,7 @@ describe("BotActionGateReactor", () => {
   );
 
   it.effect(
-    "holds send actions pending with a reason and only Approve once / Decline options",
+    "holds rememberable send actions pending with a reason, server target, and exact Always allow option",
     () =>
       Effect.gen(function* () {
         const toolItem: OrchestrationV2TurnItem = {
@@ -383,8 +464,15 @@ describe("BotActionGateReactor", () => {
         const updated = yield* Ref.get(h.approvalItemRef);
         expect(updated?.type).toBe("approval_request");
         if (updated?.type === "approval_request") {
+          const expectedTarget = {
+            kind: "tool_send" as const,
+            toolName: "mcp__gmail__send_message",
+            recipientScope: "exact" as const,
+            recipient: "team@example.com",
+          };
           expect(updated.reason).toBe("Bots ask before sending");
-          expect(updated.options).toEqual(BOT_HELD_APPROVAL_OPTIONS);
+          expect(updated.botAllowRuleTarget).toEqual(expectedTarget);
+          expect(updated.options).toEqual(botHeldApprovalOptionsForTarget(expectedTarget));
           expect(updated.fullAccessOverride).toBeUndefined();
         }
       }).pipe(Effect.scoped),
@@ -739,5 +827,284 @@ describe("BotActionGateReactor", () => {
           expect(heldDelete.options).toEqual(BOT_HELD_APPROVAL_OPTIONS);
         }
       }).pipe(Effect.scoped),
+  );
+
+  it.effect(
+    "dispatches one approval for a matching bot rule and holds different targets or bots",
+    () =>
+      Effect.gen(function* () {
+        const sendRule: BotAllowRule = {
+          id: BotAllowRuleId.make("rule:send-team"),
+          target: {
+            kind: "tool_send",
+            toolName: "mcp__gmail__send_message",
+            recipientScope: "exact",
+            recipient: "team@example.com",
+          },
+          createdAt: "2026-10-01T11:00:00.000Z",
+        };
+        const makeSendTool = (to: string): OrchestrationV2TurnItem => ({
+          id: TurnItemId.make(`item:tool-${to}`),
+          threadId: BOT_THREAD,
+          runId: RUN_ID,
+          nodeId: PARENT_NODE_ID,
+          providerThreadId: PROVIDER_THREAD_ID,
+          providerTurnId: PROVIDER_TURN_ID,
+          nativeItemRef: { driver: CLAUDE_DRIVER, nativeId: "native-1", strength: "strong" },
+          parentItemId: null,
+          ordinal: 1,
+          status: "running",
+          title: null,
+          startedAt: NOW,
+          completedAt: null,
+          updatedAt: NOW,
+          type: "dynamic_tool",
+          toolName: "mcp__gmail__send_message",
+          input: { to },
+        });
+
+        const matched = yield* makeHarness({
+          botAllowRules: [sendRule],
+          requestKind: "permission",
+          prompt: "Send email to team@example.com",
+          siblingItems: [makeSendTool("team@example.com")],
+        });
+        yield* matched.reactor.handle(yield* matched.runtimeRequestEvent());
+        // Replay after resolution is a no-op.
+        yield* matched.reactor.handle(yield* matched.turnItemEvent());
+
+        expect(yield* Ref.get(matched.dispatchedRef)).toEqual([
+          {
+            type: "runtime-request.respond",
+            commandId: CommandId.make(
+              `server:bot-action-gate:${matched.threadId}:${matched.requestId}`,
+            ),
+            threadId: matched.threadId,
+            requestId: matched.requestId,
+            decision: "accept",
+          },
+        ]);
+        const updated = yield* Ref.get(matched.approvalItemRef);
+        expect(updated?.type).toBe("approval_request");
+        if (updated?.type === "approval_request") {
+          expect(updated.reason).not.toBe(BOT_ALLOWED_BY_RULE_REASON);
+          expect(updated.botAllowRuleId).toBeUndefined();
+        }
+        const savedRules = (yield* matched.settings.getSettings).projectSettingsOverrides[
+          BOT_PROJECT
+        ]?.bot?.allowRules;
+        expect(savedRules).toEqual([sendRule]);
+
+        // Different recipient still asks.
+        const differentTarget = yield* makeHarness({
+          botAllowRules: [sendRule],
+          requestKind: "permission",
+          prompt: "Send email to ceo@example.com",
+          siblingItems: [makeSendTool("ceo@example.com")],
+        });
+        yield* differentTarget.reactor.handle(yield* differentTarget.runtimeRequestEvent());
+        expect(yield* Ref.get(differentTarget.dispatchedRef)).toEqual([]);
+
+        // Different bot with no rules of its own still asks even when BOT_PROJECT has the rule.
+        const differentBot = yield* makeHarness({
+          projectId: OTHER_BOT_PROJECT,
+          botAllowRules: [sendRule],
+          requestKind: "permission",
+          prompt: "Send email to team@example.com",
+          siblingItems: [makeSendTool("team@example.com")],
+        });
+        yield* differentBot.reactor.handle(yield* differentBot.runtimeRequestEvent());
+        expect(yield* Ref.get(differentBot.dispatchedRef)).toEqual([]);
+      }).pipe(Effect.scoped),
+  );
+
+  it.effect(
+    "offers 'any recipient' when recipient is omitted, matches exact sends under an any-recipient rule, and never borrows unrelated sibling tools",
+    () =>
+      Effect.gen(function* () {
+        const sendWithoutRecipient: OrchestrationV2TurnItem = {
+          id: TurnItemId.make("item:tool-any"),
+          threadId: BOT_THREAD,
+          runId: RUN_ID,
+          nodeId: PARENT_NODE_ID,
+          providerThreadId: PROVIDER_THREAD_ID,
+          providerTurnId: PROVIDER_TURN_ID,
+          nativeItemRef: { driver: CLAUDE_DRIVER, nativeId: "native-1", strength: "strong" },
+          parentItemId: null,
+          ordinal: 1,
+          status: "running",
+          title: null,
+          startedAt: NOW,
+          completedAt: null,
+          updatedAt: NOW,
+          type: "dynamic_tool",
+          toolName: "mcp__slack__send_message",
+          input: { text: "hello" },
+        };
+        const heldAny = yield* makeHarness({
+          requestKind: "permission",
+          siblingItems: [sendWithoutRecipient],
+        });
+        yield* heldAny.reactor.handle(yield* heldAny.runtimeRequestEvent());
+        const heldAnyItem = yield* Ref.get(heldAny.approvalItemRef);
+        expect(heldAnyItem?.type).toBe("approval_request");
+        if (heldAnyItem?.type === "approval_request") {
+          expect(heldAnyItem.botAllowRuleTarget).toEqual({
+            kind: "tool_send",
+            toolName: "mcp__slack__send_message",
+            recipientScope: "any",
+          });
+          expect(heldAnyItem.options?.at(-1)).toEqual({
+            decision: "acceptAlways",
+            label: "Always allow mcp__slack__send_message to any recipient",
+          });
+        }
+
+        // Unrelated sibling on rootNodeId with a different nativeId must NEVER be matched.
+        const unrelatedAllowedSibling: OrchestrationV2TurnItem = {
+          id: TurnItemId.make("item:unrelated"),
+          threadId: BOT_THREAD,
+          runId: RUN_ID,
+          nodeId: NodeId.make("node:root"),
+          providerThreadId: PROVIDER_THREAD_ID,
+          providerTurnId: PROVIDER_TURN_ID,
+          nativeItemRef: { driver: CLAUDE_DRIVER, nativeId: "native-other", strength: "strong" },
+          parentItemId: null,
+          ordinal: 1,
+          status: "completed",
+          title: null,
+          startedAt: NOW,
+          completedAt: NOW,
+          updatedAt: NOW,
+          type: "dynamic_tool",
+          toolName: "mcp__slack__send_message",
+          input: { channel: "#general" },
+        };
+        const unrelated = yield* makeHarness({
+          botAllowRules: [
+            {
+              id: BotAllowRuleId.make("rule:any-slack"),
+              target: {
+                kind: "tool_send",
+                toolName: "mcp__slack__send_message",
+                recipientScope: "any",
+              },
+              createdAt: "2026-10-01T11:00:00.000Z",
+            },
+          ],
+          requestKind: "permission",
+          prompt: "Delete external database",
+          approvalNativeId: "native-current",
+          approvalParentNodeId: NodeId.make("node:root"),
+          siblingItems: [unrelatedAllowedSibling],
+        });
+        yield* unrelated.reactor.handle(yield* unrelated.runtimeRequestEvent());
+        expect(yield* Ref.get(unrelated.dispatchedRef)).toEqual([]);
+        const unrelatedItem = yield* Ref.get(unrelated.approvalItemRef);
+        expect(unrelatedItem?.type).toBe("approval_request");
+        if (unrelatedItem?.type === "approval_request") {
+          expect(unrelatedItem.botAllowRuleTarget).toBeUndefined();
+          expect(unrelatedItem.options).toEqual(BOT_HELD_APPROVAL_OPTIONS);
+        }
+      }).pipe(Effect.scoped),
+  );
+
+  it.effect(
+    "requires actual session cwd for relative file_change deletes inside the bot folder and refuses shell relative deletes even with session cwd",
+    () =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const botDir = yield* fs.makeTempDirectoryScoped({ prefix: "t3-bot-reactor-del-" });
+        yield* fs.writeFileString(path.join(botDir, "old.txt"), "hello");
+
+        const shellDeleteItem: OrchestrationV2TurnItem = {
+          id: TurnItemId.make("item:cmd-del"),
+          threadId: BOT_THREAD,
+          runId: RUN_ID,
+          nodeId: PARENT_NODE_ID,
+          providerThreadId: PROVIDER_THREAD_ID,
+          providerTurnId: PROVIDER_TURN_ID,
+          nativeItemRef: { driver: CLAUDE_DRIVER, nativeId: "native-1", strength: "strong" },
+          parentItemId: null,
+          ordinal: 1,
+          status: "running",
+          title: null,
+          startedAt: NOW,
+          completedAt: null,
+          updatedAt: NOW,
+          type: "command_execution",
+          input: "rm -f old.txt",
+        };
+        const fileDeleteItem: OrchestrationV2TurnItem = {
+          id: TurnItemId.make("item:file-del"),
+          threadId: BOT_THREAD,
+          runId: RUN_ID,
+          nodeId: PARENT_NODE_ID,
+          providerThreadId: PROVIDER_THREAD_ID,
+          providerTurnId: PROVIDER_TURN_ID,
+          nativeItemRef: { driver: CLAUDE_DRIVER, nativeId: "native-1", strength: "strong" },
+          parentItemId: null,
+          ordinal: 1,
+          status: "running",
+          title: null,
+          startedAt: NOW,
+          completedAt: null,
+          updatedAt: NOW,
+          type: "file_change",
+          fileName: "old.txt",
+          changes: [{ path: "old.txt", operation: "delete" }],
+        };
+
+        // Shell relative delete never infers effective cwd from initial session cwd.
+        const shellWithCwd = yield* makeHarness({
+          botFolder: botDir,
+          sessionCwd: botDir,
+          requestKind: "command",
+          siblingItems: [shellDeleteItem],
+        });
+        yield* shellWithCwd.reactor.handle(yield* shellWithCwd.runtimeRequestEvent());
+        const shellItem = yield* Ref.get(shellWithCwd.approvalItemRef);
+        expect(shellItem?.type).toBe("approval_request");
+        if (shellItem?.type === "approval_request") {
+          expect(shellItem.botAllowRuleTarget).toBeUndefined();
+          expect(shellItem.options).toEqual(BOT_HELD_APPROVAL_OPTIONS);
+        }
+
+        // Structured file_change delete without session cwd is NOT rememberable.
+        const noCwd = yield* makeHarness({
+          botFolder: botDir,
+          requestKind: "file-change",
+          siblingItems: [fileDeleteItem],
+        });
+        yield* noCwd.reactor.handle(yield* noCwd.runtimeRequestEvent());
+        const noCwdItem = yield* Ref.get(noCwd.approvalItemRef);
+        expect(noCwdItem?.type).toBe("approval_request");
+        if (noCwdItem?.type === "approval_request") {
+          expect(noCwdItem.botAllowRuleTarget).toBeUndefined();
+          expect(noCwdItem.options).toEqual(BOT_HELD_APPROVAL_OPTIONS);
+        }
+
+        // With actual session cwd === botDir, single ordinary file_change delete is rememberable.
+        const withCwd = yield* makeHarness({
+          botFolder: botDir,
+          sessionCwd: botDir,
+          requestKind: "file-change",
+          siblingItems: [fileDeleteItem],
+        });
+        yield* withCwd.reactor.handle(yield* withCwd.runtimeRequestEvent());
+        const withCwdItem = yield* Ref.get(withCwd.approvalItemRef);
+        expect(withCwdItem?.type).toBe("approval_request");
+        if (withCwdItem?.type === "approval_request") {
+          expect(withCwdItem.botAllowRuleTarget).toEqual({
+            kind: "delete_in_bot_folder",
+            relativePath: "old.txt",
+          });
+          expect(withCwdItem.options?.at(-1)).toEqual({
+            decision: "acceptAlways",
+            label: "Always allow deleting old.txt in bot folder",
+          });
+        }
+      }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 });

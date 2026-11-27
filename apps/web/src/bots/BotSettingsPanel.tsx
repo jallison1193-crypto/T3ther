@@ -13,6 +13,7 @@ import {
   type EnvironmentId,
   type ModelSelection,
   type ProjectId,
+  resolveBotAllowRules,
   resolveBotApprovalsMode,
   resolveBotLimits,
   resolveBotPaymentsMode,
@@ -55,6 +56,7 @@ import { useEnvironmentQuery } from "~/state/query";
 import { serverEnvironment } from "~/state/server";
 import { useEnvironmentScope } from "~/state/session";
 import { useAtomCommand } from "~/state/use-atom-command";
+import { BotAllowRulesSettings } from "./BotAllowRulesSettings";
 import { BotLimitModeSelect, BotLimitNumberInputs } from "./BotLimitsControls";
 import { BotModelPicker } from "./BotModelPicker";
 import {
@@ -434,6 +436,14 @@ export function BotSettingsPanel({
           />
         </SettingsRow>
       </SettingsSection>
+
+      <BotAllowRulesSettings
+        key={botKey}
+        environmentId={environmentId}
+        projectId={projectId}
+        connected={connected}
+        rules={resolveBotAllowRules(overrides?.bot)}
+      />
 
       <SettingsSection
         title={gt("Triggers")}

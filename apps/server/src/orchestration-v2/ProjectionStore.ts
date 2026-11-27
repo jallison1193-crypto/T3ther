@@ -99,6 +99,7 @@ import * as Layer from "effect/Layer";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
+import type { SqlError } from "effect/sql/SqlError";
 import type * as Statement from "effect/sql/Statement";
 
 import { MCP_APP_OUTPUT_KEY } from "@t3tools/shared/mcpApp";
@@ -810,6 +811,14 @@ export interface ProjectionStoreV2Shape {
     threadId: ThreadId,
     targetInstanceId?: ProviderInstanceId,
   ) => Effect.Effect<ProjectionThreadProviderContext, ProjectionStoreV2Error>;
+  readonly isScheduledBotRun: (
+    threadId: ThreadId,
+    runId: RunId,
+  ) => Effect.Effect<boolean, ProjectionStoreV2Error>;
+  readonly hasMatchingBackgroundBotApproval: (
+    projectId: ProjectId,
+    fingerprint: string,
+  ) => Effect.Effect<boolean, SqlError>;
   readonly getRuntimeResponseContext: (
     threadId: ThreadId,
     requestId: RuntimeRequestId,
@@ -6326,6 +6335,48 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, SqlClient.SqlClient> =
         )
         .pipe(Effect.mapError(controlReadError(threadId)));
 
+    const isScheduledBotRun: ProjectionStoreV2Shape["isScheduledBotRun"] = (threadId, runId) =>
+      sql`
+        SELECT 1
+        FROM orchestration_v2_projection_runs AS run
+        CROSS JOIN orchestration_v2_projection_messages AS message
+          ON message.message_id = json_extract(run.payload_json, '$.userMessageId')
+          AND message.thread_id = run.thread_id
+        WHERE run.run_id = ${runId} AND run.thread_id = ${threadId}
+          AND json_extract(message.payload_json, '$.scheduledTaskId') IS NOT NULL
+          AND (
+            message.message_id NOT LIKE '%:manual'
+            OR substr(message.message_id, 1,
+              length('scheduled-task-message:' || json_extract(message.payload_json, '$.scheduledTaskId') || ':webhook:')
+            ) = 'scheduled-task-message:' || json_extract(message.payload_json, '$.scheduledTaskId') || ':webhook:'
+          )
+        LIMIT 1
+      `.pipe(
+        Effect.map((rows) => rows.length > 0),
+        Effect.mapError(controlReadError(threadId)),
+      );
+
+    const hasMatchingBackgroundBotApproval: ProjectionStoreV2Shape["hasMatchingBackgroundBotApproval"] =
+      Effect.fn("ProjectionStore.hasMatchingBackgroundBotApproval")(
+        function* (projectId, fingerprint) {
+          const rows = yield* sql`
+          SELECT 1
+          FROM orchestration_v2_projection_threads AS thread
+          CROSS JOIN orchestration_v2_projection_runtime_requests AS request
+            ON request.thread_id = thread.thread_id AND request.status = 'pending'
+          CROSS JOIN orchestration_v2_projection_turn_items AS item
+            ON item.thread_id = thread.thread_id AND item.type = 'approval_request'
+            AND item.status = 'waiting' AND item.node_id = request.node_id
+            AND json_extract(item.payload_json, '$.requestId') = request.runtime_request_id
+          WHERE thread.project_id = ${projectId} AND thread.deleted_at IS NULL
+            AND json_extract(request.payload_json, '$.responseCapability.type') = 'live'
+            AND json_extract(item.payload_json, '$.botBackgroundApproval.action.fingerprint') = ${fingerprint}
+          LIMIT 1
+        `;
+          return rows.length > 0;
+        },
+      );
+
     const getRuntimeResponseContext: ProjectionStoreV2Shape["getRuntimeResponseContext"] = (
       threadId,
       requestId,
@@ -9994,6 +10045,8 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, SqlClient.SqlClient> =
       getRunningTurnContext: readOnReader(getRunningTurnContext),
       getThreadProviderContext: readOnReader(getThreadProviderContext),
       getRuntimeResponseContext: readOnReader(getRuntimeResponseContext),
+      isScheduledBotRun: readOnReader(isScheduledBotRun),
+      hasMatchingBackgroundBotApproval: readOnReader(hasMatchingBackgroundBotApproval),
       getCheckpointContext: readOnReader(getCheckpointContext),
       getCheckpointCaptureContext: readOnReader(getCheckpointCaptureContext),
       getCheckpointRollbackContext: readOnReader(getCheckpointRollbackContext),

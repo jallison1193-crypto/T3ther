@@ -136,6 +136,53 @@ describe("declining approvals before sending", () => {
   });
 });
 
+it("presents structured background tool inputs through the existing approval detail", () => {
+  const actionItemId = TurnItemId.make("scheduled-send-item");
+  const base = {
+    threadId: v2Projection.thread.id,
+    runId: null,
+    nodeId,
+    providerThreadId: null,
+    providerTurnId: null,
+    nativeItemRef: null,
+    parentItemId: null,
+    ordinal: 0,
+    title: null,
+    startedAt: v2Now,
+    completedAt: null,
+    updatedAt: v2Now,
+  };
+  const pending = derivePendingThreadRequests({
+    runtimeRequests: [{ ...projection.runtimeRequests[0]!, kind: "permission" }],
+    turnItems: [
+      {
+        ...base,
+        type: "dynamic_tool",
+        id: actionItemId,
+        status: "running",
+        toolName: "mcp__slack__send_message",
+        input: { channel: "#updates", text: "Daily digest" },
+      },
+      {
+        ...base,
+        type: "approval_request",
+        id: TurnItemId.make("scheduled-approval-item"),
+        status: "waiting",
+        requestId,
+        requestKind: "permission",
+        prompt: "Send a message?",
+        botBackgroundApproval: { action: { itemId: actionItemId, fingerprint: "fixture" } },
+      },
+    ],
+  });
+  expect(pending.approvals).toMatchObject([
+    {
+      detail: 'mcp__slack__send_message\n{\n  "channel": "#updates",\n  "text": "Daily digest"\n}',
+      toolDetail: { threadId: base.threadId, itemId: actionItemId },
+    },
+  ]);
+});
+
 describe("a push hooks approval", () => {
   const pushHooks = {
     branch: "feature/greeting",

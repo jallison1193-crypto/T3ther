@@ -164,7 +164,13 @@ export function workEntryDisplayLabel(
   workspaceRoot: string | undefined,
   resolve: MessageResolver = m,
 ) {
-  if (entry.itemType === "system_notice") return entry.label;
+  const projectedItem = entry.projectedItem?.item;
+  if (
+    entry.itemType === "system_notice" ||
+    (projectedItem?.type === "approval_request" && projectedItem.botAllowRuleId !== undefined)
+  ) {
+    return entry.label;
+  }
   if (entry.itemType === "reasoning" || entry.tone === "thinking") {
     const thought = entry.detail?.trim().replace(/\s+/g, " ");
     return thought || entry.label;

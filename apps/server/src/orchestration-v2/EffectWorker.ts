@@ -32,6 +32,7 @@ import * as RuntimeRequestService from "./RuntimeRequestService.ts";
 import * as ThreadTitleRegenerationService from "./ThreadTitleRegenerationService.ts";
 import * as ThreadManagementService from "./ThreadManagementService.ts";
 import * as ServerSettings from "../serverSettings.ts";
+import { executeBotAllowRuleGrantEffect, recordBotAllowRuleUsed } from "../bots/BotAllowRules.ts";
 import { continueRestartedRun } from "./RestartContinuation.ts";
 
 const isProviderTurnControlError = Schema.is(ProviderTurnControlService.ProviderTurnControlError);
@@ -81,7 +82,7 @@ const cannotSettleRun = (cause: Cause.Cause<unknown>) =>
 export interface OrchestrationEffectExecutorV2Shape {
   readonly execute: (
     effect: EffectOutbox.OrchestrationEffectV2,
-    options?: { readonly willRetry: boolean },
+    options?: { readonly willRetry: boolean; readonly confirmedDeliveryAt?: DateTime.Utc },
   ) => Effect.Effect<void, OrchestrationEffectExecutionError>;
 }
 
@@ -498,6 +499,62 @@ export const layerExecutor: Layer.Layer<
                     }),
                 ),
               );
+          case "bot-allow-rule.grant":
+            if (
+              effect.request.generation === undefined ||
+              effect.request.targetRevocations === undefined
+            ) {
+              return Effect.void;
+            }
+            return executeBotAllowRuleGrantEffect({
+              projectId: effect.request.projectId,
+              target: effect.request.target,
+              ruleId: effect.request.ruleId,
+              createdAt: effect.request.createdAt,
+              generation: effect.request.generation,
+              targetRevocations: effect.request.targetRevocations,
+            }).pipe(
+              Effect.provideService(ServerSettings.ServerSettingsService, settings),
+              Effect.mapError(
+                (cause) =>
+                  new OrchestrationEffectExecutionError({
+                    effectId: effect.id,
+                    effectType: effect.request.type,
+                    cause,
+                  }),
+              ),
+            );
+          case "bot-allow-rule.used": {
+            if (options?.confirmedDeliveryAt === undefined) return Effect.void;
+            const { projectId, requestId, ruleId, target } = effect.request;
+            return threads
+              .dispatch({
+                type: "runtime-request.rule-used",
+                commandId: CommandId.make(effect.id),
+                threadId: effect.threadId,
+                requestId,
+                ruleId,
+                target,
+              })
+              .pipe(
+                Effect.andThen(
+                  recordBotAllowRuleUsed({
+                    projectId,
+                    ruleId,
+                    usedAt: options.confirmedDeliveryAt,
+                  }),
+                ),
+                Effect.provideService(ServerSettings.ServerSettingsService, settings),
+                Effect.mapError(
+                  (cause) =>
+                    new OrchestrationEffectExecutionError({
+                      effectId: effect.id,
+                      effectType: effect.request.type,
+                      cause,
+                    }),
+                ),
+              );
+          }
           case "runtime-request.respond": {
             const requestId = effect.request.requestId;
             return runtimeRequests
@@ -516,6 +573,7 @@ export const layerExecutor: Layer.Layer<
                   : { answers: effect.request.answers }),
               })
               .pipe(
+                Effect.provideService(ServerSettings.ServerSettingsService, settings),
                 Effect.tapCause((cause) =>
                   willRetry || Cause.hasInterruptsOnly(cause)
                     ? Effect.void
@@ -951,9 +1009,32 @@ export const layerWithOptions = (
           }).pipe(Effect.onError((cause) => requeueClaim(effect, cause)));
           if (cancelledBeforeExecution) return true;
 
-          const execution = executor
-            .execute(effect, { willRetry: effect.attemptCount < maxAttempts })
-            .pipe(boundExecution(effect), Effect.as("executed" as const));
+          const execution = Effect.gen(function* () {
+            const willRetry = effect.attemptCount < maxAttempts;
+            if (effect.request.type !== "bot-allow-rule.used") {
+              return yield* executor.execute(effect, { willRetry });
+            }
+            const response = yield* outbox.get(effect.request.responseEffectId).pipe(
+              Effect.mapError(
+                (cause) =>
+                  new OrchestrationEffectExecutionError({
+                    effectId: effect.id,
+                    effectType: effect.request.type,
+                    cause,
+                  }),
+              ),
+            );
+            if (
+              Option.isNone(response) ||
+              response.value.status !== "succeeded" ||
+              response.value.completedAt === null
+            )
+              return;
+            yield* executor.execute(effect, {
+              willRetry,
+              confirmedDeliveryAt: DateTime.makeUnsafe(response.value.completedAt),
+            });
+          }).pipe(boundExecution(effect), Effect.as("executed" as const));
           const exit = yield* Effect.exit(Effect.raceFirst(execution, cancellation)).pipe(
             Effect.ensuring(outbox.clearCancellation(effect.id)),
           );

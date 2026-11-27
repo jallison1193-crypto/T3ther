@@ -365,6 +365,31 @@ function pickOverrideKeys(entry: ProjectSettingsOverrides | undefined, known: bo
   );
 }
 
+function mergeBotProfilePatch(
+  storedBot: ProjectSettingsOverrides["bot"],
+  incomingBot: ProjectSettingsOverrides["bot"],
+): ProjectSettingsOverrides["bot"] {
+  if (incomingBot === undefined) return undefined;
+  // Allow rules are owned by dedicated serialized bot-rule mutations; generic settings
+  // patches (including stale clients and agent tools) can neither mint nor wipe them.
+  const {
+    allowRules: _rules,
+    allowRuleGeneration: _generation,
+    allowRuleRevocations: _revocations,
+    ...restBot
+  } = incomingBot;
+  return {
+    ...restBot,
+    ...(storedBot?.allowRules === undefined ? {} : { allowRules: storedBot.allowRules }),
+    ...(storedBot?.allowRuleGeneration === undefined
+      ? {}
+      : { allowRuleGeneration: storedBot.allowRuleGeneration }),
+    ...(storedBot?.allowRuleRevocations === undefined
+      ? {}
+      : { allowRuleRevocations: storedBot.allowRuleRevocations }),
+  };
+}
+
 // Older clients omit providerInstances during whole-entry replacement; preserve it to avoid wiping overrides.
 function mergeProjectSettingsOverridesPatch(
   current: Readonly<Record<string, ProjectSettingsOverrides>>,
@@ -378,14 +403,18 @@ function mergeProjectSettingsOverridesPatch(
     }
     const storedProviderInstances = current[projectId]?.providerInstances;
     const storedBot = current[projectId]?.bot;
+    const mergedBot = Object.hasOwn(entry, "bot")
+      ? mergeBotProfilePatch(storedBot, entry.bot)
+      : storedBot;
+    const { bot: _incomingBot, ...knownEntry } = pickOverrideKeys(entry, true);
     next.set(projectId, {
       // Preserve downgraded storage, but reject new unknown writes so clients can detect unsupported settings.
       ...pickOverrideKeys(current[projectId], false),
-      ...pickOverrideKeys(entry, true),
+      ...knownEntry,
       ...(Object.hasOwn(entry, "providerInstances") || storedProviderInstances === undefined
         ? {}
         : { providerInstances: storedProviderInstances }),
-      ...(Object.hasOwn(entry, "bot") || storedBot === undefined ? {} : { bot: storedBot }),
+      ...(mergedBot === undefined ? {} : { bot: mergedBot }),
     });
   }
   return Object.fromEntries(next);
