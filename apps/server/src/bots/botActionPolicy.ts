@@ -145,7 +145,12 @@ const SHELL_TOOL_NAMES = new Set([
   "cmd",
 ]);
 
-const DELETE_FILE_OPERATIONS = new Set(["delete", "deleted", "remove", "removed"]);
+export const DELETE_FILE_OPERATIONS: ReadonlySet<string> = new Set([
+  "delete",
+  "deleted",
+  "remove",
+  "removed",
+]);
 
 const DELETE_BINARIES = new Set([
   "rm",
@@ -157,6 +162,15 @@ const DELETE_BINARIES = new Set([
   "rd",
   "unlink",
   "shred",
+]);
+
+const SHELL_HTTP_BINARIES = new Set([
+  "curl",
+  "wget",
+  "invoke-webrequest",
+  "iwr",
+  "invoke-restmethod",
+  "irm",
 ]);
 
 const SEND_BINARIES = new Set(["sendmail", "mail", "mailx", "mutt"]);
@@ -226,7 +240,7 @@ function containsPhrase(words: ReadonlyArray<string>, phrase: ReadonlyArray<stri
   return false;
 }
 
-function classifyWords(words: ReadonlyArray<string>): BotActionClassification {
+export function classifyWords(words: ReadonlyArray<string>): BotActionClassification {
   if (words.length === 0) return ALLOW;
   const wordSet = new Set(words);
   const hasReadOnlyVerb = words.some((word) => READ_ONLY_VERBS.has(word));
@@ -416,7 +430,7 @@ export function isPayUrl(url: string): boolean {
 }
 
 function isUrlPayTarget(args: ReadonlyArray<string>): boolean {
-  return args.some(isPayUrl);
+  return args.some((arg) => isPayUrl(arg.replace(/^--?(?:url|uri)[=:]/i, "")));
 }
 
 function classifyGitCommand(args: ReadonlyArray<string>): BotActionClassification {
@@ -496,85 +510,11 @@ function classifyGhCommand(args: ReadonlyArray<string>): BotActionClassification
   return ALLOW;
 }
 
-function classifyCurlCommand(args: ReadonlyArray<string>): BotActionClassification {
-  let mutating = false;
-  for (let i = 0; i < args.length; i++) {
-    const arg = args[i]!;
-    if (
-      arg === "-d" ||
-      arg === "--data" ||
-      arg === "--data-raw" ||
-      arg === "--data-binary" ||
-      arg === "--data-urlencode" ||
-      arg === "--data-ascii" ||
-      arg === "--json" ||
-      arg === "-F" ||
-      arg === "--form" ||
-      arg === "--form-string" ||
-      arg === "-T" ||
-      arg === "--upload-file" ||
-      /^-(?:d|F|T).+/.test(arg) ||
-      /^--(?:data(?:-(?:raw|binary|urlencode|ascii))?|json|form(?:-string)?|upload-file)=/.test(arg)
-    ) {
-      mutating = true;
-    } else if (arg === "-X" || arg === "--request") {
-      const method = args[i + 1]?.toUpperCase();
-      if (method && !READ_ONLY_HTTP_METHODS.has(method)) mutating = true;
-    } else if (arg.startsWith("-X") && arg.length > 2) {
-      const method = arg.slice(2).toUpperCase();
-      if (!READ_ONLY_HTTP_METHODS.has(method)) mutating = true;
-    } else if (arg.startsWith("--request=")) {
-      const method = arg.slice("--request=".length).toUpperCase();
-      if (method && !READ_ONLY_HTTP_METHODS.has(method)) mutating = true;
-    }
-  }
-  if (!mutating) return ALLOW;
+function classifyShellHttpCommand(args: ReadonlyArray<string>): BotActionClassification {
   return isUrlPayTarget(args) ? BLOCK_PAY : ASK_SEND;
 }
 
-function classifyWgetCommand(args: ReadonlyArray<string>): BotActionClassification {
-  let mutating = false;
-  for (let i = 0; i < args.length; i++) {
-    const arg = args[i]!;
-    if (
-      arg === "--post-data" ||
-      arg === "--post-file" ||
-      arg === "--body-data" ||
-      arg === "--body-file" ||
-      /^--(?:post|body)-(?:data|file)=/.test(arg)
-    ) {
-      mutating = true;
-    } else if (arg === "--method") {
-      const method = args[i + 1]?.toUpperCase();
-      if (method && !READ_ONLY_HTTP_METHODS.has(method)) mutating = true;
-    } else if (arg.startsWith("--method=")) {
-      const method = arg.slice("--method=".length).toUpperCase();
-      if (method && !READ_ONLY_HTTP_METHODS.has(method)) mutating = true;
-    }
-  }
-  if (!mutating) return ALLOW;
-  return isUrlPayTarget(args) ? BLOCK_PAY : ASK_SEND;
-}
-
-function classifyPowerShellWebCommand(args: ReadonlyArray<string>): BotActionClassification {
-  let mutating = false;
-  for (let i = 0; i < args.length; i++) {
-    const lower = args[i]!.toLowerCase();
-    if (lower === "-body" || lower === "-infile") {
-      mutating = true;
-    } else if (lower === "-method") {
-      const method = args[i + 1]?.toUpperCase();
-      if (method && !READ_ONLY_HTTP_METHODS.has(method)) mutating = true;
-    } else if (lower.startsWith("-method:")) {
-      const method = lower.slice("-method:".length).toUpperCase();
-      if (method && !READ_ONLY_HTTP_METHODS.has(method)) mutating = true;
-    }
-  }
-  if (!mutating) return ALLOW;
-  return isUrlPayTarget(args) ? BLOCK_PAY : ASK_SEND;
-}
-
-function classifyCommandSegment(segment: string, depth: number): BotActionClassification {
+function classifyCommandSegment(segment: string, depth = 0): BotActionClassification {
   const rawTokens = tokenizeShellArgs(segment);
   const tokens = unwrapCommandTokens(rawTokens);
   if (tokens.length === 0) return ALLOW;
@@ -623,16 +563,7 @@ function classifyCommandSegment(segment: string, depth: number): BotActionClassi
   if (SEND_BINARIES.has(bin)) return ASK_SEND;
   if (bin === "git") return classifyGitCommand(args);
   if (bin === "gh") return classifyGhCommand(args);
-  if (bin === "curl") return classifyCurlCommand(args);
-  if (bin === "wget") return classifyWgetCommand(args);
-  if (
-    bin === "invoke-webrequest" ||
-    bin === "iwr" ||
-    bin === "invoke-restmethod" ||
-    bin === "irm"
-  ) {
-    return classifyPowerShellWebCommand(args);
-  }
+  if (SHELL_HTTP_BINARIES.has(bin)) return classifyShellHttpCommand(args);
   if (bin === "find" && args.some((arg) => arg === "-delete")) {
     return ASK_DELETE;
   }
@@ -653,7 +584,7 @@ function classifyCommand(command: string, depth = 0): BotActionClassification {
   return result;
 }
 
-function isShellToolName(toolName: string | null | undefined): boolean {
+export function isShellToolName(toolName: string | null | undefined): boolean {
   if (!toolName) return true;
   return SHELL_TOOL_NAMES.has(toolName.trim().toLowerCase());
 }
@@ -661,6 +592,10 @@ function isShellToolName(toolName: string | null | undefined): boolean {
 // Agent settings files can pre-approve tools or add hooks, which would switch this gate off.
 const AGENT_SETTINGS_PATH =
   /(?:^|[\\/\s"'=~])(?:\.(?:claude|codex|gemini|grok|agents|cursor)|antigravity-acp)(?:[\\/\s"'.]|$)|\.mcp\.json/i;
+
+export function isAgentSettingsPath(text: string): boolean {
+  return AGENT_SETTINGS_PATH.test(text);
+}
 
 const WEB_FETCH_TOOL_PHRASES: ReadonlyArray<ReadonlyArray<string>> = [
   ["web", "fetch"],
@@ -677,27 +612,39 @@ const WEB_FETCH_PROMPT =
 
 // Opening or scripting a browser page reaches the URL just like a fetch (live probe: agy used
 // T3's preview_open and preview_evaluate when asked to fetch a URL).
-const BROWSER_NAVIGATION_TOOL_PHRASES: ReadonlyArray<ReadonlyArray<string>> = [
+const BROWSER_URL_NAVIGATION_TOOL_PHRASES: ReadonlyArray<ReadonlyArray<string>> = [
   ["preview", "open"],
   ["preview", "navigate"],
-  ["preview", "evaluate"],
-  ["preview", "act"],
   ["browser", "navigate"],
   ["browser", "open"],
   ["navigate", "page"],
 ];
 
+const BROWSER_SCRIPT_TOOL_PHRASES: ReadonlyArray<ReadonlyArray<string>> = [
+  ["preview", "evaluate"],
+  ["preview", "act"],
+];
+
 function isBrowserNavigationWords(words: ReadonlyArray<string>): boolean {
-  return BROWSER_NAVIGATION_TOOL_PHRASES.some((phrase) => containsPhrase(words, phrase));
+  return (
+    BROWSER_URL_NAVIGATION_TOOL_PHRASES.some((phrase) => containsPhrase(words, phrase)) ||
+    BROWSER_SCRIPT_TOOL_PHRASES.some((phrase) => containsPhrase(words, phrase))
+  );
 }
 
-function isWebFetchToolWords(words: ReadonlyArray<string>): boolean {
+export function isWebFetchUrlToolWords(words: ReadonlyArray<string>): boolean {
   if (WEB_FETCH_TOOL_PHRASES.some((phrase) => containsPhrase(words, phrase))) return true;
-  if (isBrowserNavigationWords(words)) return true;
+  if (BROWSER_URL_NAVIGATION_TOOL_PHRASES.some((phrase) => containsPhrase(words, phrase))) {
+    return true;
+  }
   if (words.at(-1) === "fetch") {
     return words.length === 1 || words.at(-2) === "fetch" || words.at(-2) === "web";
   }
   return false;
+}
+
+function isWebFetchToolWords(words: ReadonlyArray<string>): boolean {
+  return isWebFetchUrlToolWords(words) || isBrowserNavigationWords(words);
 }
 
 function isWebFetchPrompt(

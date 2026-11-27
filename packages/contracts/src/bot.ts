@@ -112,6 +112,81 @@ export function resolveBotPaymentsMode(
   return profile?.payments ?? "blocked";
 }
 
+/** Requested HTTP(S) host only; does not control implicit redirects executed by a tool or provider. */
+export const BotAllowRuleDomainTarget = Schema.Struct({
+  kind: Schema.Literal("domain"),
+  domain: TrimmedNonEmptyString,
+});
+export type BotAllowRuleDomainTarget = typeof BotAllowRuleDomainTarget.Type;
+
+export const BotAllowRuleToolSendTarget = Schema.Union([
+  Schema.Struct({
+    kind: Schema.Literal("tool_send"),
+    toolName: TrimmedNonEmptyString,
+    recipientScope: Schema.Literal("exact"),
+    recipient: TrimmedNonEmptyString,
+  }),
+  Schema.Struct({
+    kind: Schema.Literal("tool_send"),
+    toolName: TrimmedNonEmptyString,
+    recipientScope: Schema.Literal("any"),
+  }),
+]);
+export type BotAllowRuleToolSendTarget = typeof BotAllowRuleToolSendTarget.Type;
+
+export const BotAllowRuleShellCommandTarget = Schema.Struct({
+  kind: Schema.Literal("shell_command"),
+  command: TrimmedNonEmptyString,
+});
+export type BotAllowRuleShellCommandTarget = typeof BotAllowRuleShellCommandTarget.Type;
+
+/** Single ordinary file path relative to the bot's canonical managed folder (`/`-separated). */
+export const BotAllowRuleDeleteTarget = Schema.Struct({
+  kind: Schema.Literal("delete_in_bot_folder"),
+  relativePath: TrimmedNonEmptyString,
+});
+export type BotAllowRuleDeleteTarget = typeof BotAllowRuleDeleteTarget.Type;
+
+export const BotAllowRuleTarget = Schema.Union([
+  BotAllowRuleDomainTarget,
+  BotAllowRuleToolSendTarget,
+  BotAllowRuleShellCommandTarget,
+  BotAllowRuleDeleteTarget,
+]);
+export type BotAllowRuleTarget = typeof BotAllowRuleTarget.Type;
+
+export function botAllowRuleTargetKey(target: BotAllowRuleTarget): string {
+  switch (target.kind) {
+    case "domain":
+      return `domain:${target.domain}`;
+    case "tool_send":
+      return target.recipientScope === "exact"
+        ? `tool_send:exact:${JSON.stringify([target.toolName, target.recipient])}`
+        : `tool_send:any:${JSON.stringify(target.toolName)}`;
+    case "shell_command":
+      return `shell_command:${JSON.stringify(target.command)}`;
+    case "delete_in_bot_folder":
+      return `delete_in_bot_folder:${JSON.stringify(target.relativePath)}`;
+  }
+}
+
+export function botAllowRuleTargetsEqual(
+  left: BotAllowRuleTarget,
+  right: BotAllowRuleTarget,
+): boolean {
+  return botAllowRuleTargetKey(left) === botAllowRuleTargetKey(right);
+}
+
+export function matchesBotAllowRuleTarget(
+  ruleTarget: BotAllowRuleTarget,
+  candidateTarget: BotAllowRuleTarget,
+): boolean {
+  if (ruleTarget.kind === "tool_send" && ruleTarget.recipientScope === "any") {
+    return candidateTarget.kind === "tool_send" && ruleTarget.toolName === candidateTarget.toolName;
+  }
+  return botAllowRuleTargetKey(ruleTarget) === botAllowRuleTargetKey(candidateTarget);
+}
+
 export const BotLimitMode = Schema.Literals(["runs_and_tokens", "runs_only", "none"]);
 export type BotLimitMode = typeof BotLimitMode.Type;
 

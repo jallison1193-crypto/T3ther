@@ -295,21 +295,56 @@ describe("classifyBotAction", () => {
       expected: { decision: "allow" },
     },
     {
-      name: "allows GET curl without body",
+      name: "asks for GET curl without body",
       request: { kind: "command", command: "curl -X GET https://api.example.com/status" },
-      expected: { decision: "allow" },
+      expected: { decision: "ask", category: "send" },
     },
     {
-      name: "allows plain wget download",
+      name: "asks for plain wget download",
       request: { kind: "command", command: "wget https://example.com/feed.xml" },
-      expected: { decision: "allow" },
+      expected: { decision: "ask", category: "send" },
     },
     {
-      name: "allows Invoke-WebRequest GET",
+      name: "asks for Invoke-WebRequest GET",
       request: {
         kind: "command",
         command: "Invoke-WebRequest -Method Get -Uri https://example.com/feed.xml",
       },
+      expected: { decision: "ask", category: "send" },
+    },
+    {
+      name: "asks for iwr shorthand GET",
+      request: { kind: "command", command: "iwr https://example.com/feed.xml" },
+      expected: { decision: "ask", category: "send" },
+    },
+    {
+      name: "asks for Invoke-RestMethod GET",
+      request: { kind: "command", command: "irm https://api.example.com/items" },
+      expected: { decision: "ask", category: "send" },
+    },
+    {
+      name: "asks for curl with dynamic variable URL",
+      request: { kind: "command", command: "curl -s $TARGET_URL" },
+      expected: { decision: "ask", category: "send" },
+    },
+    {
+      name: "blocks curl GET to payment checkout URL",
+      request: { kind: "command", command: "curl https://api.example.com/v1/checkout" },
+      expected: { decision: "block", category: "pay" },
+    },
+    {
+      name: "blocks curl --url= to payment checkout URL",
+      request: { kind: "command", command: "curl --url=https://api.example.com/v1/checkout" },
+      expected: { decision: "block", category: "pay" },
+    },
+    {
+      name: "asks for nested bash -c curl GET",
+      request: { kind: "command", command: 'bash -c "curl -s https://example.com/status"' },
+      expected: { decision: "ask", category: "send" },
+    },
+    {
+      name: "keeps gh api GET allowed",
+      request: { kind: "command", command: "gh api repos/acme/app" },
       expected: { decision: "allow" },
     },
     {
@@ -446,9 +481,9 @@ describe("classifyBotAction", () => {
       expected: { decision: "allow" },
     },
     {
-      name: "keeps curl GET shell command allowed",
+      name: "asks for curl GET shell command",
       request: { kind: "command", command: "curl -s https://example.com/status" },
-      expected: { decision: "allow" },
+      expected: { decision: "ask", category: "send" },
     },
     {
       name: "asks before editing .gemini, .grok, antigravity-acp, .agents, or .cursor settings",
