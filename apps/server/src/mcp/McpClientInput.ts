@@ -58,13 +58,21 @@ const threadRequests = Effect.gen(function* () {
  * T3 Code's own requests, only the person's answer in the app, for this request and `state`, is
  * an approval, and a request that is gone has none. Any other client's reply is all there is.
  */
-const accepted = Effect.fnUntraced(function* (id: string | undefined, state?: string) {
+const accepted = Effect.fnUntraced(function* (
+  id: string | undefined,
+  state?: string,
+  requireAppApproval?: true,
+) {
   const requests = yield* threadRequests;
-  if (requests === undefined) return "accepted" as const;
+  if (requests === undefined)
+    return requireAppApproval ? ("unconfirmed" as const) : ("accepted" as const);
   const { sessions, thread } = requests;
   const request =
     id === undefined ? undefined : yield* sessions.takeApprovalRequest(thread.threadId, id);
-  if (!(yield* sessions.areApprovalRequestsShown(thread.providerInstanceId))) {
+  if (
+    !requireAppApproval &&
+    !(yield* sessions.areApprovalRequestsShown(thread.providerInstanceId))
+  ) {
     return "accepted" as const;
   }
   return request?.approved === true && (state === undefined || request.state === state)
@@ -101,6 +109,7 @@ export const askApproval = Effect.fn("McpClientInput.askApproval")(function* (in
   readonly state: string;
   readonly message: string;
   readonly pushHooks?: ProviderApprovalPushHooks;
+  readonly requireAppApproval?: true;
 }): Effect.fn.Return<Approval> {
   const context = Option.getOrUndefined(yield* Effect.serviceOption(McpSchema.McpRequestContext));
   const elicitation = context?.clientCapabilities.elicitation;
@@ -115,6 +124,13 @@ export const askApproval = Effect.fn("McpClientInput.askApproval")(function* (in
   const params = { mode: "form", message: input.message, requestedSchema: consentForm } as const;
   const pending = Option.getOrUndefined(yield* Effect.serviceOption(McpClientInput));
   const requests = yield* threadRequests;
+  if (
+    input.requireAppApproval &&
+    (requests === undefined ||
+      !(yield* requests.sessions.areApprovalRequestsShown(requests.thread.providerInstanceId)))
+  ) {
+    return "unavailable";
+  }
   // A thread's client hands its adapter the message and a server name to show. The request is
   // left with the thread's MCP session too, so the adapter knows T3 Code asked it and what it
   // names, and has where to leave the person's answer.
@@ -136,7 +152,9 @@ export const askApproval = Effect.fn("McpClientInput.askApproval")(function* (in
       Effect.flatMap((client) => client.elicit(request)),
       Effect.scoped,
       Effect.flatMap(({ action }) =>
-        action === "accept" ? accepted(recorded) : Effect.succeed("declined" as const),
+        action === "accept"
+          ? accepted(recorded, input.state, input.requireAppApproval)
+          : Effect.succeed("declined" as const),
       ),
       // A request that ends without an answer is not an approval.
       Effect.catchCause(() => Effect.succeed("declined" as const)),
@@ -152,7 +170,8 @@ export const askApproval = Effect.fn("McpClientInput.askApproval")(function* (in
   const answer = context.inputResponses?.[input.key];
   const sent = context.requestState === undefined ? undefined : sentState(context.requestState);
   if (answer !== undefined && sent?.state === input.state) {
-    if (answer.action === "accept") return yield* accepted(sent.id, sent.state);
+    if (answer.action === "accept")
+      return yield* accepted(sent.id, sent.state, input.requireAppApproval);
     if (requests !== undefined && sent.id !== undefined) {
       yield* requests.sessions.forgetApprovalRequest(requests.thread.threadId, sent.id);
     }

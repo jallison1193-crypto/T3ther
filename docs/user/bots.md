@@ -17,6 +17,8 @@ Click **Run now** at the top of a bot's page to start a run right away with the 
 - **Run now** is disabled while Bots are turned off, the bot is paused, or a daily limit is reached.
 - It is also disabled while the page has unsaved changes. Click **Save changes** first.
 
+To give a bot access to apps on the Windows host, enable the [Windows Desktop plugin](./plugins.md#windows-desktop). The bot can inspect open windows. Clicks, typing, and scrolling each need your approval.
+
 ## Add a trigger
 
 On a bot's page, open the **Triggers** section and click **Add trigger**.

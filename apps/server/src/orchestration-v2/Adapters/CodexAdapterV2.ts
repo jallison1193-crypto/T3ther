@@ -1,4 +1,5 @@
 import { pipe } from "effect/Function";
+import { WINDOWS_DESKTOP_APPROVAL_PREFIX } from "../../bots/botActionPolicy.ts";
 import * as DocumentText from "../../provider/DocumentText.ts";
 import { brokenRuntimeError } from "../../provider/providerCompatibility.ts";
 import { revertCodexThread } from "../../provider/CodexThreadRevert.ts";
@@ -53,6 +54,7 @@ import { AgentScope } from "@t3tools/shared/AgentScope";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import {
   COMPUTER_USE_TOOL_SOURCE,
+  WINDOWS_DESKTOP_PROXY_TOOL_NAMES,
   dynamicToolSurface,
   dynamicToolTitle,
 } from "@t3tools/shared/toolActivity";
@@ -1697,7 +1699,11 @@ const CODEX_T3_MCP_SERVERS: ReadonlySet<string> = new Set([
   CODEX_T3_MCP_SERVER,
   CODEX_T3_DIRECT_MCP_SERVER,
 ]);
-const CODEX_DIRECT_ONLY_T3_TOOLS = ["t3_thread_wait", "delegate_task"];
+const CODEX_DIRECT_ONLY_T3_TOOLS = [
+  "t3_thread_wait",
+  "delegate_task",
+  ...WINDOWS_DESKTOP_PROXY_TOOL_NAMES,
+];
 
 /** Names of the stdio MCP servers in a `config/read` config, the ones Codex starts per thread. */
 function codexStdioMcpServerNames(mcpServers: unknown): ReadonlyArray<string> {
@@ -6590,9 +6596,12 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
             }
 
             const nativeRequestId =
-              payload.mode === "url"
-                ? payload.elicitationId
-                : `mcp-elicitation:${payload.serverName}`;
+              ownRequest !== undefined &&
+              payload.message.startsWith(WINDOWS_DESKTOP_APPROVAL_PREFIX)
+                ? `mcp-elicitation:${ownRequest.id}`
+                : payload.mode === "url"
+                  ? payload.elicitationId
+                  : `mcp-elicitation:${payload.serverName}`;
             const described = describeMcpElicitation(payload);
             const artifacts = yield* buildApprovalRequestArtifacts({
               context,

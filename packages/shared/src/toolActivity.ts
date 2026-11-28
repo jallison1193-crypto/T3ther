@@ -39,18 +39,45 @@ export const COMPUTER_USE_TOOL_SOURCE = {
 const COMPUTER_USE_TOOL_NAME =
   /^(?:computer$|(?:mcp__)?(?:computer[-_]use|cua_repl)(?:__|[._])|(?:mcp__)?remote-devices(?:__|[._])computer)/u;
 
+export const WINDOWS_DESKTOP_PLUGIN_ID = "windows-desktop";
+export const WINDOWS_DESKTOP_SERVER_NAME = "desktop";
+export const WINDOWS_DESKTOP_TOOLS = [
+  "Snapshot",
+  "Screenshot",
+  "Click",
+  "Type",
+  "Scroll",
+  "ControlStatus",
+] as const;
+
+export const WINDOWS_DESKTOP_PROXY_TOOL_NAMES = WINDOWS_DESKTOP_TOOLS.map(
+  (name) => `plugin_${WINDOWS_DESKTOP_PLUGIN_ID}_${WINDOWS_DESKTOP_SERVER_NAME}__${name}`,
+);
+const windowsDesktopProxyNames: ReadonlySet<string> = new Set(WINDOWS_DESKTOP_PROXY_TOOL_NAMES);
+
+export function isWindowsDesktopProxyTool(toolName: string | null | undefined): boolean {
+  if (!toolName) return false;
+  const name = toolName.replace(
+    /^(?:mcp__(?:t3[-_]code(?:[-_]direct)?|t3code)__|(?:t3[-_]code(?:[-_]direct)?|t3code)[._])/u,
+    "",
+  );
+  return windowsDesktopProxyNames.has(name);
+}
+
 /** Whether a tool call drives the computer's screen, mouse or keyboard. */
 export function isComputerUseTool(activity: {
   readonly toolName?: string | null | undefined;
   readonly toolSource?: { readonly kind: string } | undefined;
 }): boolean {
   return (
-    activity.toolSource?.kind === "computer" || COMPUTER_USE_TOOL_NAME.test(activity.toolName ?? "")
+    activity.toolSource?.kind === "computer" ||
+    COMPUTER_USE_TOOL_NAME.test(activity.toolName ?? "") ||
+    isWindowsDesktopProxyTool(activity.toolName)
   );
 }
 
 export function dynamicToolSurface(toolName: string | null | undefined, input: unknown) {
-  if (toolName === "cua_repl.js") return "computer" as const;
+  if (toolName === "cua_repl.js" || isWindowsDesktopProxyTool(toolName)) return "computer" as const;
   const code = asRecord(input)?.code;
   return isJavaScriptReplTool(toolName) &&
     typeof code === "string" &&

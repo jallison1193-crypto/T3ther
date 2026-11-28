@@ -66,6 +66,14 @@ A user plugin can declare up to 8 MCP servers in `.mcp.json` at the plugin root 
 - **Variable expansion:** `command`, `args`, `env`, `url`, and `headers` expand `${CLAUDE_PLUGIN_ROOT}`, `${T3_PLUGIN_ROOT}`, `${CLAUDE_PLUGIN_DATA}` (per-plugin data folder under `<stateDir>/plugins-data/<id>`), `${VAR}`, and `${VAR:-default}` from the server environment; unset variables without a default stay literal. Stdio servers start with an allowlisted base environment (never `T3CODE_*` variables), the plugin path variables, and their declared `env`, with `shell: false`.
 - **Shared proxy on `/mcp`:** T3 starts one shared connection per active server when the plugin is enabled and approved, and exposes its tools on T3's `/mcp` endpoint for every provider (up to 64 tools per server, 128 plugin tools total). Startup times out after 30 seconds; tool calls default to 120 seconds. Failed starts or crashes retry up to 3 times with backoff before showing **Failed** in **Settings → Plugins**; turning the plugin off and on resets retries.
 
+### Windows Desktop
+
+On the Windows host running T3, install Python 3.14 and put `uvx` on the server's PATH. Copy the [Windows Desktop plugin folder](../../plugins/windows-desktop) from the checkout into the user plugins folder shown in **Settings → Plugins**, keeping its name `windows-desktop`. Turn it on, approve its MCP server, and wait for **Running**. Start a new bot thread or turn so the provider can discover the tools. Turn the plugin off to stop its MCP server and remove the tools.
+
+For a first check, ask the bot to call `plugin_windows-desktop_desktop__Snapshot` and report a window title you recognize. The default snapshot returns text. Use `Screenshot` when you need an image. Approve each click, scroll, or text entry in the T3 thread. The approval names the operation and screen coordinates. Keep the intended window and control in place until the action completes. Providers need support for T3's in-app MCP approval to perform these actions. The user's mouse and keyboard can take control back. The plugin also provides `ControlStatus` to check or release control.
+
+The plugin uses Windows-MCP 0.9.0 with anonymous telemetry disabled and a desktop-only tool list. Screenshots return through MCP. Bot payment checks still apply to identifiable payment requests. Coordinate clicks do not carry the clicked control's meaning, so verify the target before approving input.
+
 ## Hooks (Claude threads only)
 
 A user plugin can declare Claude Code hooks in `hooks/hooks.json` (`{"hooks": {"<Event>": [{"matcher"?, "hooks": [handler]}]}}`) or via manifest `hooks` (inline event map or `./path.json`, up to 64 KiB per JSON file).

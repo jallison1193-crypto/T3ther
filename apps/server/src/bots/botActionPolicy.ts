@@ -14,6 +14,7 @@ export type BotActionClassification =
   | { readonly decision: "block"; readonly category: "pay" };
 
 export const BOT_PAY_BLOCKED_FEEDBACK = "Paying is blocked for bots in T3ther.";
+export const WINDOWS_DESKTOP_APPROVAL_PREFIX = "Approve one Windows Desktop action.";
 
 export const BOT_HELD_APPROVAL_OPTIONS: ReadonlyArray<ProviderApprovalOption> = [
   { decision: "decline", label: "Decline" },
@@ -745,6 +746,12 @@ export function classifyBotAction(request: BotActionRequest): BotActionClassific
   }
 
   // `permission` and `mcp-elicitation`: inspect command (if present), app name, and prompt text.
+  if (
+    request.kind === "mcp-elicitation" &&
+    request.prompt?.startsWith(WINDOWS_DESKTOP_APPROVAL_PREFIX)
+  ) {
+    result = stricterClassification(result, ASK_UNKNOWN);
+  }
   if (request.command?.trim()) {
     result = stricterClassification(result, classifyCommand(request.command));
     if (result.decision === "block") return result;

@@ -1751,7 +1751,7 @@ export const layerPluginMcpTools = Layer.effectDiscard(
       Stream.runForEach((tools) => syncCatalog(tools)),
       Effect.forkScoped,
     );
-  }),
+  }).pipe(withClientInput),
 );
 
 /** Outside layerTools: the clients its budget measures never list `tool_search`. */

@@ -3,6 +3,7 @@ import * as NodeReadline from "node:readline";
 const args = process.argv.slice(2);
 const countIdx = args.indexOf("--count");
 const extraCount = countIdx >= 0 ? Number(args[countIdx + 1] ?? "0") : 0;
+const desktopToolNames = args.includes("--desktop") ? ["Click", "Screenshot", "PowerShell"] : [];
 
 const rl = NodeReadline.createInterface({ input: process.stdin, crlfDelay: Infinity });
 
@@ -11,6 +12,12 @@ function send(message) {
 }
 
 function buildTools() {
+  if (desktopToolNames.length > 0) {
+    return desktopToolNames.map((name) => ({
+      name,
+      inputSchema: { type: "object", properties: {} },
+    }));
+  }
   const tools = [
     {
       name: "echo",
@@ -77,6 +84,10 @@ rl.on("line", (line) => {
   if (message.method === "tools/call") {
     const name = message.params?.name;
     const toolArgs = message.params?.arguments ?? {};
+    if (desktopToolNames.includes(name)) {
+      send({ jsonrpc: "2.0", id: message.id, result: { content: [{ type: "text", text: name }] } });
+      return;
+    }
     if (name === "echo") {
       send({
         jsonrpc: "2.0",

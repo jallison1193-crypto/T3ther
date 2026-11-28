@@ -2,6 +2,10 @@
 import * as NodePath from "node:path";
 
 import * as HostProcess from "@t3tools/shared/HostProcess";
+import {
+  WINDOWS_DESKTOP_PLUGIN_ID,
+  WINDOWS_DESKTOP_SERVER_NAME,
+} from "@t3tools/shared/toolActivity";
 import { npmShimExecutable, SpawnExecutableResolution } from "@t3tools/shared/shell";
 import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";
@@ -25,6 +29,7 @@ import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
 import * as PluginRegistry from "./PluginRegistry.ts";
+import { approveWindowsDesktopCall, windowsDesktopTool } from "./windowsDesktopMcp.ts";
 import {
   buildPluginMcpProcessEnv,
   expandPluginMcpString,
@@ -429,6 +434,26 @@ const make = Effect.fn("PluginMcpProxy.make")(function* (options: PluginMcpProxy
     spec: PluginRegistry.PluginMcpServerDesiredSpec,
   ): Effect.fn.Return<void> {
     if (yield* Ref.get(shuttingDownRef)) return;
+    if (
+      spec.pluginId === WINDOWS_DESKTOP_PLUGIN_ID &&
+      (platform !== "win32" ||
+        spec.transport.kind !== "stdio" ||
+        spec.serverName !== WINDOWS_DESKTOP_SERVER_NAME)
+    ) {
+      const error = "Windows Desktop requires a local Windows stdio server named desktop.";
+      entry.failedConfigKey = spec.configKey;
+      yield* pluginRegistry.reportMcpRuntime(entry.pluginId, entry.serverName, {
+        status: "failed",
+        error,
+      });
+      yield* emitEvent({
+        pluginId: entry.pluginId,
+        serverName: entry.serverName,
+        type: "failed",
+        error,
+      });
+      return;
+    }
     yield* pluginRegistry.reportMcpRuntime(entry.pluginId, entry.serverName, {
       status: "starting",
     });
@@ -553,21 +578,29 @@ const make = Effect.fn("PluginMcpProxy.make")(function* (options: PluginMcpProxy
     const truncatedTools = discovered.length > maxToolsPerServer;
     const capped = truncatedTools ? discovered.slice(0, maxToolsPerServer) : discovered;
     const displayLabel = spec.pluginDisplayName ?? spec.pluginId;
-    const mappedTools = capped.map((upstream) => {
-      const description = upstream.description?.trim()
-        ? `[${displayLabel}] ${upstream.description.trim()}`
+    const mappedTools = capped.flatMap((upstream) => {
+      const desktop =
+        spec.pluginId === WINDOWS_DESKTOP_PLUGIN_ID
+          ? windowsDesktopTool(spec.serverName, upstream.name)
+          : undefined;
+      if (desktop === null) return [];
+      const upstreamDescription = desktop?.description ?? upstream.description?.trim();
+      const description = upstreamDescription
+        ? `[${displayLabel}] ${upstreamDescription}`
         : `[${displayLabel}]`;
-      return {
-        proxied: {
-          name: pluginMcpToolName(spec.pluginId, spec.serverName, upstream.name),
-          pluginId: spec.pluginId,
-          serverName: spec.serverName,
-          upstreamName: upstream.name,
-          description,
-          inputSchema: normalizeInputSchema(upstream.inputSchema),
+      return [
+        {
+          proxied: {
+            name: pluginMcpToolName(spec.pluginId, spec.serverName, upstream.name),
+            pluginId: spec.pluginId,
+            serverName: spec.serverName,
+            upstreamName: upstream.name,
+            description,
+            inputSchema: desktop?.inputSchema ?? normalizeInputSchema(upstream.inputSchema),
+          },
+          upstream,
         },
-        upstream,
-      };
+      ];
     });
 
     const exitWatcher = yield* Deferred.await(processExited).pipe(
@@ -685,6 +718,23 @@ const make = Effect.fn("PluginMcpProxy.make")(function* (options: PluginMcpProxy
         Predicate.isObject(rawArgs) && !Array.isArray(rawArgs)
           ? (rawArgs as Record<string, unknown>)
           : {};
+      if (binding.tool.pluginId === WINDOWS_DESKTOP_PLUGIN_ID) {
+        const refused = yield* approveWindowsDesktopCall(
+          binding.tool.serverName,
+          binding.tool.upstreamName,
+          binding.configKey,
+          rawArgs === undefined ? normalizedArgs : rawArgs,
+        );
+        if (refused !== undefined) return refused;
+        if (activeToolMap.get(toolName)?.client !== binding.client) {
+          return new McpSchema.CallToolResult({
+            isError: true,
+            content: [
+              { type: "text", text: "Windows Desktop changed while this call was pending." },
+            ],
+          });
+        }
+      }
       const result = yield* binding.client
         .callTool(
           {

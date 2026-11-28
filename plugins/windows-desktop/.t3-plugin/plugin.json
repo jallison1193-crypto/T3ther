@@ -1,0 +1,24 @@
+{
+  "name": "windows-desktop",
+  "displayName": "Windows Desktop",
+  "description": "Inspect and operate the Windows desktop through T3.",
+  "version": "1.0.0",
+  "mcpServers": {
+    "desktop": {
+      "command": "uvx",
+      "args": [
+        "--python",
+        "3.14",
+        "windows-mcp==0.9.0",
+        "serve",
+        "--transport",
+        "stdio",
+        "--config",
+        "${T3_PLUGIN_ROOT}/windows-mcp.toml",
+        "--tools",
+        "Snapshot,Screenshot,Click,Type,Scroll,ControlStatus"
+      ],
+      "env": { "ANONYMIZED_TELEMETRY": "false" }
+    }
+  }
+}

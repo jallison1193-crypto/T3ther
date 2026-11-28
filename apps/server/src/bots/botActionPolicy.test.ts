@@ -11,6 +11,7 @@ import {
   botHeldApprovalReason,
   classifyBotAction,
   tokenizeActionWords,
+  WINDOWS_DESKTOP_APPROVAL_PREFIX,
 } from "./botActionPolicy.ts";
 
 describe("classifyBotAction", () => {
@@ -19,6 +20,22 @@ describe("classifyBotAction", () => {
     readonly request: BotActionRequest;
     readonly expected: BotActionClassification;
   }> = [
+    {
+      name: "holds an explicit desktop proxy elicitation even without an associated provider tool",
+      request: {
+        kind: "mcp-elicitation",
+        prompt: `${WINDOWS_DESKTOP_APPROVAL_PREFIX} Click {"loc":[40,90]}`,
+      },
+      expected: { decision: "ask", category: "unknown" },
+    },
+    {
+      name: "keeps payment classification ahead of desktop approval",
+      request: {
+        kind: "mcp-elicitation",
+        prompt: `${WINDOWS_DESKTOP_APPROVAL_PREFIX} Type {"loc":[40,90],"text":"Confirm payment"}`,
+      },
+      expected: { decision: "block", category: "pay" },
+    },
     // Pay (block)
     {
       name: "blocks pay tool name",

@@ -1,4 +1,5 @@
 import type { BotAllowRuleTarget } from "@t3tools/contracts";
+import { isWindowsDesktopProxyTool } from "@t3tools/shared/toolActivity";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
@@ -14,6 +15,7 @@ import {
   isShellToolName,
   isWebFetchUrlToolWords,
   tokenizeActionWords,
+  WINDOWS_DESKTOP_APPROVAL_PREFIX,
 } from "./botActionPolicy.ts";
 
 export interface BotAllowRuleTargetInput extends BotActionRequest {
@@ -901,6 +903,8 @@ export const deriveBotAllowRuleTarget: (
 ) => Effect.Effect<BotAllowRuleTarget | null, never, FileSystem.FileSystem | Path.Path> = Effect.fn(
   "botAllowRuleTarget.derive",
 )(function* (input) {
+  if (input.kind === "mcp-elicitation" && input.prompt?.startsWith(WINDOWS_DESKTOP_APPROVAL_PREFIX))
+    return null;
   const parsedRawToolInput = parseStructuredToolInput(input.toolInput);
   if (hasUnsafeToolInputValue(parsedRawToolInput.record ?? input.toolInput)) return null;
 
@@ -915,6 +919,7 @@ export const deriveBotAllowRuleTarget: (
   if (hasNonShellTool && resolvedTool === null) return null;
 
   const effectiveToolName = resolvedTool?.toolName ?? input.toolName;
+  if (isWindowsDesktopProxyTool(effectiveToolName)) return null;
   const effectiveToolInput = resolvedTool !== null ? resolvedTool.toolInput : input.toolInput;
   const parsedEffectiveToolInput =
     resolvedTool !== null ? parseStructuredToolInput(effectiveToolInput) : parsedRawToolInput;

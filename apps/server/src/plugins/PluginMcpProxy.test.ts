@@ -101,10 +101,12 @@ const withProxyHarness = <A, E>(
     readonly proxyOptions?: PluginMcpProxy.PluginMcpProxyOptions;
     readonly initialSettings?: ServerSettings;
     readonly extraHostEnv?: Readonly<Record<string, string>>;
+    readonly platform?: NodeJS.Platform;
   } = {},
 ) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
+    const platform = options.platform ?? (yield* HostProcess.Platform);
     const baseDir = yield* fs.makeTempDirectoryScoped({ prefix: "t3code-plugin-mcp-proxy-" });
     const settingsRef = yield* Ref.make(options.initialSettings ?? DEFAULT_SERVER_SETTINGS);
     const settingsPubSub = yield* PubSub.unbounded<ServerSettings>();
@@ -135,6 +137,7 @@ const withProxyHarness = <A, E>(
       Layer.provideMerge(registryLayer),
       Layer.provide(FetchHttpClient.layer),
       Layer.provide(hostEnvLayer),
+      Layer.provide(Layer.succeed(HostProcess.Platform, platform)),
     );
     const mcpLayer = Layer.mergeAll(
       McpHttpServer.layerPluginMcpTools,
@@ -148,6 +151,49 @@ const withProxyHarness = <A, E>(
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer));
 
 describe("PluginMcpProxy", () => {
+  it.live("checks Windows Desktop authorization and arguments at the public proxy name", () =>
+    withProxyHarness(
+      Effect.gen(function* () {
+        const path = yield* Path.Path;
+        const fixture = yield* path.fromFileUrl(FIXTURE_SCRIPT);
+        const registry = yield* PluginRegistry.PluginRegistry;
+        const proxy = yield* PluginMcpProxy.PluginMcpProxy;
+        const server = yield* McpServer.McpServer;
+        const events = yield* proxy.events.pipe(Stream.toQueue({ capacity: "unbounded" }));
+        const written = yield* registry.write({
+          id: "windows-desktop",
+          mcpServers: { desktop: { command: process.execPath, args: [fixture, "--desktop"] } },
+        });
+        yield* registry.setEnabled("windows-desktop", true, {
+          approveExternal: true,
+          revision: written.after,
+        });
+        yield* nextMatchingEvent(events, (event) => event.type === "running");
+        const catalog = yield* proxy.catalogChanges.pipe(Stream.runHead);
+        const prefix = "plugin_windows-desktop_desktop__";
+        assert.sameMembers(
+          proxy.listActiveTools().map(({ name }) => name),
+          [`${prefix}Click`, `${prefix}Screenshot`],
+        );
+        assert.strictEqual(catalog._tag, "Some");
+
+        const call = (name: string, args: Record<string, unknown>) =>
+          server
+            .callTool({ name: `${prefix}${name}`, arguments: args })
+            .pipe(
+              Effect.provideService(McpSchema.McpServerClient, mcpServerClient),
+              Effect.provideService(McpInvocationContext.McpInvocationContext, threadInvocation),
+            );
+        assert.deepEqual((yield* call("Screenshot", {})).content, [
+          { type: "text", text: "Screenshot" },
+        ]);
+        assert.isTrue((yield* call("Screenshot", { save_path: "output.png" })).isError);
+        assert.isTrue((yield* call("Click", { loc: [10, 20] })).isError);
+      }),
+      { platform: "win32" },
+    ),
+  );
+
   it.live(
     "starts an approved stdio plugin MCP server, proxies tools on /mcp and tool_search, isolates env, refuses read-only clients, returns isError on upstream errors, and removes tools on disable",
     () =>
