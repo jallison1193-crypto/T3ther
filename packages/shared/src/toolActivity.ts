@@ -53,12 +53,22 @@ export const WINDOWS_DESKTOP_TOOLS = [
 export const WINDOWS_DESKTOP_PROXY_TOOL_NAMES = WINDOWS_DESKTOP_TOOLS.map(
   (name) => `plugin_${WINDOWS_DESKTOP_PLUGIN_ID}_${WINDOWS_DESKTOP_SERVER_NAME}__${name}`,
 );
-const windowsDesktopProxyNames: ReadonlySet<string> = new Set(WINDOWS_DESKTOP_PROXY_TOOL_NAMES);
+const windowsDesktopProxyAliases = new Map(
+  WINDOWS_DESKTOP_PROXY_TOOL_NAMES.map((name) => [name, name.replace("__", "_")]),
+);
+const windowsDesktopProxyNames: ReadonlySet<string> = new Set([
+  ...WINDOWS_DESKTOP_PROXY_TOOL_NAMES,
+  ...windowsDesktopProxyAliases.values(),
+]);
+
+export function windowsDesktopProxyToolAlias(name: string): string | undefined {
+  return windowsDesktopProxyAliases.get(name);
+}
 
 export function isWindowsDesktopProxyTool(toolName: string | null | undefined): boolean {
   if (!toolName) return false;
   const name = toolName.replace(
-    /^(?:mcp__(?:t3[-_]code(?:[-_]direct)?|t3code)__|(?:t3[-_]code(?:[-_]direct)?|t3code)[._])/u,
+    /^(?:mcp__(?:t3[-_]code(?:[-_]direct)?|t3code)__|(?:t3[-_]code(?:[-_]direct)?|t3code)(?:__|[._]))/u,
     "",
   );
   return windowsDesktopProxyNames.has(name);

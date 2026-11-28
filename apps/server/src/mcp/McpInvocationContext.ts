@@ -5,6 +5,7 @@ import {
   McpCapabilityUnavailableError,
   OrchestratorMcpFailure,
   PreviewAutomationUnavailableError,
+  type ProviderDriverKind,
   type ProviderInstanceId,
   type ProviderInteractionMode,
   type OrchestrationV2LinkedSender,
@@ -32,6 +33,7 @@ export interface McpThreadCaller {
   readonly threadId: ThreadId;
   readonly providerSessionId: string;
   readonly providerInstanceId: ProviderInstanceId;
+  readonly providerDriver?: ProviderDriverKind | undefined;
   /** A delegated child task; its parent owns the work it hands back. */
   readonly subagent?: boolean;
 }
@@ -191,6 +193,11 @@ export class McpInvocationContext extends Context.Service<
   McpInvocationContext,
   McpInvocationScope
 >()("t3/mcp/McpInvocationContext") {}
+
+export const currentThreadCaller = (): McpThreadCaller | undefined => {
+  const fiber = Fiber.getCurrent();
+  return (fiber && Context.getOrUndefined(fiber.context, McpInvocationContext))?.thread;
+};
 
 /**
  * `McpSchema.EnabledWhen` for tools a delegated child must not see or call.

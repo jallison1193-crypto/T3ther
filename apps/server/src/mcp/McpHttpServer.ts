@@ -59,6 +59,10 @@ import * as McpToolAccess from "./McpToolAccess.ts";
 import * as McpToolExposure from "./McpToolExposure.ts";
 import * as McpWebhookTransport from "./McpWebhookTransport.ts";
 import { HTML_RENDER_TOOL_NAME } from "@t3tools/shared/htmlRender";
+import {
+  WINDOWS_DESKTOP_PLUGIN_ID,
+  windowsDesktopProxyToolAlias,
+} from "@t3tools/shared/toolActivity";
 import { compactT3McpToolOutput } from "@t3tools/shared/toolOutput";
 import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
 import { MCP_TOOL_EXPOSURE_HEADER } from "@t3tools/provider-core/server/mcpSession";
@@ -1657,8 +1661,17 @@ export const layerPluginMcpTools = Layer.effectDiscard(
     ) {
       const nextNames = new Set<string>();
       let addedOrUpdated = false;
-      for (const tool of tools) {
-        nextNames.add(tool.name);
+      // Grok rejects names containing a second `__` after the `t3-code__` prefix.
+      const registrations = tools.flatMap((tool) => {
+        const alias =
+          tool.pluginId === WINDOWS_DESKTOP_PLUGIN_ID
+            ? windowsDesktopProxyToolAlias(tool.name)
+            : undefined;
+        const canonical = { name: tool.name, tool };
+        return alias === undefined ? [canonical] : [canonical, { name: alias, tool }];
+      });
+      for (const { name, tool } of registrations) {
+        nextNames.add(name);
         const signature = Option.getOrElse(
           encodePluginToolSignature({
             description: tool.description,
@@ -1666,20 +1679,24 @@ export const layerPluginMcpTools = Layer.effectDiscard(
           }),
           () => tool.description,
         );
-        if (registeredSignatures.get(tool.name) === signature) {
+        if (registeredSignatures.get(name) === signature) {
           continue;
         }
-        registeredSignatures.set(tool.name, signature);
+        registeredSignatures.set(name, signature);
         addedOrUpdated = true;
         yield* server.addTool({
           tool: new McpSchema.Tool({
-            name: tool.name,
+            name,
             description: tool.description,
             inputSchema: tool.inputSchema,
           }),
           annotations: Context.make(
             McpSchema.EnabledWhen,
-            () => McpInvocationContext.hiddenFromOutsideClients() && proxy.isToolActive(tool.name),
+            () =>
+              McpInvocationContext.hiddenFromOutsideClients() &&
+              (name === tool.name ||
+                McpInvocationContext.currentThreadCaller()?.providerDriver === "grok") &&
+              proxy.isToolActive(tool.name),
           ),
           handle: (payload) =>
             Effect.withFiber((fiber) => {

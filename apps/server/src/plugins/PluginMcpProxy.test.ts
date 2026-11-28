@@ -3,12 +3,14 @@ import { assert, describe, it } from "@effect/vitest";
 import {
   DEFAULT_SERVER_SETTINGS,
   EnvironmentId,
+  ProviderDriverKind,
   ProviderInstanceId,
   ThreadId,
   type ServerSettings,
 } from "@t3tools/contracts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { applyServerSettingsPatch } from "@t3tools/shared/serverSettings";
+import { isWindowsDesktopProxyTool } from "@t3tools/shared/toolActivity";
 import * as Context from "effect/Context";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -35,7 +37,7 @@ const FIXTURE_SCRIPT = new URL("./fixtures/testMcpServer.mjs", import.meta.url);
 const BASE_HOST_ENV: NodeJS.ProcessEnv = { ...process.env };
 const decodeJson = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Unknown));
 
-const threadInvocation: McpInvocationContext.McpInvocationScope = {
+const threadInvocation: McpInvocationContext.McpThreadInvocationScope = {
   environmentId: EnvironmentId.make("env-mcp-proxy-test"),
   requestNamespace: "session-mcp-proxy-test",
   thread: {
@@ -151,6 +153,83 @@ const withProxyHarness = <A, E>(
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer));
 
 describe("PluginMcpProxy", () => {
+  it.effect("advertises a Grok-compatible name that calls the same Windows Desktop binding", () => {
+    const canonical = "plugin_windows-desktop_desktop__Click";
+    const alias = "plugin_windows-desktop_desktop_Click";
+    const args = { loc: [10, 20] };
+    const layer = McpHttpServer.layerPluginMcpTools.pipe(
+      Layer.provideMerge(McpHttpServer.layerInProcessMcpServer),
+      Layer.provide(
+        Layer.mock(PluginMcpProxy.PluginMcpProxy)({
+          listActiveTools: () => [
+            {
+              name: canonical,
+              pluginId: "windows-desktop",
+              serverName: "desktop",
+              upstreamName: "Click",
+              description: "Click after approval.",
+              inputSchema: { type: "object" },
+            },
+          ],
+          isToolActive: (name) => name === canonical,
+          catalogChanges: Stream.empty,
+          callTool: (name, input) =>
+            Effect.sync(() => {
+              assert.strictEqual(name, canonical);
+              assert.deepEqual(input, args);
+              return new McpSchema.CallToolResult({
+                isError: true,
+                content: [{ type: "text", text: "Approval declined" }],
+              });
+            }),
+        }),
+      ),
+    );
+    const grokInvocation = {
+      ...threadInvocation,
+      thread: {
+        ...threadInvocation.thread,
+        providerInstanceId: ProviderInstanceId.make("custom-grok-instance"),
+        providerDriver: ProviderDriverKind.make("grok"),
+      },
+    };
+    return Effect.gen(function* () {
+      const server = yield* McpServer.McpServer;
+      const visibleNames = Effect.sync(() =>
+        server.tools
+          .filter(({ annotations }) =>
+            Context.getOrUndefined(
+              annotations,
+              McpSchema.EnabledWhen,
+            )?.({
+              protocolVersion: "",
+              capabilities: {},
+            }),
+          )
+          .map(({ tool }) => tool.name),
+      );
+      const listFor = (invocation: McpInvocationContext.McpInvocationScope) =>
+        visibleNames.pipe(
+          Effect.provideService(McpInvocationContext.McpInvocationContext, invocation),
+        );
+      const grokNames = (yield* listFor(grokInvocation))
+        .map((name) => `t3-code__${name}`)
+        .filter((name) => name.match(/(?=__)/gu)?.length === 1);
+      assert.deepEqual(grokNames, ["t3-code__plugin_windows-desktop_desktop_Click"]);
+      assert.isTrue(isWindowsDesktopProxyTool(grokNames[0]));
+      assert.deepEqual(yield* listFor(threadInvocation), [canonical]);
+      assert.deepEqual(yield* listFor(readOnlyClientInvocation), []);
+      const result = yield* server
+        .callTool({ name: alias, arguments: args })
+        .pipe(
+          Effect.provideService(McpSchema.McpServerClient, mcpServerClient),
+          Effect.provideService(McpInvocationContext.McpInvocationContext, grokInvocation),
+        );
+      assert.isTrue(result.isError);
+      assert.deepEqual(result.content, [{ type: "text", text: "Approval declined" }]);
+    }).pipe(Effect.provide(layer));
+  });
+
   it.live("checks Windows Desktop authorization and arguments at the public proxy name", () =>
     withProxyHarness(
       Effect.gen(function* () {
