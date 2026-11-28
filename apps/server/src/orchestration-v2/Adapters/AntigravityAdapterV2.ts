@@ -229,6 +229,7 @@ export function makeAntigravityAcpAdapterFlavor(
 
   return {
     driver: ANTIGRAVITY_PROVIDER,
+    supportsT3McpRuntimeApproval: true,
     runtimeHarness: "Antigravity",
     capabilities: AntigravityProviderCapabilitiesV2,
     supportsNativeGoals: options.supportsNativeGoals ?? Effect.succeed(false),

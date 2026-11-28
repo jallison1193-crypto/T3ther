@@ -131,13 +131,20 @@ export const approveWindowsDesktopCall = Effect.fn("PluginMcpProxy.approveWindow
     );
     if (Option.isNone(encoded)) return error("Invalid Windows Desktop arguments.");
     const params = encoded.value;
+    const message = `${WINDOWS_DESKTOP_APPROVAL_PREFIX} ${toolName} ${params}\nRequest ${NodeCrypto.randomUUID()}`;
+    const runtimeApproval = yield* McpClientInput.askRuntimeApproval(message);
+    if (runtimeApproval !== undefined) {
+      return runtimeApproval
+        ? undefined
+        : error("This Windows Desktop action needs one-time approval in T3.");
+    }
     const state = NodeCrypto.createHash("sha256")
       .update(`${configKey}\0${toolName}\0${params}`)
       .digest("hex");
     const answer = yield* McpClientInput.askApproval({
       key: "windows-desktop",
       state,
-      message: `${WINDOWS_DESKTOP_APPROVAL_PREFIX} ${toolName} ${params}\nRequest ${NodeCrypto.randomUUID()}`,
+      message,
       requireAppApproval: true,
     });
     if (answer !== "accepted")

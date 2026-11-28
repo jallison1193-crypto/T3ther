@@ -53,6 +53,15 @@ const threadRequests = Effect.gen(function* () {
   return sessions === undefined || thread === undefined ? undefined : { sessions, thread };
 });
 
+export const askRuntimeApproval = Effect.fn("McpClientInput.askRuntimeApproval")(function* (
+  message: string,
+) {
+  const requests = yield* threadRequests;
+  if (requests !== undefined) {
+    return yield* requests.sessions.requestRuntimeApproval(requests.thread, message);
+  }
+});
+
 /**
  * Ends the request `id` and reads the client's "accept" for it. Where the thread's adapter shows
  * T3 Code's own requests, only the person's answer in the app, for this request and `state`, is

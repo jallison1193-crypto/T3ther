@@ -237,6 +237,7 @@ import * as ServerSettings from "../serverSettings.ts";
 import { BotRuleApproval, prepareBotRuntimeRequestResponse } from "../bots/BotAllowRules.ts";
 import { BackgroundBotApprovalDecline } from "../bots/botApprovalContext.ts";
 import { BOT_HELD_APPROVAL_OPTIONS } from "../bots/botActionPolicy.ts";
+import { T3_MCP_RUNTIME_APPROVAL_PREFIX } from "@t3tools/provider-core/server/McpProviderSessions";
 
 const isMessageQuestionAnswer = Schema.is(
   Schema.Union([TrimmedNonEmptyString, Schema.NonEmptyArray(TrimmedNonEmptyString)]),
@@ -11654,6 +11655,24 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           commandId: command.commandId,
           commandType: command.type,
           cause: `Runtime request ${command.requestId} is ${runtimeRequest.status}.`,
+        });
+      }
+      const native = runtimeRequest.nativeRequestRef;
+      if (
+        runtimeRequest.kind === "mcp-elicitation" &&
+        (native?.driver === "grok" || native?.driver === "antigravity") &&
+        native.nativeId?.startsWith(T3_MCP_RUNTIME_APPROVAL_PREFIX) &&
+        command.decision !== "decline" &&
+        command.decision !== "cancel" &&
+        (command.decision !== "accept" ||
+          (yield* DispatchModeLimit) !== undefined ||
+          (yield* BotRuleApproval) !== undefined ||
+          !approval?.options?.some((option) => option.decision === "accept"))
+      ) {
+        return yield* new OrchestratorDispatchError({
+          commandId: command.commandId,
+          commandType: command.type,
+          cause: "This action needs a one-time approval in T3 after the bot policy check.",
         });
       }
       if (runtimeRequest.responseCapability.type === "not_resumable") {

@@ -439,6 +439,7 @@ interface AcpPromptOutcomeFailure {
 }
 
 export interface AcpAdapterV2Flavor {
+  readonly supportsT3McpRuntimeApproval?: boolean;
   readonly buildAttachmentPrompt?: (input: {
     readonly text: string;
     readonly attachments: ReadonlyArray<ChatAttachment>;
@@ -2110,24 +2111,34 @@ type AcpCarryoverSubagents = {
   readonly subagents: ReadonlyArray<ActiveAcpSubagent>;
 };
 
-type PendingRuntimeRequest = {
+type PendingRuntimeRequestState = {
   readonly generation: number;
-  readonly nativeResponseAcknowledgement: Deferred.Deferred<void, EffectAcpErrors.AcpError>;
-  readonly transportRequestId: string;
-  readonly requestId: RuntimeRequestId;
-  readonly runtimeRequest: OrchestrationV2RuntimeRequest;
-  readonly node: OrchestrationV2ExecutionNode;
-  readonly turnItem: OrchestrationV2TurnItem;
 } & (
   | {
       readonly type: "approval";
       readonly decision: Deferred.Deferred<ProviderApprovalDecision>;
+      readonly nativeResponseAcknowledgement: Deferred.Deferred<void, EffectAcpErrors.AcpError>;
+      readonly transportRequestId: string;
+    }
+  | {
+      readonly type: "t3_mcp_approval";
+      readonly decision: Deferred.Deferred<ProviderApprovalDecision>;
+      readonly isCurrent: Effect.Effect<boolean>;
     }
   | {
       readonly type: "user_input";
       readonly answers: Deferred.Deferred<ProviderUserInputAnswers | null>;
+      readonly nativeResponseAcknowledgement: Deferred.Deferred<void, EffectAcpErrors.AcpError>;
+      readonly transportRequestId: string;
     }
 );
+
+type PendingRuntimeRequest = PendingRuntimeRequestState & {
+  readonly requestId: RuntimeRequestId;
+  readonly runtimeRequest: OrchestrationV2RuntimeRequest;
+  readonly node: OrchestrationV2ExecutionNode;
+  readonly turnItem: OrchestrationV2TurnItem;
+};
 
 /** Writers update `order` and `messages` in place; readers copy them out. */
 interface SnapshotMessageState {
@@ -6716,35 +6727,29 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
           return context;
         });
 
-        const beginApprovalRequest = Effect.fnUntraced(function* (
+        const publishApprovalRequest = Effect.fnUntraced(function* (
           context: ActiveAcpTurn,
-          params: EffectAcpSchema.RequestPermissionRequest,
-          generation: number,
-          transportRequestId: string,
+          nativeRequestId: string,
+          requestKind: ProviderRequestKind,
+          approvalPrompt: string | undefined,
+          approvalOptions: ReadonlyArray<ProviderApprovalOption> | undefined,
+          approval: Extract<PendingRuntimeRequestState, { type: "approval" | "t3_mcp_approval" }>,
         ) {
           yield* closeTextStreams(context);
-          const parsed = parsePermissionRequest(params, flavor.normalizeToolCall);
-          const approvalPrompt = acpApprovalPrompt(parsed, params);
-          const approvalOptions = flavor.approvalOptions?.(params);
-          const nativeRequestId = params.toolCall.toolCallId;
           const requestId = yield* idAllocator.allocate.runtimeRequest({
             driver,
             providerTurnId: context.providerTurnId,
             nativeRequestId,
           });
-          const decision = yield* Deferred.make<ProviderApprovalDecision>();
-          const nativeResponseAcknowledgement = yield* Deferred.make<
-            void,
-            EffectAcpErrors.AcpError
-          >();
-          yield* registerNativeResponseAcknowledgement(
-            generation,
-            transportRequestId,
-            nativeResponseAcknowledgement,
-          );
+          if (approval.type === "approval") {
+            yield* registerNativeResponseAcknowledgement(
+              approval.generation,
+              approval.transportRequestId,
+              approval.nativeResponseAcknowledgement,
+            );
+          }
           const now = yield* DateTime.now;
           const nodeId = idAllocator.derive.approvalNode({ requestId });
-          const requestKind = providerRequestKind(parsed.kind, parsed.toolCall);
           const nativeItemRef = { driver, nativeId: nativeRequestId, strength: "weak" as const };
           const ordinal = yield* resolveItemOrdinal(
             context,
@@ -6802,21 +6807,10 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
             ...(approvalPrompt === undefined ? {} : { prompt: approvalPrompt }),
             ...(approvalOptions === undefined ? {} : { options: approvalOptions }),
           };
-          yield* Ref.update(pendingRuntimeRequests, (current) => {
-            const updated = new Map(current);
-            updated.set(String(requestId), {
-              type: "approval",
-              generation,
-              nativeResponseAcknowledgement,
-              requestId,
-              transportRequestId,
-              decision,
-              runtimeRequest,
-              node,
-              turnItem,
-            });
-            return updated;
-          });
+          const pending = { ...approval, requestId, runtimeRequest, node, turnItem };
+          yield* Ref.update(pendingRuntimeRequests, (current) =>
+            new Map(current).set(String(requestId), pending),
+          );
           yield* emitProviderEvent({
             type: "node.updated",
             driver,
@@ -6833,13 +6827,36 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
             driver,
             turnItem,
           });
-          return {
+          return pending;
+        });
+
+        const beginApprovalRequest = Effect.fnUntraced(function* (
+          context: ActiveAcpTurn,
+          params: EffectAcpSchema.RequestPermissionRequest,
+          generation: number,
+          transportRequestId: string,
+        ) {
+          const parsed = parsePermissionRequest(params, flavor.normalizeToolCall);
+          const decision = yield* Deferred.make<ProviderApprovalDecision>();
+          const nativeResponseAcknowledgement = yield* Deferred.make<
+            void,
+            EffectAcpErrors.AcpError
+          >();
+          const { requestId } = yield* publishApprovalRequest(
             context,
-            decision,
-            nativeResponseAcknowledgement,
-            requestId,
-            transportRequestId,
-          } as const;
+            params.toolCall.toolCallId,
+            providerRequestKind(parsed.kind, parsed.toolCall),
+            acpApprovalPrompt(parsed, params),
+            flavor.approvalOptions?.(params),
+            {
+              type: "approval",
+              generation,
+              transportRequestId,
+              nativeResponseAcknowledgement,
+              decision,
+            },
+          );
+          return { context, decision, requestId, transportRequestId };
         });
 
         const beginUserInputRequest = Effect.fnUntraced(function* (
@@ -7028,20 +7045,19 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
           ),
         );
 
-        const cancelPendingRuntimeRequests = Effect.fnUntraced(function* (
-          options: { readonly stopMcpCalls: boolean } = { stopMcpCalls: true },
+        const cancelRuntimeRequests = Effect.fnUntraced(function* (
+          matches: (request: PendingRuntimeRequest) => boolean,
         ) {
-          const waiting = turnAttached;
-          turnAttached = yield* Deferred.make<boolean>();
-          yield* Deferred.succeed(waiting, false);
-          // session/cancel does not end the agent's MCP calls; T3 runs them, so it stops them.
-          if (options.stopMcpCalls && runtimeMcpBridge !== undefined) {
-            yield* runtimeMcpBridge.stopCalls;
-          }
-          const requests = yield* Ref.modify(pendingRuntimeRequests, (current) => [
-            [...current.values()],
-            new Map<string, PendingRuntimeRequest>(),
-          ]);
+          const requests = yield* Ref.modify(pendingRuntimeRequests, (current) => {
+            const remaining = new Map(current);
+            const cancelled = [];
+            for (const [key, request] of current) {
+              if (!matches(request)) continue;
+              remaining.delete(key);
+              cancelled.push(request);
+            }
+            return [cancelled, remaining];
+          });
           if (requests.length === 0) return;
 
           const now = yield* DateTime.now;
@@ -7049,9 +7065,9 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
             requests,
             (request) =>
               Effect.gen(function* () {
-                const cancelled = yield* request.type === "approval"
-                  ? Deferred.succeed(request.decision, "cancel")
-                  : Deferred.succeed(request.answers, null);
+                const cancelled = yield* request.type === "user_input"
+                  ? Deferred.succeed(request.answers, null)
+                  : Deferred.succeed(request.decision, "cancel");
                 if (!cancelled) return;
 
                 yield* emitProviderEvent({
@@ -7087,6 +7103,74 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
             { concurrency: 1, discard: true },
           );
         });
+
+        const cancelPendingRuntimeRequests = Effect.fnUntraced(function* (
+          options: { readonly stopMcpCalls: boolean } = { stopMcpCalls: true },
+        ) {
+          const waiting = turnAttached;
+          turnAttached = yield* Deferred.make<boolean>();
+          yield* Deferred.succeed(waiting, false);
+          // session/cancel does not end the agent's MCP calls; T3 runs them, so it stops them.
+          if (options.stopMcpCalls && runtimeMcpBridge !== undefined) {
+            yield* runtimeMcpBridge.stopCalls;
+          }
+          yield* cancelRuntimeRequests(() => true);
+        });
+
+        const requestT3McpRuntimeApproval = Effect.fn("AcpAdapterV2.requestT3McpRuntimeApproval")(
+          function* (
+            context: ActiveAcpTurn,
+            message: string,
+            callerIsCurrent: Effect.Effect<boolean>,
+          ) {
+            const generation = yield* Ref.get(runtimeCallbackGeneration);
+            const isCurrent = Effect.gen(function* () {
+              return (
+                !context.finalized &&
+                !context.interrupted &&
+                (yield* Ref.get(activeTurn)) === context &&
+                (yield* callerIsCurrent)
+              );
+            });
+            return yield* Effect.acquireUseRelease(
+              runRuntimeCallbackAtGeneration(
+                generation,
+                Effect.gen(function* () {
+                  if (!(yield* isCurrent)) return undefined;
+                  const nativeRequestId =
+                    McpProviderSessions.T3_MCP_RUNTIME_APPROVAL_PREFIX + (yield* random.uuidV4());
+                  const decision = yield* Deferred.make<ProviderApprovalDecision>();
+                  return yield* publishApprovalRequest(
+                    context,
+                    nativeRequestId,
+                    "mcp-elicitation",
+                    message,
+                    // The bot gate adds Approve once after checking this action.
+                    [{ decision: "decline", label: "Decline" }],
+                    { type: "t3_mcp_approval", generation, isCurrent, decision },
+                  );
+                }),
+              ),
+              Effect.fnUntraced(function* (pending) {
+                if (Option.isNone(pending) || pending.value === undefined) return false;
+                const decision = yield* Deferred.await(pending.value.decision);
+                if (decision !== "accept") return false;
+                const checked = yield* runRuntimeCallbackAtGeneration(generation, isCurrent);
+                return Option.getOrElse(checked, () => false);
+              }),
+              (pending) =>
+                Option.isSome(pending) && pending.value !== undefined
+                  ? cancelRuntimeRequests((request) => request === pending.value)
+                  : Effect.void,
+            ).pipe(
+              Effect.catch((cause) =>
+                Effect.logWarning("Could not create the T3 MCP approval request", { cause }).pipe(
+                  Effect.as(false),
+                ),
+              ),
+            );
+          },
+        );
 
         const mutateCarryoverSubagentStatus = Effect.fnUntraced(function* (
           subagent: ActiveAcpSubagent,
@@ -9013,6 +9097,17 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
           const threadDisposition = options?.threadDisposition ?? "reusable";
           context.finalizedStatus = settledStatus;
           context.finalized = true;
+          if (flavor.supportsT3McpRuntimeApproval && context.input.runtimePolicy.gateAllMcpTools) {
+            yield* mcpSessions.clearRuntimeApprovalHandler(
+              context.input.threadId,
+              context.providerTurnId,
+            );
+            yield* cancelRuntimeRequests(
+              (request) =>
+                request.type === "t3_mcp_approval" &&
+                request.runtimeRequest.providerTurnId === context.providerTurnId,
+            );
+          }
           const watchdog = context.inactivityWatchdog;
           context.inactivityWatchdog = undefined;
           if (watchdog !== undefined) {
@@ -10094,6 +10189,14 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
               }
             }
             yield* Ref.set(activeTurn, context);
+            if (flavor.supportsT3McpRuntimeApproval && turnInput.runtimePolicy.gateAllMcpTools) {
+              yield* mcpSessions.setRuntimeApprovalHandler(
+                turnInput.threadId,
+                context.providerTurnId,
+                options.instanceId,
+                (message, isCurrent) => requestT3McpRuntimeApproval(context, message, isCurrent),
+              );
+            }
             yield* Ref.set(stoppedRunQuarantine, false);
             const runningTurn = providerTurnPayload(context, "running", null);
             yield* emitProviderEvent({
@@ -10456,9 +10559,9 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
             yield* Effect.forEach(
               requests,
               (request) =>
-                request.type === "approval"
-                  ? Deferred.succeed(request.decision, "cancel").pipe(Effect.ignore)
-                  : Deferred.succeed(request.answers, null).pipe(Effect.ignore),
+                request.type === "user_input"
+                  ? Deferred.succeed(request.answers, null).pipe(Effect.ignore)
+                  : Deferred.succeed(request.decision, "cancel").pipe(Effect.ignore),
               { discard: true },
             );
             const closingError = new EffectAcpErrors.AcpTransportError({
@@ -10467,7 +10570,10 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
             });
             yield* Effect.forEach(
               requests,
-              (request) => Deferred.fail(request.nativeResponseAcknowledgement, closingError),
+              (request) =>
+                request.type === "t3_mcp_approval"
+                  ? Effect.void
+                  : Deferred.fail(request.nativeResponseAcknowledgement, closingError),
               { discard: true },
             );
             const transportHadOutstandingResponses = yield* closeNativeTransport;
@@ -11203,6 +11309,29 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
                       driver,
                       detail: `No pending ACP runtime request ${requestInput.requestId}`,
                     });
+                  }
+                  if (pending.type === "t3_mcp_approval") {
+                    const decision = requestInput.decision;
+                    const settled = yield* runRuntimeCallbackAtGeneration(
+                      generation,
+                      Effect.gen(function* () {
+                        if (
+                          decision !== "accept" &&
+                          decision !== "decline" &&
+                          decision !== "cancel"
+                        )
+                          return false;
+                        if (!(yield* pending.isCurrent)) return false;
+                        return yield* Deferred.succeed(pending.decision, decision);
+                      }),
+                    );
+                    if (!Option.getOrElse(settled, () => false)) {
+                      return yield* new ProviderAdapter.ProviderAdapterProtocolError({
+                        driver,
+                        detail: `No live one-time approval for ACP runtime request ${requestInput.requestId}`,
+                      });
+                    }
+                    return;
                   }
                   const settled =
                     pending.type === "user_input"

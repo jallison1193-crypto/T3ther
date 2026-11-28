@@ -103,6 +103,11 @@ import {
 } from "@t3tools/provider-acp/server/adapter";
 
 import { appendUserInputAttachmentPaths } from "../../provider/userInputAttachments.ts";
+import { McpClientInput } from "../../mcp/McpClientInput.ts";
+import { McpInvocationContext } from "../../mcp/McpInvocationContext.ts";
+import { approveWindowsDesktopCall } from "../../plugins/windowsDesktopMcp.ts";
+import * as Ref from "effect/Ref";
+import { McpSchema } from "effect/ai";
 
 import { makeGrokAcpAdapterFlavor } from "@t3tools/provider-grok/testing";
 import {
@@ -635,6 +640,7 @@ const makePromptInactivityHarness = Effect.fnUntraced(function* (input: {
   ) => AcpSessionRuntime.AcpSessionRuntime["Service"]["prompt"];
   readonly cancelled?: Deferred.Deferred<void>;
   readonly followAgentWorkState?: boolean;
+  readonly guardedBot?: boolean;
   readonly sessionScope?: Scope.Scope;
 }) {
   const childProcessSpawner = yield* ChildProcessSpawner.ChildProcessSpawner;
@@ -645,6 +651,7 @@ const makePromptInactivityHarness = Effect.fnUntraced(function* (input: {
     flavor: {
       driver: ACP_TEST_DRIVER,
       capabilities: AcpProviderCapabilitiesV2,
+      ...(input.guardedBot ? { supportsT3McpRuntimeApproval: true } : {}),
       promptInactivityTimeout: "15 minutes",
       ...(input.watchPromptOutcome === undefined
         ? {}
@@ -677,6 +684,7 @@ const makePromptInactivityHarness = Effect.fnUntraced(function* (input: {
     runtimeMode: input.runtimeMode ?? "full-access",
     interactionMode: "default",
     cwd: process.cwd(),
+    ...(input.guardedBot ? { gateAllMcpTools: true } : {}),
   });
   const modelSelection = { instanceId, model: "default" } as const;
   const opened = adapter.openSession({
@@ -699,6 +707,8 @@ const makePromptInactivityHarness = Effect.fnUntraced(function* (input: {
     );
   return {
     runtime,
+    threadId,
+    instanceId,
     natives,
     providerThread,
     startTurn,
@@ -1139,6 +1149,155 @@ const optionValues = (question: OrchestrationV2UserInputQuestion | undefined) =>
 
 describe("AcpAdapterV2", () => {
   beforeAll(() => bundleAgents);
+
+  it.effect(
+    "binds guarded desktop input to its own live ACP approval without MCP elicitation",
+    () =>
+      Effect.gen(function* () {
+        const harness = yield* makePromptInactivityHarness({
+          environment: () => ({ T3_ACP_HANG_PROMPT_FOREVER: "1" }),
+          runtimeMode: "approval-required",
+          guardedBot: true,
+        });
+        const { runtime, threadId, instanceId } = harness;
+        const sessions = yield* McpProviderSessions.McpProviderSessions;
+        const environmentId = EnvironmentId.make("desktop-approval-environment");
+        const credential = {
+          environmentId,
+          threadId,
+          providerInstanceId: instanceId,
+          providerSessionId: "desktop-approval-credential",
+          endpoint: "http://127.0.0.1:1/mcp",
+          authorizationHeader: "Bearer test",
+          browserToolsAvailable: false,
+        };
+        yield* sessions.set(credential);
+
+        const call = Effect.fnUntraced(function* (x: number, caller = credential) {
+          const request = yield* Ref.make<McpSchema.InputRequired | undefined>(undefined);
+          return yield* approveWindowsDesktopCall("desktop", "Click", "test-config", {
+            loc: [x, 20],
+          }).pipe(
+            Effect.provideService(McpInvocationContext, {
+              environmentId,
+              thread: caller,
+              capabilities: new Set<"orchestration">(["orchestration"]),
+              issuedAt: 1,
+              requestNamespace: caller.providerSessionId,
+              client: undefined,
+            }),
+            Effect.provideService(McpClientInput, { request, sessions }),
+            Effect.provideService(
+              McpSchema.McpRequestContext,
+              McpSchema.McpRequestContext.of({
+                clientId: 1,
+                protocolVersion: "2026-07-28",
+                clientCapabilities: new McpSchema.ClientCapabilities({}),
+                inputResponses: { "windows-desktop": { action: "accept" } },
+                requestState: "model-supplied-approval",
+              }),
+            ),
+          );
+        });
+        const pendingApproval = Effect.gen(function* () {
+          const event = Option.getOrThrow(
+            yield* runtime.events.pipe(
+              Stream.filter(
+                (event) =>
+                  event.type === "turn_item.updated" &&
+                  event.turnItem.type === "approval_request" &&
+                  event.turnItem.status === "waiting",
+              ),
+              Stream.runHead,
+            ),
+          );
+          if (event.type !== "turn_item.updated" || event.turnItem.type !== "approval_request") {
+            return yield* Effect.die("Expected a desktop approval");
+          }
+          return event.turnItem;
+        });
+        assert.isTrue((yield* call(10))?.isError);
+        yield* harness.startTurn(1);
+        assert.isTrue((yield* call(10, { ...credential, providerSessionId: "stale" }))?.isError);
+        assert.isTrue(
+          (yield* call(10, { ...credential, threadId: ThreadId.make("other-thread") }))?.isError,
+        );
+
+        const first = yield* call(10).pipe(Effect.forkScoped);
+        const firstApproval = yield* pendingApproval;
+        const second = yield* call(11).pipe(Effect.forkScoped);
+        const secondApproval = yield* pendingApproval;
+        assert.include(firstApproval.prompt, 'Click {"loc":[10,20]}');
+        assert.include(secondApproval.prompt, 'Click {"loc":[11,20]}');
+        assert.notEqual(firstApproval.requestId, secondApproval.requestId);
+        assert.isTrue(
+          Exit.isFailure(
+            yield* runtime
+              .respondToRuntimeRequest({
+                requestId: firstApproval.requestId,
+                decision: "acceptForSession",
+              })
+              .pipe(Effect.exit),
+          ),
+        );
+        yield* TestClock.adjust("3 minutes");
+        yield* runtime.respondToRuntimeRequest({
+          requestId: secondApproval.requestId,
+          decision: "accept",
+        });
+        assert.isUndefined(yield* Fiber.join(second));
+        assert.isTrue(
+          Exit.isFailure(
+            yield* runtime
+              .respondToRuntimeRequest({
+                requestId: secondApproval.requestId,
+                decision: "accept",
+              })
+              .pipe(Effect.exit),
+          ),
+        );
+        yield* runtime.respondToRuntimeRequest({
+          requestId: firstApproval.requestId,
+          decision: "decline",
+        });
+        assert.isTrue((yield* Fiber.join(first))?.isError);
+
+        const abandoned = yield* call(12).pipe(Effect.forkScoped);
+        const abandonedApproval = yield* pendingApproval;
+        yield* Fiber.interrupt(abandoned);
+        assert.isTrue(
+          Exit.isFailure(
+            yield* runtime
+              .respondToRuntimeRequest({
+                requestId: abandonedApproval.requestId,
+                decision: "accept",
+              })
+              .pipe(Effect.exit),
+          ),
+        );
+
+        const pending = yield* call(13).pipe(Effect.forkScoped);
+        const lastApproval = yield* pendingApproval;
+        yield* sessions.set({ ...credential, providerSessionId: "replacement" });
+        assert.isTrue(
+          Exit.isFailure(
+            yield* runtime
+              .respondToRuntimeRequest({
+                requestId: lastApproval.requestId,
+                decision: "accept",
+              })
+              .pipe(Effect.exit),
+          ),
+        );
+        yield* harness.natives[0]!.notify("_test/exit", {});
+        const [terminal] = yield* harness.terminals(1);
+        assert.equal(terminal?.status, "failed");
+        assert.isTrue((yield* Fiber.join(pending))?.isError);
+        assert.isTrue(
+          (yield* call(13, { ...credential, providerSessionId: "replacement" }))?.isError,
+        );
+      }).pipe(Effect.provide(layerTest)),
+  );
 
   it.live("keeps a completed tool's status when its linked ACP terminal streams output", () =>
     Effect.gen(function* () {

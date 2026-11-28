@@ -1,6 +1,11 @@
 // @effect-diagnostics nodeBuiltinImport:off -- Pure synchronous hashing keeps page matching bounded without a runtime dependency.
 import * as NodeCrypto from "node:crypto";
-import type { ProviderApprovalPushHooks, ProviderInstanceId, ThreadId } from "@t3tools/contracts";
+import type {
+  ProviderApprovalPushHooks,
+  ProviderInstanceId,
+  ProviderTurnId,
+  ThreadId,
+} from "@t3tools/contracts";
 import type { HtmlRenderReference } from "@t3tools/shared/htmlRender";
 import { stableStringify } from "@t3tools/shared/relaySigning";
 import { resolveT3McpToolId } from "@t3tools/shared/t3McpToolPresentation";
@@ -54,6 +59,13 @@ export interface KeptApprovalRequest extends T3ApprovalRequest {
   readonly id: string;
   readonly approved?: boolean | undefined;
 }
+
+export const T3_MCP_RUNTIME_APPROVAL_PREFIX = "t3-mcp-runtime-approval:";
+
+type RuntimeApprovalHandler = (
+  message: string,
+  isCurrent: Effect.Effect<boolean>,
+) => Effect.Effect<boolean>;
 
 interface ToolResultState {
   readonly entries: ReadonlyMap<ThreadId, ReadonlyArray<KeptToolResult>>;
@@ -141,6 +153,24 @@ export class McpProviderSessions extends Context.Service<
       threadId: ThreadId,
       id: string,
     ) => Effect.Effect<KeptApprovalRequest | undefined>;
+    // Lets one active turn answer the original tool call through T3 without a provider round trip.
+    readonly setRuntimeApprovalHandler: (
+      threadId: ThreadId,
+      turnId: ProviderTurnId,
+      providerInstanceId: ProviderInstanceId,
+      handler: RuntimeApprovalHandler,
+    ) => Effect.Effect<void>;
+    readonly clearRuntimeApprovalHandler: (
+      threadId: ThreadId,
+      turnId: ProviderTurnId,
+    ) => Effect.Effect<void>;
+    readonly requestRuntimeApproval: (
+      caller: Pick<
+        McpProviderSessionConfig,
+        "threadId" | "providerSessionId" | "providerInstanceId"
+      >,
+      message: string,
+    ) => Effect.Effect<boolean | undefined>;
   }
 >()("@t3tools/provider-core/server/McpProviderSessions") {}
 
@@ -237,6 +267,14 @@ const make = Effect.gen(function* () {
   });
   const approvalRequests = yield* Ref.make(new Map<ThreadId, ReadonlyArray<KeptApprovalRequest>>());
   const approvalRequestsShownBy = yield* Ref.make<ReadonlySet<ProviderInstanceId>>(new Set());
+  const runtimeApprovalHandlers = new Map<
+    ThreadId,
+    {
+      turnId: ProviderTurnId;
+      credential: McpProviderSessionConfig;
+      handler: RuntimeApprovalHandler;
+    }
+  >();
   const withoutThread = <A>(kept: ReadonlyMap<ThreadId, A>, threadId: ThreadId) => {
     const next = new Map(kept);
     next.delete(threadId);
@@ -456,6 +494,42 @@ const make = Effect.gen(function* () {
       },
     ),
     takeApprovalRequest: Effect.fn("McpProviderSessions.takeApprovalRequest")(takeApprovalRequest),
+    setRuntimeApprovalHandler: Effect.fn("McpProviderSessions.setRuntimeApprovalHandler")(
+      function* (threadId, turnId, providerInstanceId, handler) {
+        const credential = (yield* Ref.get(sessions)).get(threadId);
+        if (credential?.providerInstanceId === providerInstanceId) {
+          runtimeApprovalHandlers.set(threadId, { turnId, credential, handler });
+        }
+      },
+    ),
+    clearRuntimeApprovalHandler: Effect.fn("McpProviderSessions.clearRuntimeApprovalHandler")(
+      function (threadId, turnId) {
+        return Effect.sync(() => {
+          if (runtimeApprovalHandlers.get(threadId)?.turnId === turnId) {
+            runtimeApprovalHandlers.delete(threadId);
+          }
+        });
+      },
+    ),
+    requestRuntimeApproval: Effect.fn("McpProviderSessions.requestRuntimeApproval")(
+      function* (caller, message) {
+        const registration = runtimeApprovalHandlers.get(caller.threadId);
+        if (registration?.credential.providerInstanceId !== caller.providerInstanceId)
+          return undefined;
+        if (registration.credential.providerSessionId !== caller.providerSessionId) return false;
+        const isCurrent = Ref.get(sessions).pipe(
+          Effect.map((current) => {
+            const credential = current.get(caller.threadId);
+            return (
+              runtimeApprovalHandlers.get(caller.threadId) === registration &&
+              credential?.providerSessionId === caller.providerSessionId &&
+              credential.providerInstanceId === caller.providerInstanceId
+            );
+          }),
+        );
+        return (yield* isCurrent) && (yield* registration.handler(message, isCurrent));
+      },
+    ),
   });
 });
 
