@@ -203,6 +203,18 @@ contextBridge.exposeInMainWorld("desktopBridge", {
       ipcRenderer.invoke(IpcChannels.COMPANION_COMPUTER_USE_CHANNEL, computerUse),
     toggleClickThrough: () =>
       ipcRenderer.invoke(IpcChannels.COMPANION_TOGGLE_CLICK_THROUGH_CHANNEL),
+    onTakeBackControl: (listener) => {
+      const wrappedListener = (_event: Electron.IpcRendererEvent, thread: unknown) => {
+        if (isScopedThreadRef(thread)) listener(thread);
+      };
+      ipcRenderer.on(IpcChannels.COMPANION_TAKE_BACK_CONTROL_CHANNEL, wrappedListener);
+      return () => {
+        ipcRenderer.removeListener(
+          IpcChannels.COMPANION_TAKE_BACK_CONTROL_CHANNEL,
+          wrappedListener,
+        );
+      };
+    },
   },
   requestSnapShotPermissions: (includeAccessibility) =>
     ipcRenderer.invoke(IpcChannels.REQUEST_SNAP_SHOT_PERMISSIONS_CHANNEL, includeAccessibility),

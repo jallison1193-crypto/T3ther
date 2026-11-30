@@ -4,6 +4,7 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
 import * as DesktopCompanionWindow from "../../window/DesktopCompanionWindow.ts";
+import * as DesktopComputerUseNotice from "../../window/DesktopComputerUseNotice.ts";
 import * as IpcChannels from "../channels.ts";
 import * as DesktopIpc from "../DesktopIpc.ts";
 
@@ -14,6 +15,15 @@ const withCompanionWindow = <E, R>(
   ) => Effect.Effect<void, E, R>,
 ) =>
   Effect.serviceOption(DesktopCompanionWindow.DesktopCompanionWindow).pipe(
+    Effect.flatMap(Option.match({ onNone: () => Effect.void, onSome: use })),
+  );
+
+const withComputerUseNotice = <E, R>(
+  use: (
+    service: DesktopComputerUseNotice.DesktopComputerUseNotice["Service"],
+  ) => Effect.Effect<void, E, R>,
+) =>
+  Effect.serviceOption(DesktopComputerUseNotice.DesktopComputerUseNotice).pipe(
     Effect.flatMap(Option.match({ onNone: () => Effect.void, onSome: use })),
   );
 
@@ -58,6 +68,8 @@ export const setCompanionComputerUse = DesktopIpc.makeIpcMethod({
   payload: Schema.NullOr(DesktopCompanionComputerUse),
   result: Schema.Void,
   handler: Effect.fn("desktop.ipc.companion.setComputerUse")(function* (computerUse) {
+    // The notice is a safety control, so it follows computer use whatever the companion setting says.
+    yield* withComputerUseNotice((service) => service.setComputerUse(computerUse));
     yield* withCompanionWindow((service) => service.setComputerUse(computerUse));
   }),
 });

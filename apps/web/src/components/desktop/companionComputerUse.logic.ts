@@ -1,4 +1,9 @@
-import type { OrchestrationV2Run, OrchestrationV2TurnItem, ThreadId } from "@t3tools/contracts";
+import type {
+  OrchestrationV2Run,
+  OrchestrationV2TurnItem,
+  ScopedThreadRef,
+  ThreadId,
+} from "@t3tools/contracts";
 import { isComputerUseTool } from "@t3tools/shared/toolActivity";
 import * as DateTime from "effect/DateTime";
 
@@ -95,4 +100,26 @@ export function nextComputerUsePhase(input: {
 export function computerUseHoldRemaining(phase: ComputerUsePhase, now: number): number | null {
   if (phase.running || phase.waitingOnUser) return null;
   return Math.max(0, phase.lastActiveAt + COMPUTER_USE_HOLD_MS - now);
+}
+
+/**
+ * Stops the turn of the thread the user took back control from, as the thread's Stop button does.
+ * Escape and the button can both report one press, so a thread is not stopped again until the
+ * first stop has settled.
+ */
+export function createTakeBackControl(input: {
+  readonly canInterrupt: (thread: ScopedThreadRef) => boolean;
+  readonly interrupt: (thread: ScopedThreadRef) => Promise<unknown>;
+}): (thread: ScopedThreadRef) => Promise<void> {
+  const stopping = new Set<string>();
+  return async (thread) => {
+    const key = `${thread.environmentId}:${thread.threadId}`;
+    if (stopping.has(key) || !input.canInterrupt(thread)) return;
+    stopping.add(key);
+    try {
+      await input.interrupt(thread);
+    } finally {
+      stopping.delete(key);
+    }
+  };
 }

@@ -1,19 +1,32 @@
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
-import type { DesktopCompanionComputerUse, EnvironmentId, ThreadId } from "@t3tools/contracts";
+import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
+import { deriveThreadStructureRuntime } from "@t3tools/client-runtime/state/thread-execution";
+import {
+  AuthOrchestrationOperateScope,
+  type DesktopCompanionComputerUse,
+  type EnvironmentId,
+  type ThreadId,
+} from "@t3tools/contracts";
 import { Atom } from "effect/reactivity";
+import { msg } from "gt-react";
 import { useEffect } from "react";
 
+import { m } from "../../i18n/messages";
 import { appAtomRegistry } from "../../rpc/atomRegistry";
+import { deriveCanInterruptRunningThread } from "../../session-logic";
 import { registerCommands } from "../../shortcuts/dispatcher";
 import { localEnvironmentIdAtom } from "../../state/primaryEnvironment";
+import { readEnvironmentScope } from "../../state/session";
 import {
   environmentThreadDetails,
   environmentThreadShells,
   runningThreadKeepAliveAtom,
+  threadEnvironment,
 } from "../../state/threads";
 import {
   computerUseHoldRemaining,
   type ComputerUsePhase,
+  createTakeBackControl,
   nextComputerUsePhase,
   threadComputerUse,
 } from "./companionComputerUse.logic";
@@ -39,7 +52,25 @@ const localComputerUseAtom = Atom.make((get) => {
   return { environmentId, threads, waitingThreadIds };
 }).pipe(Atom.withLabel("web-local-computer-use"));
 
-/** Tells the desktop shell which thread is driving the computer, for the companion window. */
+// Spoken by the desktop shell, outside React, so they resolve here when the state is reported.
+function computerUseNoticeText() {
+  return {
+    title: m(msg("Computer use in progress")),
+    action: m(
+      msg("Take back control", { $context: "button that stops an agent using the computer" }),
+    ),
+    hint: m(
+      msg("or press Esc", {
+        $context: "follows the Take back control button; Esc is the Escape key",
+      }),
+    ),
+  };
+}
+
+/**
+ * Tells the desktop shell which thread is driving the computer, for the companion window and the
+ * notice that lets the user take back control.
+ */
 export function CompanionComputerUseCoordinator() {
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reports thread activity to the desktop shell and times the end of each phase
   useEffect(() => {
@@ -61,6 +92,7 @@ export function CompanionComputerUseCoordinator() {
           : {
               thread: scopeThreadRef(input.environmentId, phase.threadId),
               waitingOnUser: phase.waitingOnUser,
+              notice: computerUseNoticeText(),
             };
       const key = JSON.stringify(state);
       if (key === reported) return;
@@ -69,6 +101,25 @@ export function CompanionComputerUseCoordinator() {
     };
     const unsubscribe = appAtomRegistry.subscribe(localComputerUseAtom, update);
     update();
+    const takeBackControl = createTakeBackControl({
+      // The same conditions as the thread's Stop button.
+      canInterrupt: (thread) => {
+        const detail = appAtomRegistry.get(environmentThreadDetails.quietThreadAtom(thread));
+        return (
+          detail !== null &&
+          readEnvironmentScope(thread.environmentId, AuthOrchestrationOperateScope) &&
+          deriveCanInterruptRunningThread(true, deriveThreadStructureRuntime(detail.projection))
+        );
+      },
+      interrupt: (thread) =>
+        runAtomCommand(appAtomRegistry, threadEnvironment.interruptTurn, {
+          environmentId: thread.environmentId,
+          input: { threadId: thread.threadId },
+        }),
+    });
+    const stopTakeBack = companion.onTakeBackControl((thread) => {
+      void takeBackControl(thread);
+    });
     // Here and not in the chat view: a click-through window must be recoverable from any page.
     const unregister = registerCommands(
       {
@@ -86,6 +137,7 @@ export function CompanionComputerUseCoordinator() {
     return () => {
       window.clearTimeout(timer);
       unsubscribe();
+      stopTakeBack();
       unregister();
     };
   }, []);

@@ -1109,10 +1109,20 @@ export const DesktopAppleSpeechTranscribeInputSchema = Schema.Struct({
 export const SystemSettingsPaneSchema = Schema.Literals(["full-disk-access"]);
 export type SystemSettingsPane = typeof SystemSettingsPaneSchema.Type;
 
+/** What the desktop shell's computer-use notice says, already in the user's language. */
+export const DesktopComputerUseNoticeText = Schema.Struct({
+  title: Schema.String,
+  action: Schema.String,
+  hint: Schema.String,
+});
+export type DesktopComputerUseNoticeText = typeof DesktopComputerUseNoticeText.Type;
+
 export const DesktopCompanionComputerUse = Schema.Struct({
   thread: ScopedThreadRef,
   /** The thread has a request for the user, who has to be able to click. */
   waitingOnUser: Schema.Boolean,
+  /** Without it the shell shows no notice. */
+  notice: Schema.optionalKey(DesktopComputerUseNoticeText),
 });
 export type DesktopCompanionComputerUse = typeof DesktopCompanionComputerUse.Type;
 
@@ -1129,6 +1139,8 @@ export interface DesktopCompanionBridge {
   setComputerUse: (computerUse: DesktopCompanionComputerUse | null) => Promise<void>;
   /** Lets clicks pass through the window, or stops them, until the next computer use. */
   toggleClickThrough: () => Promise<void>;
+  /** The user pressed Take back control or Escape on the computer-use notice. */
+  onTakeBackControl: (listener: (thread: ScopedThreadRef) => void) => () => void;
 }
 
 export interface DesktopBridge {

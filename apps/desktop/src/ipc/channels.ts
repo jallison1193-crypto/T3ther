@@ -19,6 +19,7 @@ export const COMPANION_OPEN_IN_MAIN_CHANNEL = "desktop:companion-open-in-main";
 export const COMPANION_SHOW_THREAD_CHANNEL = "desktop:companion-show-thread";
 export const COMPANION_COMPUTER_USE_CHANNEL = "desktop:companion-computer-use";
 export const COMPANION_TOGGLE_CLICK_THROUGH_CHANNEL = "desktop:companion-toggle-click-through";
+export const COMPANION_TAKE_BACK_CONTROL_CHANNEL = "desktop:companion-take-back-control";
 export const CLIENT_SETTINGS_CHANGED_CHANNEL = "desktop:client-settings-changed";
 export const SNAP_SHOT_EVENT_CHANNEL = "desktop:snap-shot-event";
 export const WEB_LINK_OPEN_CHANNEL = "desktop:web-link-open";

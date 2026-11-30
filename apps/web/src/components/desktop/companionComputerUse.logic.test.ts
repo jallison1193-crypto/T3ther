@@ -1,11 +1,12 @@
-import { RunId, ThreadId } from "@t3tools/contracts";
+import { EnvironmentId, RunId, type ScopedThreadRef, ThreadId } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 
 import {
   COMPUTER_USE_HOLD_MS,
   type ComputerUsePhase,
   computerUseHoldRemaining,
+  createTakeBackControl,
   nextComputerUsePhase,
   type ThreadComputerUse,
   threadComputerUse,
@@ -99,5 +100,56 @@ describe("a thread's computer use", () => {
     expect(read(item("computer", "running", ended))).toBeNull();
     expect(read(item("computer", "running", run))).toEqual(used(A, true));
     expect(read(item("computer", "completed", ended))).toEqual(used(A, false, NOW));
+  });
+});
+
+describe("taking back control", () => {
+  const thread = (threadId: ThreadId) => ({ environmentId: EnvironmentId.make("local"), threadId });
+
+  it("stops the thread it was asked about, once for a press reported twice", async () => {
+    let finish = () => {};
+    const interrupt = vi.fn(
+      (_thread: ScopedThreadRef) => new Promise<void>((resolve) => (finish = resolve)),
+    );
+    const takeBack = createTakeBackControl({ canInterrupt: () => true, interrupt });
+
+    const first = takeBack(thread(A));
+    const second = takeBack(thread(A));
+    await takeBack(thread(A));
+    expect(interrupt).toHaveBeenCalledTimes(1);
+    expect(interrupt).toHaveBeenCalledWith(thread(A));
+
+    finish();
+    await Promise.all([first, second]);
+    const again = takeBack(thread(A));
+    expect(interrupt).toHaveBeenCalledTimes(2);
+    finish();
+    await again;
+  });
+
+  it("keeps threads apart", async () => {
+    const interrupt = vi.fn((_thread: ScopedThreadRef) => new Promise<void>(() => {}));
+    const takeBack = createTakeBackControl({ canInterrupt: () => true, interrupt });
+    void takeBack(thread(A));
+    void takeBack(thread(B));
+    expect(interrupt.mock.calls.map(([stopped]) => stopped.threadId)).toEqual([A, B]);
+  });
+
+  it("does nothing when the thread has no turn to stop", async () => {
+    const interrupt = vi.fn(async () => {});
+    const takeBack = createTakeBackControl({ canInterrupt: () => false, interrupt });
+    await takeBack(thread(A));
+    expect(interrupt).not.toHaveBeenCalled();
+  });
+
+  it("lets a later press through after a stop that failed", async () => {
+    const interrupt = vi
+      .fn<() => Promise<void>>()
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockResolvedValue(undefined);
+    const takeBack = createTakeBackControl({ canInterrupt: () => true, interrupt });
+    await expect(takeBack(thread(A))).rejects.toThrow("offline");
+    await takeBack(thread(A));
+    expect(interrupt).toHaveBeenCalledTimes(2);
   });
 });

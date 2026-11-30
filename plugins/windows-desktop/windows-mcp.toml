@@ -1,3 +1,2 @@
 [control]
-enabled = true
-policy = "relaxed"
+enabled = false
