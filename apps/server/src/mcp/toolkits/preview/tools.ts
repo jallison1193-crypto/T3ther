@@ -213,7 +213,7 @@ const PreviewWaitForTool = readonlyBrowserTool(
 const PreviewRequestSignInTool = safeBrowserTool(
   Tool.make("preview_request_sign_in", {
     description:
-      "Ask the user to sign in or complete 2FA in a bot's private browser. Open the sign-in page first and pass its tabId. T3 opens a fresh tab at that URL and pauses this bot's browser access until the user finishes or cancels. Never ask for credentials in chat. Check signInResult in preview_status after the user responds, then reopen or reload the site to use the session.",
+      "Ask the user to sign in or complete 2FA in a bot's private browser. Open the sign-in page first and pass its tabId. T3 opens a fresh tab at that URL and pauses this bot's browser access until the user finishes or cancels. Never ask for credentials in chat. Then end your turn: T3 messages this thread when the user finishes or cancels. signInResult in preview_status shows the same outcome.",
     parameters: PreviewAutomationTabTargetInput,
     success: Schema.Struct({ tabId: PreviewTabId, requested: Schema.Literal(true) }),
     failure: PreviewToolFailure,

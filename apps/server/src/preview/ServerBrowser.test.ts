@@ -832,6 +832,105 @@ it.effect("cancels a pending sign-in before clearing the bot's browser data", ()
   ).pipe(Effect.provide(layer));
 });
 
+const collectSignInEnded = Effect.gen(function* () {
+  const browser = yield* ServerBrowser.ServerBrowser;
+  const events = yield* Queue.unbounded<ServerBrowser.ServerBrowserSignInEnded>();
+  yield* browser.signInEnded.pipe(
+    Stream.runForEach((event) => Queue.offer(events, event)),
+    Effect.forkScoped,
+  );
+  yield* Effect.yieldNow;
+  return events;
+});
+
+it.effect.each(["finish", "cancel"] as const)(
+  "publishes one sign-in event when the owner ends the sign-in (%s)",
+  (outcome) => {
+    const { bot, layer } = signInHandoff();
+    return Effect.scoped(
+      Effect.gen(function* () {
+        const browser = yield* ServerBrowser.ServerBrowser;
+        const broker = yield* Broker.PreviewAutomationBroker;
+        yield* Effect.yieldNow;
+        const ended = yield* collectSignInEnded;
+        const opened = yield* broker.invoke<PreviewAutomationStatus>({
+          scope: bot,
+          operation: "open",
+          input: { url: "https://example.com/sign-in", open: false },
+        });
+        const pending = yield* broker.invoke<{ tabId: string }>({
+          scope: bot,
+          operation: "requestSignIn",
+          input: {},
+          tabId: opened.tabId!,
+        });
+        const viewer = yield* browser.attachViewer({
+          ...viewerInput(pending.tabId, true),
+          threadId: bot.thread.threadId,
+        });
+        if (outcome === "finish") {
+          yield* viewer.input({ type: "takeControl" });
+          yield* viewer.input({ type: "finishSignIn" });
+        } else {
+          yield* viewer.input({ type: "cancelSignIn" });
+        }
+        expect(yield* Queue.take(ended)).toEqual({
+          id: expect.any(String),
+          threadId: bot.thread.threadId,
+          botProjectId: ProjectId.make("bot-project"),
+          result: outcome === "finish" ? "finished" : "cancelled",
+        });
+      }),
+    ).pipe(Effect.provide(layer));
+  },
+);
+
+it.effect("publishes nothing for a sign-in request that failed during setup", () => {
+  const bot = { ...scope, thread: { ...testThread, threadId: ThreadId.make("bot-run") } };
+  const peer = { ...scope, thread: { ...testThread, threadId: ThreadId.make("peer-run") } };
+  const layer = botBrowserLayer(() => Effect.succeed(ProjectId.make("bot-project")));
+  return Effect.scoped(
+    Effect.gen(function* () {
+      const browser = yield* ServerBrowser.ServerBrowser;
+      const broker = yield* Broker.PreviewAutomationBroker;
+      const manager = yield* Manager.PreviewManager;
+      yield* Effect.yieldNow;
+      const ended = yield* collectSignInEnded;
+      const requestSignIn = (caller: typeof scope) =>
+        Effect.gen(function* () {
+          const opened = yield* broker.invoke<PreviewAutomationStatus>({
+            scope: caller,
+            operation: "open",
+            input: { url: "https://example.com/sign-in", open: false },
+          });
+          return yield* broker.invoke<{ tabId: string }>({
+            scope: caller,
+            operation: "requestSignIn",
+            input: {},
+            tabId: opened.tabId!,
+          });
+        });
+
+      using reveal = vi
+        .spyOn(manager, "requestReveal")
+        .mockReturnValueOnce(Effect.die(new Error("The reveal failed.")));
+      expect(Exit.isFailure(yield* requestSignIn(bot).pipe(Effect.exit))).toBe(true);
+      expect(reveal).toHaveBeenCalledTimes(1);
+
+      const pending = yield* requestSignIn(peer);
+      const viewer = yield* browser.attachViewer({
+        ...viewerInput(pending.tabId, true),
+        threadId: peer.thread.threadId,
+      });
+      yield* viewer.input({ type: "cancelSignIn" });
+      expect(yield* Queue.take(ended)).toMatchObject({
+        threadId: peer.thread.threadId,
+        result: "cancelled",
+      });
+    }),
+  ).pipe(Effect.provide(layer));
+});
+
 it.effect("releases the bot even when the sign-in page will not close", () => {
   const { bot, layer } = signInHandoff();
   return Effect.scoped(

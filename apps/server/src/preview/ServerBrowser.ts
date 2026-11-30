@@ -66,6 +66,7 @@ import { constVoid } from "effect/Function";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import type * as Path from "effect/Path";
+import * as PubSub from "effect/PubSub";
 import * as Queue from "effect/Queue";
 import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
@@ -371,6 +372,13 @@ export interface ServerBrowserViewer {
 
 export type ProfileReporter = (input: PreviewReportProfilesInput) => Effect.Effect<void>;
 
+export interface ServerBrowserSignInEnded {
+  readonly id: string;
+  readonly threadId: ThreadId;
+  readonly botProjectId: ProjectId;
+  readonly result: "finished" | "cancelled";
+}
+
 export class ServerBrowser extends Context.Service<
   ServerBrowser,
   {
@@ -411,6 +419,9 @@ export class ServerBrowser extends Context.Service<
     readonly clearBotProfile: (
       projectId: ProjectId,
     ) => Effect.Effect<void, PreviewClearProfileError>;
+
+    /** Emits when a sign-in the agent was handed ends, so the requesting thread can resume. */
+    readonly signInEnded: Stream.Stream<ServerBrowserSignInEnded>;
 
     readonly profileReporter: Effect.Effect<ProfileReporter, never, Scope.Scope>;
   }
@@ -718,14 +729,22 @@ const make = Effect.gen(function* () {
   const agentScope = yield* AgentScope;
   const botOperations = new Map<ProjectId, Set<Promise<unknown>>>();
   // A popup from the sign-in page joins its handoff and closes with it.
+  // Only a handoff whose request succeeded resumes the thread; a failed request answers the tool call itself.
   const signIns = new Map<
     ProjectId,
-    { tab: ServerTab | undefined; popups: Set<ServerTab>; ending: boolean }
+    {
+      id: string;
+      tab: ServerTab | undefined;
+      popups: Set<ServerTab>;
+      ending: boolean;
+      requested: boolean;
+    }
   >();
   const signInResults = new Map<
     ThreadId,
     { projectId: ProjectId; result: "finished" | "cancelled" }
   >();
+  const signInEndedHub = yield* PubSub.unbounded<ServerBrowserSignInEnded>();
   const profilePaused = (tab: ServerTab) =>
     tab.botProjectId !== undefined && signIns.has(tab.botProjectId);
   const signInFor = (tab: ServerTab) => {
@@ -2841,6 +2860,14 @@ const make = Effect.gen(function* () {
         signInResults.delete(signInResults.keys().next().value!);
       }
       signIns.delete(projectId);
+      if (handoff.requested) {
+        PubSub.publishUnsafe(signInEndedHub, {
+          id: handoff.id,
+          threadId: tab.threadId,
+          botProjectId: projectId,
+          result,
+        });
+      }
     }
   };
 
@@ -2864,9 +2891,11 @@ const make = Effect.gen(function* () {
     checkPending();
     source.usedAt = Date.now();
     const handoff: NonNullable<ReturnType<typeof signInFor>> = {
+      id: NodeCrypto.randomUUID(),
       tab: undefined,
       popups: new Set(),
       ending: false,
+      requested: false,
     };
     signIns.set(projectId, handoff);
     const prepare = async () => {
@@ -2928,6 +2957,7 @@ const make = Effect.gen(function* () {
         checkPending();
         broadcastControl(tab);
         void reportLoaded(tab);
+        handoff.requested = true;
         return { tabId: tab.tabId, requested: true };
       } catch (cause) {
         // Keep the original failure even if the cleanup fails too.
@@ -4170,6 +4200,7 @@ const make = Effect.gen(function* () {
     attachViewer,
     clearProfile,
     clearBotProfile,
+    signInEnded: Stream.fromPubSub(signInEndedHub),
     profileReporter,
     openDownload,
     answerFileChooser,

@@ -75,7 +75,7 @@ The gate judges each action by its tool name and command text. A script a bot wr
 
 ## Browser sign-in
 
-Each bot uses a private browser profile stored in the environment where it runs. When the bot asks you to sign in, open its run and choose **Take control** in the Browser panel. Enter your password and any verification code on the site itself. Once you're signed in, choose **Finish sign-in** to close the sign-in tab and let the bot use the session. Choose **Cancel sign-in** to close the request.
+Each bot uses a private browser profile stored in the environment where it runs. When the bot asks you to sign in, open its run and choose **Take control** in the Browser panel. Enter your password and any verification code on the site itself. Once you're signed in, choose **Finish sign-in** to close the sign-in tab and let the bot use the session. Choose **Cancel sign-in** to close the request. The bot is told either way and carries on by itself, so you don't need to message it.
 
 T3 closes the bot's other browser tabs before opening a fresh sign-in tab. Browser access pauses across all runs of that bot during the handoff. Sign-in works within that tab, including redirects. A popup that the sign-in page opens, such as a Sign in with Google window, joins the sign-in and closes with it. Popups from the bot's other pages stay closed while it is paused. The profile keeps the site's persistent login for future runs in the same environment.
 
