@@ -73,6 +73,8 @@ T3 Code is an open-source control plane for coding agents. It gives the coding a
 - [Workflows](./workflows.md) — Durable multi-stage TypeScript workflows (Labs) with schedules, webhooks, and approvals.
 - [Text generation models](./text-generation.md) — Fast/cheap API models for titles, commits, PR descriptions, and voice cleanup.
 - [Appearance and themes](./appearance.md) — Built-in themes, custom palettes/CSS, background images, LaTeX math, and environment themes.
+- [Bots](./bots.md): Named agents with triggers, a safety gate, daily limits, their own browser, and a daily summary.
+- [Plugins](./plugins.md): CSS, panels, slash commands, skills, MCP servers, hooks, and workers, made by agents or by hand.
 - [Keybindings](./keybindings.md) — Shortcuts, `keybindings.json` syntax, `when` conditions, and hardware keyboards.
 - [Keyboard focus](./keyboard-focus.md) — Full keyboard workspace navigation (`F6`, sidebar, and settings).
 

@@ -195,6 +195,21 @@ Asked for 2026-11-18; do it when the fork goes public, and ask Josh before the r
 - Josh 2026-11-30: the bots section is done after the daily summary and bot scheduling from Settings > Scheduled tasks; VPS home and chat bridges are on hold. Then move on to getting a version out.
 - Label the first release alpha (Josh 2026-11-30 left the choice to Claude): one tester, Windows only, fork features unchecked on macOS, Linux and iOS. The GitHub page and release notes carry a "Missing and coming later" list of features that are on hold or still being built (Josh 2026-11-30: no internal testing items, and Cursor bots are not planned): bots on a VPS home, chat bridges (Telegram, Slack, iMessage), and fork features in the mobile app, including finishing a bot sign-in from the phone (mobile is on hold; phones use the regular T3 Code app). Keep the list current as items ship or go on hold.
 - Donations: `.github/FUNDING.yml` shows GitHub's Sponsor button. Use GitHub Sponsors and Buy Me a Coffee; a bio-site link can go under `custom`. Skip Cash App (it shows a personal payment handle and looks less trustworthy to strangers).
+- Drafts on `fork/going-public` (2026-11-30): `README.md`, `docs/fork/releases/alpha-1.md`, `.github/FUNDING.yml` (handles are placeholders). GitHub shows the README and FUNDING.yml from the default branch, which is still `main`.
+- Shots for the README, taken in an isolated home with Replay (dev) or sandbox data, dark theme, desktop width. No real names, paths or accounts. Save under `.github/readme/`. 0. Banner: the T3ther name with its own icon (needs an icon; no T3 logo).
+  1. Hero: project home, coordinator on the left, a launched thread open beside it.
+  2. Work mode sidebar: All / Code / Work / Bots tabs, a thread folder, the Library open.
+  3. GIF, about 15 seconds: ask an agent for a Pomodoro panel, approve the install card, the panel opens.
+  4. A bot page with its runs, and an approval card waiting in Needs you.
+  5. Companion window (medium) beside another app, with the take-back notice at the top (Replay "Computer use" scenario).
+- Before the alpha release (found 2026-11-30; each needs Josh's call):
+  - Telemetry and `t3_feedback` reports go to T3 Code's PostHog by default (`AnalyticsService.ts` default key and host). Recommended: no default key in the fork, so telemetry is off until the fork has a collector.
+  - The sidebar shows T3's wordmark logo followed by "ther" (`SidebarChrome.tsx`). `TRADEMARK.md` rules out T3 logos in forks. Recommended: a plain-text T3ther name.
+  - A desktop build keeps T3 Code's app ID (`com.t3tools.t3code`), name and icons, so it installs over an official T3 Code and shares its data. Desktop stays out of the alpha until it has its own ID, name and icon.
+  - In-app links send fork users to T3 Code: the boot error's "report a bug" (`bootError.ts`), startup recovery's releases link (`DesktopStartupRecovery.ts`), the Triage feature (files issues on `pingdotgg/t3code`), the download and privacy links (`branding.ts`, `legalLinks.ts`).
+  - Upstream GitHub machinery on the fork: Issues are off; `CONTRIBUTING.md`, `SECURITY.md`, the issue templates and the PR template point at T3 Code's Discord, Discussions and security email; `ci.yml` needs Blacksmith runners; `issue-vouch`, `pr-vouch`, `pr-limits`, `pr-size` and `stale-needs-more-info` act on fork issues and PRs with no repository guard.
+  - Repo settings: default branch `main` (upstream's) rather than `fork/main`; description is still T3 Code's tagline.
+  - Release tag: a `v*.*.*` tag starts upstream's release workflow (guarded, but it runs). Suggested tag `t3ther-alpha.1`.
 
 ## Prompt recipes, not features
 

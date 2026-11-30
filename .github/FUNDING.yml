@@ -1,0 +1,6 @@
+# DRAFT: replace both placeholders with Josh's real handles before this reaches the default branch.
+# GitHub reads this file from the repository's default branch only.
+github: [GITHUB_SPONSORS_HANDLE]
+buy_me_a_coffee: BUY_ME_A_COFFEE_HANDLE
+# Optional bio-site link:
+# custom: ["https://example.com"]
