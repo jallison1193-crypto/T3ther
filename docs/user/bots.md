@@ -24,6 +24,7 @@ To give a guarded Claude, Codex, Antigravity, or Grok bot access to apps on the 
 On a bot's page, open the **Triggers** section and click **Add trigger**.
 
 - Choose an interval, fixed time, one-time date, or webhook trigger, and describe what to do on that trigger (the bot's goal is always included).
+- You can also create a bot trigger from **Settings -> Scheduled tasks**: click **New task**, choose **Bot** (shown when Bots is on and you have at least one bot), then pick the bot. The trigger then appears on that bot's page.
 - Triggers always follow the bot's model: new triggers use the bot's current model, and changing a bot's model updates all of its existing triggers.
 - To get a webhook trigger's address, open its **...** menu and choose **Copy webhook URL**. The address contains a secret, so give it only to services that should be able to start the bot.
 - By default, each trigger run starts a new thread under the bot so runs stay separate.
@@ -113,3 +114,16 @@ Each bot has daily usage limits to cap automated spending and run volume:
 - **Modes:** Edit a bot's **Daily limits** in its settings to switch between **Runs and tokens**, **Runs only**, or **No limits**, or to adjust the daily caps.
 - **What stops when a limit is reached:** Scheduled ticks are skipped without building a backlog, incoming webhooks are refused, and **Run now** at the top of the bot's page is disabled. Clicking **Run now** on a trigger and chatting in a bot thread still work.
 - **Midnight reset:** Counts reset at local midnight on the server, and blocked triggers resume automatically without firing missed runs.
+
+## Daily summary
+
+A bot can send you a short summary once a day. It is off by default.
+
+- **Turn it on:** Open the bot's page (or select the bot in **Settings -> Bots**), switch **Daily summary** on, pick a time, and click **Save changes**. The default time is 08:00.
+- **What it covers:** Runs since the previous summary, or the last 24 hours if that is later. The summary leads with anything waiting on you (approvals and questions), then what got done, then anything that failed, then one line about usage. It lists up to 20 runs and says how many older ones were left out.
+- **Where it appears:** As a thread titled **Daily summary** under the bot's runs. T3 gathers the facts and the bot writes them up, and you can reply to it like any other thread.
+- **Skipped on quiet days:** If the bot had no runs in that period and nothing is waiting on you, nothing is sent.
+- **Time and catch-up:** The time is the server's local time. If the server was off at that time, the summary is still sent when it comes back, as long as that is within 6 hours. Turning it on more than 6 hours after the chosen time waits until the next day.
+- **One per day:** A bot sends at most one summary per local day, including after a restart.
+- **When it does not send:** While the bot is paused, Bots is off, or the bot has reached its daily run limit (the same checks that stop its triggers).
+- **Cost:** A summary uses tokens, which count toward the daily token limit. It does not count as a run.

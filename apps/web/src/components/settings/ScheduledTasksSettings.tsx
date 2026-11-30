@@ -56,6 +56,7 @@ import { m, type MessageResolver } from "../../i18n/messages";
 import {
   formatBotBlockReason,
   formatBotModelDisplayName,
+  isBotEnvironmentEnabled,
   resolveBotEffectiveModelSelection,
 } from "../../bots/bots.logic";
 import { formatRelativeTime } from "../../timestampFormat";
@@ -112,13 +113,16 @@ import {
   webhookDeliveryLabel,
   defaultScheduledTaskProjectId,
   matchesScheduledTaskScope,
+  resetDraftForProjectKind,
   scheduleFromDraft,
   scheduleLabel,
   scheduledTaskDefaultModel,
+  scheduledTaskProjectsForKind,
   weekdayShortLabel,
   taskToDraft,
   unbindDraftFromThread,
   type DraftState,
+  type ScheduledTaskProjectKind,
   type ScheduleMode,
   type WorkspaceMode,
 } from "./scheduledTasksSettings.logic";
@@ -1726,23 +1730,31 @@ function ScheduledTaskEditorForm({
     messages,
   );
   const allProjects = useProjects();
-  const projectsOn = (id: EnvironmentId) => {
+  const settings = useEnvironmentSettings(environmentId);
+  const [botModeChosen, setBotModeChosen] = useState(false);
+  // A saved task never changes between project and bot.
+  const botMode = task !== null ? isBotProject(settings, task.projectId) : botModeChosen;
+  const projectsOn = (id: EnvironmentId, kind: ScheduledTaskProjectKind) => {
     const envSettings =
       id === environmentId
         ? environment?.serverConfig?.settings
         : connectedEnvironments.find((entry) => entry.environmentId === id)?.serverConfig?.settings;
-    return allProjects.filter((project) => {
+    const inScope = allProjects.filter((project) => {
       if (project.environmentId !== id) return false;
       if (fixedProject !== undefined) {
         return id === fixedProject.environmentId && project.id === fixedProject.projectId;
       }
-      if (!matchesScheduledTaskScope(scope, id, project.id)) return false;
-      if (isBotProject(envSettings, project.id) && project.id !== task?.projectId) return false;
-      return true;
+      return matchesScheduledTaskScope(scope, id, project.id);
     });
+    return fixedProject !== undefined
+      ? inScope
+      : scheduledTaskProjectsForKind(inScope, kind, envSettings, task?.projectId);
   };
-  const scopedProjects = projectsOn(environmentId);
-  const settings = useEnvironmentSettings(environmentId);
+  const scopedProjects = projectsOn(environmentId, botMode ? "bot" : "project");
+  const offersKindSwitch =
+    fixedProject === undefined &&
+    isBotEnvironmentEnabled(settings) &&
+    projectsOn(environmentId, "bot").some((project) => project.archivedAt == null);
   const providers =
     useAtomValue(serverEnvironment.providersValueAtom(environmentId)) ?? EMPTY_SERVER_PROVIDERS;
   const canOperate = useAtomValue(
@@ -1985,6 +1997,40 @@ function ScheduledTaskEditorForm({
     onClose();
   };
 
+  const projectField = (
+    <Field label={botMode ? gt("Bot") : gt("Project")} htmlFor="scheduled-task-project">
+      <Select
+        value={selectedProjectId}
+        disabled={fixedProject !== undefined || saving}
+        onValueChange={(projectId) =>
+          setDraft((current) => changeDraftProject(current, projectId ?? ""))
+        }
+      >
+        <SelectTrigger size="sm" id="scheduled-task-project">
+          <SelectValue placeholder={botMode ? gt("Select a bot") : gt("Select a project")}>
+            {selectedProject?.title}
+          </SelectValue>
+        </SelectTrigger>
+        <SelectPopup>
+          {projects.map((project) => (
+            <SelectItem key={project.id} value={project.id} label={project.title}>
+              <span className="block truncate">{project.title}</span>
+              {allProjects.some(
+                (other) =>
+                  other.title === project.title &&
+                  (other.environmentId !== project.environmentId || other.id !== project.id),
+              ) ? (
+                <span className="block max-w-72 truncate text-xs text-muted-foreground">
+                  {project.workspaceRoot}
+                </span>
+              ) : null}
+            </SelectItem>
+          ))}
+        </SelectPopup>
+      </Select>
+    </Field>
+  );
+
   return (
     <>
       <DialogHeader>
@@ -2013,7 +2059,7 @@ function ScheduledTaskEditorForm({
               <T>Reconnect this environment before saving.</T>
             </p>
           ) : null}
-          {!isBotTrigger ? (
+          {!isBotTrigger || offersKindSwitch ? (
             <Field label={gt("Runs on")} htmlFor="scheduled-task-environment">
               <Select
                 value={environmentId}
@@ -2022,14 +2068,23 @@ function ScheduledTaskEditorForm({
                   const next = connectedEnvironments.find((entry) => entry.environmentId === id);
                   if (!next) return;
                   setEnvironmentId(next.environmentId);
-                  setDraft((current) => ({
-                    ...unbindDraftFromThread(current),
-                    projectId: defaultScheduledTaskProjectId(projectsOn(next.environmentId), scope),
-                    modelSelection: null,
-                    baseRef: "",
-                    startFromOrigin: true,
-                    existingWorktreePath: "",
-                  }));
+                  setBotModeChosen(false);
+                  const projectId = defaultScheduledTaskProjectId(
+                    projectsOn(next.environmentId, "project"),
+                    scope,
+                  );
+                  setDraft((current) =>
+                    botMode
+                      ? resetDraftForProjectKind(current, "project", projectId)
+                      : {
+                          ...unbindDraftFromThread(current),
+                          projectId,
+                          modelSelection: null,
+                          baseRef: "",
+                          startFromOrigin: true,
+                          existingWorktreePath: "",
+                        },
+                  );
                 }}
               >
                 <SelectTrigger id="scheduled-task-environment" size="sm">
@@ -2076,6 +2131,37 @@ function ScheduledTaskEditorForm({
               </Select>
             </Field>
           ) : null}
+          {offersKindSwitch ? (
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <Label>
+                <T>Target</T>
+              </Label>
+              <ToggleGroup
+                aria-label={gt("Project or bot")}
+                value={[botMode ? "bot" : "project"]}
+                disabled={task !== null || saving}
+                onValueChange={(values) => {
+                  const next = values[0];
+                  if ((next !== "project" && next !== "bot") || (next === "bot") === botMode)
+                    return;
+                  setBotModeChosen(next === "bot");
+                  const projectId = defaultScheduledTaskProjectId(
+                    projectsOn(environmentId, next),
+                    scope,
+                  );
+                  setDraft((current) => resetDraftForProjectKind(current, next, projectId));
+                }}
+              >
+                <Toggle value="project">
+                  <T>Project</T>
+                </Toggle>
+                <Toggle value="bot">
+                  <T>Bot</T>
+                </Toggle>
+              </ToggleGroup>
+            </div>
+          ) : null}
+          {botMode ? projectField : null}
           {tasksQuery.error ? (
             <p className="text-sm text-destructive" role="status">
               {tasksQuery.error}
@@ -2126,38 +2212,7 @@ function ScheduledTaskEditorForm({
               />
 
               <div className="grid gap-3 sm:grid-cols-2">
-                <Field label={gt("Project")} htmlFor="scheduled-task-project">
-                  <Select
-                    value={selectedProjectId}
-                    disabled={fixedProject !== undefined || saving}
-                    onValueChange={(projectId) =>
-                      setDraft((current) => changeDraftProject(current, projectId ?? ""))
-                    }
-                  >
-                    <SelectTrigger size="sm" id="scheduled-task-project">
-                      <SelectValue placeholder={gt("Select a project")}>
-                        {selectedProject?.title}
-                      </SelectValue>
-                    </SelectTrigger>
-                    <SelectPopup>
-                      {projects.map((project) => (
-                        <SelectItem key={project.id} value={project.id} label={project.title}>
-                          <span className="block truncate">{project.title}</span>
-                          {allProjects.some(
-                            (other) =>
-                              other.title === project.title &&
-                              (other.environmentId !== project.environmentId ||
-                                other.id !== project.id),
-                          ) ? (
-                            <span className="block max-w-72 truncate text-xs text-muted-foreground">
-                              {project.workspaceRoot}
-                            </span>
-                          ) : null}
-                        </SelectItem>
-                      ))}
-                    </SelectPopup>
-                  </Select>
-                </Field>
+                {botMode ? null : projectField}
 
                 <Field label={gt("Workspace")} htmlFor="scheduled-task-workspace">
                   <Select

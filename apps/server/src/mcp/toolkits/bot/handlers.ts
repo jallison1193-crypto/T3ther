@@ -106,6 +106,7 @@ export const layer = McpToolAccess.toLayer(BotToolkit, {
       return {
         bot: {
           ...toBotSummary(bot),
+          ...(bot.dailySummary === undefined ? {} : { dailySummary: bot.dailySummary }),
           limits: usageResult.limits,
           todayUsage: usageResult.usage,
           triggers,
@@ -148,6 +149,7 @@ export const layer = McpToolAccess.toLayer(BotToolkit, {
               ...(input.limits === undefined ? {} : { limits: input.limits }),
               ...(input.approvals === undefined ? {} : { approvals: input.approvals }),
               ...(input.payments === undefined ? {} : { payments: input.payments }),
+              ...(input.dailySummary === undefined ? {} : { dailySummary: input.dailySummary }),
             })
             .pipe(Effect.mapError(mapBotError));
           return { bot: toBotSummary(bot) };

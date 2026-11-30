@@ -1,5 +1,6 @@
 import {
   BotApprovalsMode,
+  BotDailySummary,
   BotDailyUsage,
   BotLimits,
   BotPaymentsMode,
@@ -53,6 +54,7 @@ const BotRunSummary = Schema.Struct({
 
 const BotDetail = Schema.Struct({
   ...BotSummary.fields,
+  dailySummary: Schema.optionalKey(BotDailySummary),
   todayUsage: BotDailyUsage,
   triggers: Schema.Array(BotTriggerSummary),
   recentRuns: Schema.Array(BotRunSummary),
@@ -92,7 +94,7 @@ const BotReadTool = Tool.make("t3_bot_read", {
 const BotUpdateTool = Tool.make("t3_bot_update", {
   ...shared,
   description:
-    "Create, update, pause, or resume a bot, or set its daily limits, approvals, or payments mode. Omit modelSelection to keep or inherit the default model; pass null to clear it.",
+    "Create, update, pause, or resume a bot, or set its daily limits, approvals, payments mode, or daily summary. Omit modelSelection to keep or inherit the default model; pass null to clear it.",
   parameters: Schema.Struct({
     action: Schema.Literals(["create", "update", "pause", "resume"]),
     botId: Schema.optional(ProjectId),
@@ -105,6 +107,12 @@ const BotUpdateTool = Tool.make("t3_bot_update", {
       BotPaymentsMode.annotate({
         description:
           "blocked (default) declines payments automatically; ask holds each payment for Approve once.",
+      }),
+    ),
+    dailySummary: Schema.optional(
+      BotDailySummary.annotate({
+        description:
+          "On update, sends a short daily summary at timeOfDay when enabled. Uses tokens, not runs.",
       }),
     ),
   }),

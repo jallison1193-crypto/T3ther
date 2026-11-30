@@ -5,6 +5,7 @@ import {
   PositiveInt,
   ProjectId,
   ThreadId,
+  TimeOfDay,
   TrimmedNonEmptyString,
   TrimmedString,
 } from "./baseSchemas.ts";
@@ -111,6 +112,20 @@ export function resolveBotPaymentsMode(
   profile: { readonly payments?: BotPaymentsMode | undefined } | null | undefined,
 ): BotPaymentsMode {
   return profile?.payments ?? "blocked";
+}
+
+export const BotDailySummary = Schema.Struct({
+  enabled: Schema.Boolean,
+  timeOfDay: TimeOfDay,
+});
+export type BotDailySummary = typeof BotDailySummary.Type;
+
+const DEFAULT_BOT_DAILY_SUMMARY: BotDailySummary = { enabled: false, timeOfDay: "08:00" };
+
+export function resolveBotDailySummary(
+  profile: { readonly dailySummary?: BotDailySummary | undefined } | null | undefined,
+): BotDailySummary {
+  return profile?.dailySummary ?? DEFAULT_BOT_DAILY_SUMMARY;
 }
 
 /** Requested HTTP(S) host only; does not control implicit redirects executed by a tool or provider. */
@@ -287,6 +302,7 @@ export const BotProfile = Schema.Struct({
   limits: Schema.optionalKey(BotLimits),
   approvals: Schema.optionalKey(BotApprovalsMode),
   payments: Schema.optionalKey(BotPaymentsMode),
+  dailySummary: Schema.optionalKey(BotDailySummary),
   allowRules: Schema.optionalKey(Schema.Array(BotAllowRule)),
   allowRuleGeneration: Schema.optionalKey(NonNegativeInt),
   allowRuleRevocations: Schema.optionalKey(Schema.Record(Schema.String, NonNegativeInt)),
@@ -314,6 +330,7 @@ export const BotRecord = Schema.Struct({
   limits: Schema.optionalKey(BotLimits),
   approvals: Schema.optionalKey(BotApprovalsMode),
   payments: Schema.optionalKey(BotPaymentsMode),
+  dailySummary: Schema.optionalKey(BotDailySummary),
   allowRules: Schema.optionalKey(Schema.Array(BotAllowRule)),
   workspaceRoot: TrimmedNonEmptyString,
   createdAt: IsoDateTime,
@@ -340,6 +357,7 @@ export const BotUpdateInput = Schema.Struct({
   limits: Schema.optionalKey(BotLimits),
   approvals: Schema.optionalKey(BotApprovalsMode),
   payments: Schema.optionalKey(BotPaymentsMode),
+  dailySummary: Schema.optionalKey(BotDailySummary),
 });
 export type BotUpdateInput = typeof BotUpdateInput.Type;
 

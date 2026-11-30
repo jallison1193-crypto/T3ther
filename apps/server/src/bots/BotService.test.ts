@@ -12,6 +12,7 @@ import {
   DEFAULT_BOT_LIMITS,
   ProjectId,
   ProviderInstanceId,
+  resolveBotDailySummary,
   resolveBotLimits,
   resolveBotPaymentsMode,
   ScheduledTaskId,
@@ -854,6 +855,51 @@ describe("BotService", () => {
       expect(
         (yield* settings.getSettings).projectSettingsOverrides[defaultBot.projectId]?.bot,
       ).toEqual({ paused: true });
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect("keeps the daily summary off by default and round-trips it through update", () =>
+    Effect.gen(function* () {
+      const legacy = decodeBotProfile({});
+      expect(legacy.dailySummary).toBeUndefined();
+      expect(resolveBotDailySummary(legacy)).toEqual({ enabled: false, timeOfDay: "08:00" });
+
+      const { service, settings } = yield* makeHarness();
+      const bot = yield* service.create({ name: "Summary Bot" });
+      expect(bot.dailySummary).toEqual({ enabled: false, timeOfDay: "08:00" });
+
+      const enabled = yield* service.update({
+        projectId: bot.projectId,
+        dailySummary: { enabled: true, timeOfDay: "07:30" },
+      });
+      expect(enabled.dailySummary).toEqual({ enabled: true, timeOfDay: "07:30" });
+      expect((yield* service.get(bot.projectId)).dailySummary).toEqual({
+        enabled: true,
+        timeOfDay: "07:30",
+      });
+      expect(
+        (yield* service.list()).find((entry) => entry.projectId === bot.projectId)?.dailySummary,
+      ).toEqual({ enabled: true, timeOfDay: "07:30" });
+      expect((yield* settings.getSettings).projectSettingsOverrides[bot.projectId]?.bot).toEqual({
+        dailySummary: { enabled: true, timeOfDay: "07:30" },
+      });
+
+      const paused = yield* service.update({ projectId: bot.projectId, paused: true });
+      expect(paused.dailySummary).toEqual({ enabled: true, timeOfDay: "07:30" });
+
+      const off = yield* service.update({
+        projectId: bot.projectId,
+        dailySummary: { enabled: false, timeOfDay: "07:30" },
+      });
+      expect(off.dailySummary).toEqual({ enabled: false, timeOfDay: "07:30" });
+
+      yield* service.update({
+        projectId: bot.projectId,
+        dailySummary: { enabled: false, timeOfDay: "08:00" },
+      });
+      expect((yield* settings.getSettings).projectSettingsOverrides[bot.projectId]?.bot).toEqual({
+        paused: true,
+      });
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 

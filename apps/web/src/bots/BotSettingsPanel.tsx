@@ -7,6 +7,7 @@ import {
 import {
   AuthOrchestrationOperateScope,
   type BotApprovalsMode,
+  type BotDailySummary,
   type BotLimitMode,
   type BotLimits,
   type BotPaymentsMode,
@@ -15,6 +16,7 @@ import {
   type ProjectId,
   resolveBotAllowRules,
   resolveBotApprovalsMode,
+  resolveBotDailySummary,
   resolveBotLimits,
   resolveBotPaymentsMode,
   type ScheduledTask,
@@ -49,6 +51,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "~/components/ui/select";
+import { Switch } from "~/components/ui/switch";
 import { Textarea } from "~/components/ui/textarea";
 import { stackedThreadToast, toastManager } from "~/components/ui/toast";
 import { useEnvironment } from "~/state/environments";
@@ -96,6 +99,7 @@ export function BotSettingsPanel({
   const savedLimits = resolveBotLimits(overrides?.bot);
   const savedApprovals = resolveBotApprovalsMode(overrides?.bot);
   const savedPayments = resolveBotPaymentsMode(overrides?.bot);
+  const savedDailySummary = resolveBotDailySummary(overrides?.bot);
 
   const canUpdateBot = useAtomValue(serverEnvironment.updateBot.permissionAtom(environmentId));
   const canOperateTasks = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
@@ -125,6 +129,7 @@ export function BotSettingsPanel({
     readonly modelDirty?: boolean;
     readonly approvals?: BotApprovalsMode;
     readonly payments?: BotPaymentsMode;
+    readonly dailySummary?: BotDailySummary;
     readonly limitMode?: BotLimitMode;
     readonly runsPerDayText?: string;
     readonly tokensPerDayText?: string;
@@ -144,6 +149,7 @@ export function BotSettingsPanel({
     : savedModelSelection;
   const draftApprovals = currentDraft.approvals ?? savedApprovals;
   const draftPayments = currentDraft.payments ?? savedPayments;
+  const draftDailySummary = currentDraft.dailySummary ?? savedDailySummary;
   const draftLimitMode = currentDraft.limitMode ?? savedLimits.mode;
   const draftRunsPerDayText = currentDraft.runsPerDayText ?? String(savedLimits.runsPerDay);
   const draftTokensPerDayText = currentDraft.tokensPerDayText ?? String(savedLimits.tokensPerDay);
@@ -171,6 +177,9 @@ export function BotSettingsPanel({
       draftTokensPerDayText.trim() !== String(savedLimits.tokensPerDay));
   const approvalsDirty = draftApprovals !== savedApprovals;
   const paymentsDirty = draftPayments !== savedPayments;
+  const dailySummaryDirty =
+    draftDailySummary.enabled !== savedDailySummary.enabled ||
+    draftDailySummary.timeOfDay !== savedDailySummary.timeOfDay;
 
   const isDirty =
     draftName.trim() !== savedName ||
@@ -178,6 +187,7 @@ export function BotSettingsPanel({
     !Equal.equals(draftModelSelection, savedModelSelection) ||
     approvalsDirty ||
     paymentsDirty ||
+    dailySummaryDirty ||
     limitsDirty;
   const hasUnsavedChanges = canUpdateBot && botsEnabled && isDirty;
   const blocker = useBlocker({
@@ -238,6 +248,7 @@ export function BotSettingsPanel({
         modelSelection: draftModelSelection,
         ...(approvalsDirty ? { approvals: draftApprovals } : {}),
         ...(paymentsDirty ? { payments: draftPayments } : {}),
+        ...(dailySummaryDirty ? { dailySummary: draftDailySummary } : {}),
         ...(limitsDirty ? { limits: draftLimits } : {}),
       },
     });
@@ -424,6 +435,48 @@ export function BotSettingsPanel({
                 <SelectItem value="ask">{paymentsLabels.ask}</SelectItem>
               </SelectPopup>
             </Select>
+          }
+        />
+        <SettingsRow
+          title={gt("Daily summary")}
+          description={gt(
+            "Once a day, the bot sums up its runs and anything waiting on you. Skipped when nothing happened. Uses tokens, not runs.",
+          )}
+          control={
+            <div className="flex items-center gap-3">
+              {draftDailySummary.enabled ? (
+                <Input
+                  nativeInput
+                  size="sm"
+                  type="time"
+                  className="w-32"
+                  aria-label={gt("Summary time", {
+                    $context: "time of day for the bot's daily summary",
+                  })}
+                  disabled={fieldsDisabled}
+                  value={draftDailySummary.timeOfDay.padStart(5, "0")}
+                  onChange={(event) => {
+                    if (/^\d{2}:\d{2}$/.test(event.target.value)) {
+                      setEditDraft({
+                        ...currentDraft,
+                        dailySummary: { ...draftDailySummary, timeOfDay: event.target.value },
+                      });
+                    }
+                  }}
+                />
+              ) : null}
+              <Switch
+                checked={draftDailySummary.enabled}
+                disabled={fieldsDisabled}
+                onCheckedChange={(checked) =>
+                  setEditDraft({
+                    ...currentDraft,
+                    dailySummary: { ...draftDailySummary, enabled: Boolean(checked) },
+                  })
+                }
+                aria-label={gt("Daily summary")}
+              />
+            </div>
           }
         />
         <SettingsRow

@@ -24,6 +24,7 @@ import { ConfirmDialogHost } from "../ConfirmDialogHost";
 
 const environmentId = EnvironmentId.make("laptop");
 const projectId = ProjectId.make("project");
+const botProjectId = ProjectId.make("bot");
 const task: ScheduledTask = {
   id: ScheduledTaskId.make("nightly"),
   title: "Review issues",
@@ -65,6 +66,7 @@ const state = vi.hoisted(() => ({
   remove: vi.fn(),
   tasks: [] as ScheduledTask[],
   secondary: false,
+  bots: false,
   providers: null as unknown as Atom.Writable<ReadonlyArray<ServerProvider>>,
   settings: null as unknown as UnifiedSettings,
   upsert: vi.fn(),
@@ -88,6 +90,7 @@ function setup() {
   state.remove.mockReset().mockReturnValue(Effect.succeed({ id: task.id }));
   state.tasks = [task];
   state.secondary = false;
+  state.bots = false;
   state.providers = Atom.make<ReadonlyArray<ServerProvider>>([]);
   state.settings = DEFAULT_UNIFIED_SETTINGS;
   state.upsert.mockReset().mockReturnValue(Effect.succeed({ id: task.id }));
@@ -114,7 +117,10 @@ function environment() {
     entry: { target: { _tag: "PrimaryConnectionTarget" } },
     connection: { phase: state.connected ? "connected" : "disconnected" },
     serverConfig: state.connected
-      ? { environment: { platform: "linux", capabilities: { oneTimeSchedules: true } } }
+      ? {
+          environment: { platform: "linux", capabilities: { oneTimeSchedules: true } },
+          settings: state.settings,
+        }
       : null,
   };
 }
@@ -189,7 +195,10 @@ vi.mock(import("../../state/environments"), async (original) => ({
 }));
 vi.mock(import("../../state/entities"), async (original) => ({
   ...(await original()),
-  useProjects: (() => [{ id: projectId, environmentId, title: "Project" }]) as never,
+  useProjects: (() => [
+    { id: projectId, environmentId, title: "Project" },
+    ...(state.bots ? [{ id: botProjectId, environmentId, title: "Inbox bot" }] : []),
+  ]) as never,
 }));
 vi.mock(import("../../hooks/useSettings"), async (original) => ({
   ...(await original()),
@@ -465,5 +474,24 @@ describe("ScheduledTasksSettings", () => {
 
     await expect.element(dialog).toHaveAttribute("data-open");
     await expect.element(name).toHaveValue("My draft");
+  });
+
+  it("schedules a bot from the editor, hiding the project-only fields", async () => {
+    setup();
+    state.bots = true;
+    state.settings = {
+      ...DEFAULT_UNIFIED_SETTINGS,
+      projectSettingsOverrides: { [botProjectId]: { bot: {} } },
+    };
+    await using _screen = await render(<ScheduledTasksSettings />);
+    await userEvent.click(page.getByRole("button", { name: "New task" }));
+    const dialog = page.getByRole("dialog");
+    await expect.element(dialog.getByText("Workspace", { exact: true })).toBeInTheDocument();
+
+    await userEvent.click(dialog.getByRole("button", { name: "Bot", exact: true }));
+
+    await expect.element(dialog.getByText("Workspace", { exact: true })).not.toBeInTheDocument();
+    await expect.element(dialog.getByRole("button", { name: "Save trigger" })).toBeInTheDocument();
+    await expect.element(dialog.getByText("Inbox bot")).toBeInTheDocument();
   });
 });

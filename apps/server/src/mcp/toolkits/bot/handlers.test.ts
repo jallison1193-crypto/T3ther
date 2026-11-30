@@ -187,6 +187,7 @@ const makeHarness = Effect.fn("BotToolkitTest.makeHarness")(function* (initial?:
             ...(nextLimits === undefined ? {} : { limits: nextLimits }),
             ...(input.approvals === undefined ? {} : { approvals: input.approvals }),
             ...(input.payments === undefined ? {} : { payments: input.payments }),
+            ...(input.dailySummary === undefined ? {} : { dailySummary: input.dailySummary }),
           };
           botsMap.set(input.projectId, next);
           return next;
@@ -292,6 +293,7 @@ describe("bot MCP toolkit handlers", () => {
             limits: { mode: "runs_only", runsPerDay: 10 },
             approvals: "provider",
             payments: "ask",
+            dailySummary: { enabled: true, timeOfDay: "07:30" },
           }),
         ).toMatchObject({
           bot: {
@@ -302,6 +304,10 @@ describe("bot MCP toolkit handlers", () => {
             approvals: "provider",
             payments: "ask",
           },
+        });
+
+        expect(yield* call("t3_bot_read", { botId: BOT_ID })).toMatchObject({
+          bot: { id: BOT_ID, dailySummary: { enabled: true, timeOfDay: "07:30" } },
         });
 
         // Read-only client can read but cannot update.

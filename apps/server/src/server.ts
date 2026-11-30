@@ -11,6 +11,7 @@ import * as PullRequestSyncReactor from "./orchestration-v2/PullRequestSyncReact
 import * as PullRequestWatchReactor from "./orchestration-v2/PullRequestWatchReactor.ts";
 import * as DelegatedTaskQuestionReactor from "./orchestration-v2/DelegatedTaskQuestionReactor.ts";
 import * as BotActionGateReactor from "./bots/BotActionGateReactor.ts";
+import * as BotDailySummary from "./bots/BotDailySummary.ts";
 import * as BotSignInWake from "./bots/BotSignInWake.ts";
 import * as MilestoneHub from "./milestones/MilestoneHub.ts";
 import * as OrchestrationMilestones from "./milestones/OrchestrationMilestones.ts";
@@ -816,6 +817,12 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
       yield* service.start();
     }),
   ).pipe(Layer.provide(BotSignInWake.layer)),
+  Layer.effectDiscard(
+    Effect.gen(function* () {
+      const service = yield* BotDailySummary.BotDailySummary;
+      yield* service.start();
+    }),
+  ).pipe(Layer.provide(BotDailySummary.layer), Layer.provide(BotService.layer)),
   Layer.effectDiscard(
     Effect.gen(function* () {
       yield* (yield* OrchestrationMilestones.OrchestrationMilestones).start();

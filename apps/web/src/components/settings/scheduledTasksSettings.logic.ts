@@ -1,4 +1,4 @@
-import { isListedThreadLineage, isWebhookDedupeTemplate } from "@t3tools/contracts";
+import { isBotProject, isListedThreadLineage, isWebhookDedupeTemplate } from "@t3tools/contracts";
 import {
   EnvironmentId,
   MAX_WEBHOOK_DELIVERY_AGE_MINUTES,
@@ -396,6 +396,39 @@ export function unbindDraftFromThread(draft: DraftState): DraftState {
 export function changeDraftProject(draft: DraftState, projectId: string): DraftState {
   if (projectId === draft.projectId) return draft;
   return { ...unbindDraftFromThread(draft), projectId };
+}
+
+export type ScheduledTaskProjectKind = "project" | "bot";
+
+/** Bots stay out of the project list; a task being edited keeps its own project listed. */
+export function scheduledTaskProjectsForKind<TProject extends { readonly id: ProjectId }>(
+  projects: ReadonlyArray<TProject>,
+  kind: ScheduledTaskProjectKind,
+  settings: Parameters<typeof isBotProject>[0],
+  editedProjectId: ProjectId | undefined,
+): ReadonlyArray<TProject> {
+  return projects.filter((project) => {
+    const bot = isBotProject(settings, project.id);
+    return kind === "bot" ? bot : !bot || project.id === editedProjectId;
+  });
+}
+
+/** A new task's draft once its target changes kind: nothing from the old pick carries over. */
+export function resetDraftForProjectKind(
+  draft: DraftState,
+  kind: ScheduledTaskProjectKind,
+  projectId: string,
+): DraftState {
+  return {
+    ...unbindDraftFromThread(draft),
+    projectId,
+    threadMode: "new_thread",
+    workspaceMode: kind === "bot" ? "root" : "worktree",
+    modelSelection: null,
+    baseRef: "",
+    startFromOrigin: true,
+    existingWorktreePath: "",
+  };
 }
 
 /** Threads a task can move to. The current one is left out; the picker always shows it. */

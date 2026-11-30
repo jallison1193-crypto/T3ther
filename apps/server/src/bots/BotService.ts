@@ -1,6 +1,7 @@
 import {
   type BotAllowRuleId,
   type BotCreateInput,
+  type BotDailySummary,
   type BotDeleteResult,
   type BotLimits,
   BotOperationError,
@@ -20,6 +21,7 @@ import {
   isBotProject,
   resolveBotAllowRules,
   resolveBotApprovalsMode,
+  resolveBotDailySummary,
   resolveBotGateCapability,
   resolveBotLimits,
   resolveBotPaymentsMode,
@@ -90,6 +92,11 @@ function normalizeBotLimits(limits: BotLimits): BotLimits {
   };
 }
 
+function isDefaultDailySummary(summary: BotDailySummary): boolean {
+  const resolved = resolveBotDailySummary(undefined);
+  return summary.enabled === resolved.enabled && summary.timeOfDay === resolved.timeOfDay;
+}
+
 function toBotRecord(project: Project, settings: ServerSettings): BotRecord {
   const overrides = settings.projectSettingsOverrides[project.id];
   const resolvedLimits = resolveBotLimits(overrides?.bot);
@@ -107,6 +114,7 @@ function toBotRecord(project: Project, settings: ServerSettings): BotRecord {
     },
     approvals: resolveBotApprovalsMode(overrides?.bot),
     payments: resolveBotPaymentsMode(overrides?.bot),
+    dailySummary: resolveBotDailySummary(overrides?.bot),
     ...(allowRules.length > 0 ? { allowRules } : {}),
     workspaceRoot: project.workspaceRoot,
     createdAt: project.createdAt,
@@ -474,7 +482,8 @@ const make = Effect.gen(function* () {
       input.paused !== undefined ||
       input.limits !== undefined ||
       input.approvals !== undefined ||
-      input.payments !== undefined
+      input.payments !== undefined ||
+      input.dailySummary !== undefined
     ) {
       const latest = yield* readSettings("update", input.projectId);
       const currentOverride = latest.projectSettingsOverrides[input.projectId] ?? { bot: {} };
@@ -492,11 +501,16 @@ const make = Effect.gen(function* () {
         input.limits === undefined ? currentBot?.limits : normalizeBotLimits(input.limits);
       const nextApprovals = input.approvals === undefined ? currentBot?.approvals : input.approvals;
       const nextPayments = input.payments === undefined ? currentBot?.payments : input.payments;
+      const nextDailySummary =
+        input.dailySummary === undefined ? currentBot?.dailySummary : input.dailySummary;
       const nextBot: BotProfile = {
         ...(nextPaused === true ? { paused: true } : {}),
         ...(nextLimits === undefined ? {} : { limits: nextLimits }),
         ...(nextApprovals === "provider" ? { approvals: "provider" } : {}),
         ...(nextPayments === "ask" ? { payments: "ask" } : {}),
+        ...(nextDailySummary === undefined || isDefaultDailySummary(nextDailySummary)
+          ? {}
+          : { dailySummary: nextDailySummary }),
       };
 
       const nextOverride: ProjectSettingsOverrides = {

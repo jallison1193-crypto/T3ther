@@ -3,6 +3,7 @@ import {
   ProjectId,
   DEFAULT_SERVER_SETTINGS,
   type ServerConfig,
+  type ServerSettings,
   ProviderInstanceId,
   ScheduledTaskId,
   type ScheduledTask,
@@ -19,8 +20,10 @@ import { resolveSettingsScope, type SettingsScopeSearch } from "./settingsScope"
 import { deriveProviderInstanceEntries } from "../../providerInstances";
 import {
   scheduledTaskDefaultModel,
+  scheduledTaskProjectsForKind,
   defaultScheduledTaskProjectId,
   matchesScheduledTaskScope,
+  resetDraftForProjectKind,
   scheduleFromDraft,
   scheduleLabel,
   taskToDraft,
@@ -469,4 +472,48 @@ it("shows schedule times in the Time format setting", () => {
     }).format(runAt);
     expect(scheduleLabel(once, hour12 ? "12-hour" : "24-hour")).toBe(`Once, ${dateTime}`);
   }
+});
+
+describe("scheduled task bot targets", () => {
+  const settings: Pick<ServerSettings, "projectSettingsOverrides"> = {
+    projectSettingsOverrides: { [ProjectId.make("bot")]: { bot: {} } },
+  };
+  const projects = ["plain", "bot", "other"].map((id) => ({ id: ProjectId.make(id) }));
+  const ids = (list: ReadonlyArray<{ readonly id: ProjectId }>) => list.map((entry) => entry.id);
+
+  it("lists bots only in bot mode and keeps them out of project mode", () => {
+    expect(ids(scheduledTaskProjectsForKind(projects, "bot", settings, undefined))).toEqual([
+      "bot",
+    ]);
+    expect(ids(scheduledTaskProjectsForKind(projects, "project", settings, undefined))).toEqual([
+      "plain",
+      "other",
+    ]);
+    expect(
+      ids(scheduledTaskProjectsForKind(projects, "project", settings, ProjectId.make("bot"))),
+    ).toEqual(["plain", "bot", "other"]);
+  });
+
+  it("switching target clears the old pick and uses the bot defaults", () => {
+    const draft = {
+      ...taskToDraft({
+        ...legacyTask,
+        threadId: ThreadId.make("thread:bound"),
+        workspaceStrategy: { type: "existing_worktree", worktreePath: "/repos/wt" },
+      }),
+      modelSelection: legacyTask.modelSelection,
+    };
+    expect(resetDraftForProjectKind(draft, "bot", "bot")).toMatchObject({
+      projectId: "bot",
+      threadId: "",
+      threadMode: "new_thread",
+      workspaceMode: "root",
+      modelSelection: null,
+      existingWorktreePath: "",
+    });
+    expect(resetDraftForProjectKind(draft, "project", "plain")).toMatchObject({
+      projectId: "plain",
+      workspaceMode: "worktree",
+    });
+  });
 });
