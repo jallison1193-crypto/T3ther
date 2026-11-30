@@ -35,6 +35,7 @@ export class PreviewManager extends Context.Service<
     readonly open: (
       input: PreviewOpenInput & {
         readonly automationOwner?: string;
+        readonly botProjectId?: PreviewSessionSnapshot["botProjectId"];
         /** Runs before the `opened` event publishes, so subscribers find state keyed by the tab. */
         readonly beforePublish?: (snapshot: PreviewSessionSnapshot) => void;
       },
@@ -51,7 +52,11 @@ export class PreviewManager extends Context.Service<
       input: PreviewCloseInput & { readonly tabId: string },
     ) => Effect.Effect<void, PreviewError>;
     readonly requestReveal: (
-      input: PreviewCloseInput & { readonly tabId: string; readonly force: boolean },
+      input: PreviewCloseInput & {
+        readonly tabId: string;
+        readonly force: boolean;
+        readonly signInRequested?: boolean;
+      },
     ) => Effect.Effect<void, PreviewError>;
     readonly resize: (
       input: PreviewResizeInput,
@@ -210,6 +215,12 @@ export const make = Effect.gen(function* PreviewManagerMake() {
         ...(runtime === "server" && input.automationOwner !== undefined
           ? { automationOwner: input.automationOwner }
           : {}),
+        ...(input.botProjectId === undefined
+          ? {}
+          : {
+              botProjectId: input.botProjectId,
+              headless: true,
+            }),
         ...(input.reveal === undefined ? {} : { reveal: input.reveal }),
         updatedAt,
       };
@@ -473,6 +484,7 @@ export const make = Effect.gen(function* PreviewManagerMake() {
         const snapshot = {
           ...session.snapshot,
           reveal: true,
+          ...(input.signInRequested === true ? { signInRequested: true } : {}),
           revealRequest: {
             id: yield* random.uuidV4(),
             force: input.force,

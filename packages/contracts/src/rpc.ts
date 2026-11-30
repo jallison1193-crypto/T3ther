@@ -90,6 +90,8 @@ import { ExternalLauncherError, LaunchEditorInput } from "./editor.ts";
 import {
   BotAllowRuleId,
   BotCreateInput,
+  BotClearBrowserDataInput,
+  BotClearBrowserDataResult,
   BotDeleteInput,
   BotDeleteResult,
   BotGetUsageInput,
@@ -750,6 +752,7 @@ export const WS_METHODS = {
   botsDelete: "bots.delete",
   botsRemoveAllowRule: "bots.removeAllowRule",
   botsClearAllowRules: "bots.clearAllowRules",
+  botsClearBrowserData: "bots.clearBrowserData",
   botsRun: "bots.run",
 
   cloudGetRelayClientStatus: "cloud.getRelayClientStatus",
@@ -2728,6 +2731,12 @@ const WsBotsClearAllowRulesRpc = Rpc.make(WS_METHODS.botsClearAllowRules, {
   error: Schema.Union([BotOperationError, EnvironmentAuthorizationError]),
 });
 
+const WsBotsClearBrowserDataRpc = Rpc.make(WS_METHODS.botsClearBrowserData, {
+  payload: BotClearBrowserDataInput,
+  success: BotClearBrowserDataResult,
+  error: Schema.Union([BotOperationError, EnvironmentAuthorizationError]),
+});
+
 const WsBotsRunRpc = Rpc.make(WS_METHODS.botsRun, {
   payload: BotRunInput,
   success: BotRunResult,
@@ -2874,6 +2883,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsBotsDeleteRpc,
   WsBotsRemoveAllowRuleRpc,
   WsBotsClearAllowRulesRpc,
+  WsBotsClearBrowserDataRpc,
   WsBotsRunRpc,
   WsServerReportClientActivityRpc,
   WsCloudGetRelayClientStatusRpc,

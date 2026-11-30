@@ -8,6 +8,7 @@ import {
   PreviewAutomationMalformedResponseError,
   PreviewAutomationNoAvailableHostError,
   PreviewTabId,
+  ProjectId,
   ProviderInstanceId,
   ThreadId,
   type PreviewAutomationHost,
@@ -66,6 +67,99 @@ const requestsFrom = (
       return Result.succeed({ ...event.request, connectionId: event.connectionId });
     }),
   );
+
+it.effect("routes bot requests only to the in-process browser in the caller's environment", () =>
+  Effect.gen(function* () {
+    const botProjectId = ProjectId.make("bot");
+    const broker = yield* PreviewAutomationBroker.makeWithBotProjects(() =>
+      Effect.succeed(botProjectId),
+    );
+    const request = { scope, operation: "open" as const, input: { profileId: "default" } };
+    const untrusted = yield* broker.connect(
+      makeHost({ clientId: SERVER_BROWSER_AUTOMATION_CLIENT_ID }),
+    );
+    const foreign = yield* broker.connect(
+      makeHost({ clientId: "foreign", environmentId: EnvironmentId.make("other") }),
+      { preferred: true },
+    );
+    for (const events of [untrusted, foreign]) {
+      const ready = yield* Deferred.make<void>();
+      yield* Stream.runForEach(events, (event) =>
+        event.type === "connected" ? Deferred.succeed(ready, undefined) : Effect.void,
+      ).pipe(Effect.forkScoped);
+      yield* Deferred.await(ready);
+    }
+    expect((yield* broker.invoke<object>(request).pipe(Effect.flip))._tag).toBe(
+      "PreviewAutomationNoAvailableHostError",
+    );
+    const connected = Promise.withResolvers<void>();
+    const requests = requestsFrom(
+      yield* broker.connect(makeHost({ clientId: SERVER_BROWSER_AUTOMATION_CLIENT_ID }), {
+        preferred: true,
+      }),
+      () => connected.resolve(),
+    );
+    const received = yield* Deferred.make<PreviewAutomationRequest>();
+    yield* Stream.runForEach(requests, (routed) =>
+      Deferred.succeed(received, routed).pipe(
+        Effect.andThen(
+          broker.respond({
+            clientId: SERVER_BROWSER_AUTOMATION_CLIENT_ID,
+            connectionId: routed.connectionId,
+            requestId: routed.requestId,
+            ok: true,
+            result: {},
+          }),
+        ),
+      ),
+    ).pipe(Effect.forkScoped);
+    yield* Effect.promise(() => connected.promise);
+    yield* broker.invoke(request);
+    expect(yield* Deferred.await(received)).toMatchObject({
+      threadId: scope.thread.threadId,
+      botProjectId,
+    });
+  }).pipe(Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
+);
+
+it.effect("rejects a sign-in request from a thread without a bot and keeps its host", () =>
+  Effect.gen(function* () {
+    const broker = yield* makeBroker;
+    const routedTo: string[] = [];
+    const serve = (clientId: string, events: Stream.Stream<PreviewAutomationStreamEvent>) =>
+      Stream.runForEach(requestsFrom(events), (request) => {
+        routedTo.push(`${clientId}:${request.operation}`);
+        return broker.respond({
+          clientId,
+          connectionId: request.connectionId,
+          requestId: request.requestId,
+          ok: true,
+          result: {},
+        });
+      }).pipe(Effect.forkScoped);
+    yield* serve("client-1", yield* broker.connect(makeHost()));
+    yield* Effect.yieldNow;
+    yield* broker.invoke({ scope, operation: "status", input: {} });
+    yield* serve(
+      SERVER_BROWSER_AUTOMATION_CLIENT_ID,
+      yield* broker.connect(makeHost({ clientId: SERVER_BROWSER_AUTOMATION_CLIENT_ID }), {
+        preferred: true,
+      }),
+    );
+    yield* Effect.yieldNow;
+
+    const error = yield* broker
+      .invoke<object>({ scope, operation: "requestSignIn", input: {} })
+      .pipe(Effect.flip);
+    expect(error).toMatchObject({
+      _tag: "PreviewAutomationExecutionError",
+      reason: "Sign-in requests are available in bot browsers.",
+    });
+    yield* broker.invoke({ scope, operation: "status", input: {} });
+
+    expect(routedTo).toEqual(["client-1:status", "client-1:status"]);
+  }),
+);
 
 it.effect("atomically registers a connected host and correlates its response", () =>
   Effect.gen(function* () {

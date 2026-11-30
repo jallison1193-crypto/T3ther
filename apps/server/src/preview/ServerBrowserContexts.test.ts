@@ -6,7 +6,7 @@ import type * as NodeNet from "node:net";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 
-import { INCOGNITO_BROWSER_PROFILE_ID } from "@t3tools/contracts";
+import { INCOGNITO_BROWSER_PROFILE_ID, ProjectId } from "@t3tools/contracts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { it as effectIt } from "@effect/vitest";
 import * as Effect from "effect/Effect";
@@ -89,6 +89,116 @@ beforeEach(() => {
 });
 
 describe("ServerBrowserContexts", () => {
+  it("reuses a bot's persistent directory across restart outside the selectable profiles", async () => {
+    launches.persistent.mockImplementation(async () => makeContext() as unknown as BrowserContext);
+    const first = new ServerBrowserContexts(options());
+    const bot = ProjectId.make("daily");
+    const context = await first.botContext(bot);
+    expect(await first.botContext(bot)).toBe(context);
+    expect(await first.botContext(ProjectId.make("DAILY"))).not.toBe(context);
+    await first.contextFor(bot);
+    await first.clearProfile(bot);
+    expect(await first.botContext(bot)).toBe(context);
+    const directories = launches.persistent.mock.calls.map(([directory]) => directory);
+    expect(new Set(directories).size).toBe(3);
+    expect(launches.rm.mock.calls.map(([directory]) => directory)).toEqual([directories[2]]);
+    await first.close();
+    const restarted = new ServerBrowserContexts(options());
+    try {
+      expect(await restarted.botContext(bot)).not.toBe(context);
+      expect(launches.persistent.mock.calls.at(-1)?.[0]).toBe(directories[0]);
+    } finally {
+      await restarted.close();
+    }
+  });
+
+  it("clears a bot's profile by closing its context before deleting only its directory", async () => {
+    const context = makeContext();
+    launches.persistent.mockResolvedValue(context as unknown as BrowserContext);
+    const pool = new ServerBrowserContexts(options());
+    const bot = ProjectId.make("daily");
+    const other = ProjectId.make("other");
+    await pool.botContext(bot);
+    await pool.botContext(other);
+    const directory = launches.persistent.mock.calls[0]![0];
+    launches.rm.mockImplementationOnce(async () => {
+      expect(context.close).toHaveBeenCalledTimes(1);
+    });
+    await pool.clearBotProfile(bot);
+    expect(launches.rm).toHaveBeenCalledExactlyOnceWith(directory, {
+      recursive: true,
+      force: true,
+    });
+    expect(directory).toBe(NodePath.join("/test/profiles-bots", Buffer.from(bot).toString("hex")));
+    await pool.close();
+  });
+
+  it("opens a bot's browser again only after its clear finishes", async () => {
+    const first = makeContext();
+    const closed = Promise.withResolvers<void>();
+    first.close.mockImplementation(async () => closed.promise);
+    launches.persistent.mockResolvedValueOnce(first as unknown as BrowserContext);
+    launches.persistent.mockResolvedValue(makeContext() as unknown as BrowserContext);
+    const pool = new ServerBrowserContexts(options());
+    const bot = ProjectId.make("daily");
+    await pool.botContext(bot);
+    const clearing = pool.clearBotProfile(bot);
+    const reopened = pool.botContext(bot);
+    await Promise.resolve();
+    expect(launches.persistent).toHaveBeenCalledTimes(1);
+    closed.resolve();
+    await Promise.all([clearing, reopened]);
+    expect(launches.rm).toHaveBeenCalledOnce();
+    expect(launches.persistent).toHaveBeenCalledTimes(2);
+    await pool.close();
+  });
+
+  it("closes a bot's idle browser and reopens the same directory, but not mid-sign-in", async () => {
+    vi.useFakeTimers();
+    try {
+      const pageEvents = new NodeEvents.EventEmitter();
+      const contexts = [makeContext(), makeContext()];
+      const [first] = contexts;
+      const open: object[] = [];
+      first!.pages.mockImplementation(() => open as never);
+      first!.on.mockImplementation((event: string, listener: () => void) =>
+        pageEvents.on(event, listener),
+      );
+      launches.persistent
+        .mockResolvedValueOnce(contexts[0] as unknown as BrowserContext)
+        .mockResolvedValueOnce(contexts[1] as unknown as BrowserContext);
+      let signingIn = true;
+      const pool = new ServerBrowserContexts({
+        ...options(),
+        idleBrowserMs: 10,
+        botBusy: () => signingIn,
+      });
+      const bot = ProjectId.make("daily");
+      await pool.botContext(bot);
+      const page = new NodeEvents.EventEmitter();
+      open.push(page);
+      pageEvents.emit("page", page);
+      await vi.advanceTimersByTimeAsync(20);
+      expect(first!.close).not.toHaveBeenCalled();
+      open.length = 0;
+      page.emit("close");
+      await vi.advanceTimersByTimeAsync(10);
+      expect(first!.close).not.toHaveBeenCalled();
+      signingIn = false;
+      await vi.advanceTimersByTimeAsync(10);
+      expect(first!.close).toHaveBeenCalledOnce();
+      expect(launches.rm).not.toHaveBeenCalled();
+      await pool.botContext(bot);
+      const [firstDirectory, secondDirectory] = launches.persistent.mock.calls.map(
+        ([directory]) => directory,
+      );
+      expect(secondDirectory).toBe(firstDirectory);
+      await pool.close();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("closes the shared browser only after it holds no context for the idle period", async () => {
     vi.useFakeTimers();
     try {

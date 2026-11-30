@@ -39,6 +39,7 @@ import * as ManagedProjectFolders from "../project/ManagedProjectFolders.ts";
 import * as ProjectService from "../project/ProjectService.ts";
 import * as ProviderInstanceRegistry from "../provider/ProviderInstanceRegistry.ts";
 import * as ScheduledTaskService from "../scheduledTasks/ScheduledTaskService.ts";
+import * as ServerBrowser from "../preview/ServerBrowser.ts";
 import * as ServerSettingsService from "../serverSettings.ts";
 import { clearBotAllowRules, removeBotAllowRule } from "./BotAllowRules.ts";
 import {
@@ -129,6 +130,10 @@ export class BotService extends Context.Service<
       readonly projectId: ProjectId;
       readonly ruleId: BotAllowRuleId;
     }) => Effect.Effect<{ readonly removed: boolean }, BotOperationError>;
+    /** Signs a bot out of every site by deleting its browser profile. A pending sign-in is cancelled. */
+    readonly clearBrowserData: (
+      projectId: ProjectId,
+    ) => Effect.Effect<{ readonly projectId: ProjectId }, BotOperationError>;
     /** Clears remembered approval rules for one bot, or across all bots when `projectId` is omitted. */
     readonly clearAllowRules: (input?: {
       readonly projectId?: ProjectId | undefined;
@@ -148,6 +153,7 @@ const make = Effect.gen(function* () {
   const providerInstancesOption = yield* Effect.serviceOption(
     ProviderInstanceRegistry.ProviderInstanceRegistry,
   );
+  const serverBrowser = yield* ServerBrowser.ServerBrowser;
   const localNow = DateTime.withCurrentZoneLocal(DateTime.nowInCurrentZone);
 
   const resolveBotGate = makeBotGateResolver(providerInstancesOption);
@@ -578,6 +584,25 @@ const make = Effect.gen(function* () {
     return toBotRecord(project, nextSettings);
   });
 
+  const clearBrowserData: BotService["Service"]["clearBrowserData"] = Effect.fn(
+    "BotService.clearBrowserData",
+  )(function* (projectId) {
+    const settings = yield* readSettings("clearBrowserData", projectId);
+    yield* loadBotProject("clearBrowserData", projectId, settings);
+    yield* serverBrowser.clearBotProfile(projectId).pipe(
+      Effect.mapError(
+        (cause) =>
+          new BotOperationError({
+            operation: "clearBrowserData",
+            reason: "browser_failed",
+            projectId,
+            cause,
+          }),
+      ),
+    );
+    return { projectId };
+  });
+
   const deleteBot: BotService["Service"]["delete"] = Effect.fn("BotService.delete")(
     function* (projectId) {
       const settings = yield* readSettings("delete", projectId);
@@ -638,6 +663,15 @@ const make = Effect.gen(function* () {
                 projectId,
                 cause,
               }),
+          ),
+        );
+
+      // The project is gone, so a failed clear must not undo the delete.
+      yield* serverBrowser
+        .clearBotProfile(projectId)
+        .pipe(
+          Effect.catch((cause) =>
+            Effect.logWarning("Could not clear a deleted bot's browser data", { projectId, cause }),
           ),
         );
 
@@ -737,6 +771,7 @@ const make = Effect.gen(function* () {
     create,
     update,
     delete: deleteBot,
+    clearBrowserData,
     triggerBlock,
     run,
     removeAllowRule,

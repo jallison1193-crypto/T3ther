@@ -362,6 +362,23 @@ describe("startAgentOpenedPreviews", () => {
     );
   });
 
+  it("restores a pending sign-in in the Browser panel when first loading the bot run", () => {
+    using _following = following();
+    const before = useRightPanelStore.getState().getUserActionRevision(ref);
+    reconcilePreviewServerSessions(ref, {
+      sessions: [serverTab({ tabId: "tab_login", signInRequested: true })],
+      serverEpoch,
+      revision: 1,
+    });
+    const panel = useRightPanelStore.getState();
+    expect(panel.byThreadKey[threadKey]).toMatchObject({
+      isOpen: true,
+      activeSurfaceId: "browser:tab_login",
+    });
+    expect(panel.getUserActionRevision(ref)).toBe(before);
+    expect(floatingTabId()).toBeNull();
+  });
+
   it("never reveals tabs this client opened, desktop tabs, or a tab whose close failed", () => {
     using _following = following();
     const tab = serverTab({ tabId: "tab_closing" });

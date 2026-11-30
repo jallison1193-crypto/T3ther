@@ -354,6 +354,16 @@ export const BotDeleteResult = Schema.Struct({
 });
 export type BotDeleteResult = typeof BotDeleteResult.Type;
 
+export const BotClearBrowserDataInput = Schema.Struct({
+  projectId: ProjectId,
+});
+export type BotClearBrowserDataInput = typeof BotClearBrowserDataInput.Type;
+
+export const BotClearBrowserDataResult = Schema.Struct({
+  projectId: ProjectId,
+});
+export type BotClearBrowserDataResult = typeof BotClearBrowserDataResult.Type;
+
 export const BotRunInput = Schema.Struct({
   projectId: ProjectId,
   /** First message of the run. The bot's goal is already part of its instructions. */
@@ -381,6 +391,7 @@ export const BotErrorReason = Schema.Literals([
   "blocked",
   "no_model",
   "run_failed",
+  "browser_failed",
 ]);
 export type BotErrorReason = typeof BotErrorReason.Type;
 
@@ -397,6 +408,7 @@ export class BotOperationError extends Schema.TaggedError<BotOperationError>()(
       "run",
       "removeAllowRule",
       "clearAllowRules",
+      "clearBrowserData",
     ]),
     reason: BotErrorReason,
     projectId: Schema.optional(ProjectId),
@@ -428,6 +440,11 @@ export class BotOperationError extends Schema.TaggedError<BotOperationError>()(
         return "Choose a model for this bot before running it.";
       case "run_failed":
         return this.detail ?? "Could not start the run.";
+      case "browser_failed":
+        return (
+          this.detail ??
+          "Could not clear this bot's browser data. If a sign-in is being set up, try again in a moment."
+        );
     }
   }
 }

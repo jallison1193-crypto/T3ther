@@ -63,6 +63,7 @@ describe("RPC authorization scopes", () => {
       WS_METHODS.botsDelete,
       WS_METHODS.botsRemoveAllowRule,
       WS_METHODS.botsClearAllowRules,
+      WS_METHODS.botsClearBrowserData,
     ]) {
       expect(requiredScopeForRpcMethod(method)).toBe(AuthSettingsWriteScope);
     }

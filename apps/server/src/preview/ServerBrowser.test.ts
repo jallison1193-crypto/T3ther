@@ -11,9 +11,11 @@ import {
   type BrowserRecordingFrameRate,
   EnvironmentId,
   PreviewTabId,
+  ProjectId,
   ProviderInstanceId,
   ThreadId,
   type PreviewAutomationLoadError,
+  type PreviewAutomationOperation,
   type PreviewAutomationResizeResult,
   type PreviewAutomationSnapshot,
   type PreviewAutomationStatus,
@@ -55,6 +57,7 @@ vi.mock("./ServerBrowserContexts.ts", () => ({
       if (realContextOverride) return realContextOverride;
       contextRequests.push({ profileId, isolated: isolationKey !== undefined });
       if (contextFailure) throw contextFailure;
+      contextRequested?.resolve();
       await contextGate?.promise;
       const context = makeContext(this.onClose);
       const setupFailure = pageSetupFailure;
@@ -65,6 +68,12 @@ vi.mock("./ServerBrowserContexts.ts", () => ({
       }
       contexts.push(context);
       return context as unknown as BrowserContext;
+    }
+    botContext(projectId: ProjectId) {
+      return this.contextFor(`bot:${projectId}`);
+    }
+    async clearBotProfile(projectId: ProjectId) {
+      clearedBotProfiles.push(projectId);
     }
     async scratchPage() {
       return encoderPageOverride ?? (makeEncoderPage() as unknown as Page);
@@ -291,6 +300,7 @@ function makeContext(onClose?: (context: BrowserContext) => void, initialUrl = "
     page,
     sessions,
     cssViewport,
+    pages: () => (closed ? [] : [page as unknown as Page]),
     newPage: async () => page as unknown as Page,
     grantPermissions: vi.fn(async () => {}),
     newCDPSession: async (target: unknown) => {
@@ -394,7 +404,9 @@ let realContextOverride: BrowserContext | undefined;
 const encoderStreams: Array<{ frameRate: number | undefined; bitsPerSecond: number }> = [];
 let decodeGate: PromiseWithResolvers<void> | null = null;
 const contextRequests: Array<{ profileId: string; isolated: boolean }> = [];
+const clearedBotProfiles: ProjectId[] = [];
 let contextGate: PromiseWithResolvers<void> | null = null;
+let contextRequested: PromiseWithResolvers<void> | null = null;
 let heldStill: (() => Promise<void>) | null = null;
 let pageCopy = "";
 let keyCopy = "";
@@ -454,8 +466,7 @@ const asSession = (providerSessionId: string) => ({
   ...scope,
   thread: { ...testThread, providerSessionId },
 });
-const dependencies = Layer.mergeAll(
-  Broker.layer,
+const browserDependencies = Layer.mergeAll(
   Manager.layer,
   Layer.succeed(ServerEnvironment.ServerEnvironment, {
     getEnvironmentId: Effect.succeed(scope.environmentId),
@@ -543,7 +554,16 @@ const dependencies = Layer.mergeAll(
   Layer.provideMerge(ServerConfig.layerTest(process.cwd(), { prefix: "t3-server-browser-" })),
   Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
 );
+const dependencies = Broker.layer.pipe(Layer.provideMerge(browserDependencies));
 const layer = ServerBrowser.layer.pipe(Layer.provideMerge(dependencies));
+const botBrowserLayer = (projectFor: Parameters<typeof Broker.makeWithBotProjects>[0]) =>
+  ServerBrowser.layer.pipe(
+    Layer.provideMerge(
+      Layer.effect(Broker.PreviewAutomationBroker, Broker.makeWithBotProjects(projectFor)).pipe(
+        Layer.provideMerge(browserDependencies),
+      ),
+    ),
+  );
 const ready = Effect.gen(function* () {
   const browser = yield* ServerBrowser.ServerBrowser;
   const broker = yield* Broker.PreviewAutomationBroker;
@@ -564,6 +584,405 @@ const viewerInput = (tabId: string, canOperate: boolean) => ({
   maxHeight: 800,
   quality: 70,
 });
+
+it.effect.each(["finish", "cancel", "disconnect"] as const)(
+  "isolates bot browser access through the sign-in handoff (%s)",
+  (outcome) => {
+    const projectId = ProjectId.make("bot-project");
+    const otherProjectId = ProjectId.make("other-bot");
+    const bot = { ...scope, thread: { ...testThread, threadId: ThreadId.make("bot-run") } };
+    const peer = {
+      ...scope,
+      thread: { ...testThread, threadId: ThreadId.make("other-run-same-bot") },
+    };
+    const other = { ...scope, thread: { ...testThread, threadId: ThreadId.make("other-bot-run") } };
+    const botLayer = botBrowserLayer((caller) =>
+      Effect.succeed(
+        caller.thread.threadId === other.thread.threadId
+          ? otherProjectId
+          : caller.thread.threadId === bot.thread.threadId ||
+              caller.thread.threadId === peer.thread.threadId
+            ? projectId
+            : undefined,
+      ),
+    );
+    return Effect.gen(function* () {
+      const browser = yield* ServerBrowser.ServerBrowser;
+      const broker = yield* Broker.PreviewAutomationBroker;
+      const manager = yield* Manager.PreviewManager;
+      yield* Effect.yieldNow;
+      const invoke = <A = object>(
+        caller: typeof scope,
+        operation: PreviewAutomationOperation,
+        input: unknown = {},
+        tabId?: string,
+      ) =>
+        broker.invoke<A>({
+          scope: caller,
+          operation,
+          input,
+          ...(tabId === undefined ? {} : { tabId }),
+        });
+      const url = "https://example.com/sign-in";
+      const everyday = yield* manager.open({
+        threadId: bot.thread.threadId,
+        runtime: "server",
+        profileId: "default",
+      });
+      const explicitTab = yield* invoke(bot, "open", {}, everyday.tabId).pipe(Effect.flip);
+      expect(explicitTab._tag).toBe("PreviewAutomationTabNotFoundError");
+      const explicitProfile = yield* invoke(bot, "open", { profileId: "default" }).pipe(
+        Effect.flip,
+      );
+      expect(explicitProfile).toMatchObject({
+        _tag: "PreviewAutomationExecutionError",
+        reason: "This bot uses its own browser profile. Omit profileId.",
+      });
+      const opened = yield* invoke<PreviewAutomationStatus>(bot, "open", { url, open: false });
+      expect(opened.profiles).toBeUndefined();
+      expect(opened.tabs?.map((tab) => tab.tabId)).toEqual([opened.tabId]);
+      const peerTab = yield* invoke<PreviewAutomationStatus>(peer, "open", { url, open: false });
+      expect(
+        contextRequests.filter(({ profileId }) => profileId === `bot:${projectId}`),
+      ).toHaveLength(2);
+      const pending = yield* invoke<{ tabId: string; requested: boolean }>(
+        bot,
+        "requestSignIn",
+        {},
+        opened.tabId!,
+      );
+      const manualPage = contexts.at(-1)!.page;
+      expect(pending.requested).toBe(true);
+      expect(pending.tabId).not.toBe(opened.tabId);
+      const pendingSession = (yield* manager.list({ threadId: bot.thread.threadId })).sessions.find(
+        ({ tabId }) => tabId === pending.tabId,
+      );
+      expect(pendingSession).toMatchObject({ headless: true, signInRequested: true, reveal: true });
+      for (const operation of [
+        "status",
+        "snapshot",
+        "evaluate",
+        "navigate",
+        "close",
+        "open",
+        "recordingStop",
+      ] as const) {
+        const blocked = yield* invoke(peer, operation, {}, peerTab.tabId!).pipe(Effect.flip);
+        expect(blocked).toMatchObject({
+          _tag: "PreviewAutomationControlInterruptedError",
+          reason: "signIn",
+        });
+      }
+      expect(
+        (yield* invoke<PreviewAutomationStatus>(other, "open", { url, open: false })).available,
+      ).toBe(true);
+      const input = { ...viewerInput(pending.tabId, true), threadId: bot.thread.threadId };
+      const denied = yield* browser.attachViewer({ ...input, canOperate: false }).pipe(Effect.flip);
+      expect(denied._tag).toBe("ServerBrowserTabNotFoundError");
+      const viewerScope = yield* Scope.make();
+      const viewer = yield* browser.attachViewer(input).pipe(Scope.provide(viewerScope));
+      yield* viewer.input({ type: "finishSignIn" });
+      expect(manualPage.isClosed()).toBe(false);
+      if (outcome !== "cancel") yield* viewer.input({ type: "takeControl" });
+      if (outcome === "disconnect") {
+        yield* Scope.close(viewerScope, Exit.void);
+        // A dropped viewer only gives up control; the bot stays paused until someone ends it.
+        expect(manualPage.isClosed()).toBe(false);
+        expect(yield* invoke(bot, "status").pipe(Effect.flip)).toMatchObject({ reason: "signIn" });
+        yield* Effect.scoped(
+          Effect.gen(function* () {
+            const again = yield* browser.attachViewer(input);
+            yield* again.input({ type: "cancelSignIn" });
+          }),
+        );
+      } else {
+        yield* viewer.input({ type: outcome === "finish" ? "finishSignIn" : "cancelSignIn" });
+        yield* Scope.close(viewerScope, Exit.void);
+      }
+      expect(manualPage.isClosed()).toBe(true);
+      const result = outcome === "finish" ? "finished" : "cancelled";
+      expect((yield* invoke<PreviewAutomationStatus>(bot, "status")).signInResult).toBe(result);
+      const reopened = yield* invoke<PreviewAutomationStatus>(peer, "open", { url, open: false });
+      expect(reopened.available).toBe(true);
+      expect(reopened.signInResult).toBeUndefined();
+      const next = yield* invoke<{ tabId: string }>(peer, "requestSignIn", {}, reopened.tabId!);
+      yield* Effect.scoped(
+        Effect.gen(function* () {
+          const viewer = yield* browser.attachViewer({
+            ...viewerInput(next.tabId, true),
+            threadId: peer.thread.threadId,
+          });
+          yield* viewer.input({ type: "cancelSignIn" });
+        }),
+      );
+      expect((yield* invoke<PreviewAutomationStatus>(peer, "status")).signInResult).toBe(
+        "cancelled",
+      );
+      for (let read = 0; read < 2; read++) {
+        expect((yield* invoke<PreviewAutomationStatus>(bot, "status")).signInResult).toBe(result);
+      }
+    }).pipe(Effect.provide(botLayer));
+  },
+);
+
+const signInHandoff = () => {
+  const projectId = ProjectId.make("bot-project");
+  const bot = { ...scope, thread: { ...testThread, threadId: ThreadId.make("bot-run") } };
+  const other = { ...scope, thread: { ...testThread, threadId: ThreadId.make("other-bot-run") } };
+  const layer = botBrowserLayer((caller) =>
+    Effect.succeed(
+      caller.thread.threadId === other.thread.threadId
+        ? ProjectId.make("other-bot")
+        : caller.thread.threadId === bot.thread.threadId
+          ? projectId
+          : undefined,
+    ),
+  );
+  return { bot, other, layer };
+};
+
+it.effect("keeps a pending sign-in through takeover, idle time and a sign-in popup", () => {
+  const { bot, other, layer } = signInHandoff();
+  return Effect.scoped(
+    Effect.gen(function* () {
+      const browser = yield* ServerBrowser.ServerBrowser;
+      const broker = yield* Broker.PreviewAutomationBroker;
+      const manager = yield* Manager.PreviewManager;
+      yield* Effect.yieldNow;
+      const invoke = <A = object>(caller: typeof scope, operation: PreviewAutomationOperation) =>
+        broker.invoke<A>({
+          scope: caller,
+          operation,
+          input: operation === "open" ? { url: "https://example.com/sign-in", open: false } : {},
+        });
+      const opened = yield* invoke<PreviewAutomationStatus>(bot, "open");
+      const pending = yield* broker.invoke<{ tabId: string }>({
+        scope: bot,
+        operation: "requestSignIn",
+        input: {},
+        tabId: opened.tabId!,
+      });
+      const manualPage = contexts.at(-1)!.page;
+      const input = { ...viewerInput(pending.tabId, true), threadId: bot.thread.threadId };
+      const first = yield* browser.attachViewer(input);
+      const second = yield* browser.attachViewer(input);
+      yield* first.input({ type: "takeControl" });
+      // Taking over from another viewer leaves the first without control to finish.
+      yield* second.input({ type: "takeControl" });
+      yield* first.input({ type: "finishSignIn" });
+      expect(manualPage.isClosed()).toBe(false);
+
+      // Idle agent tabs close when another run opens a tab; a pending sign-in is not one of them.
+      // @effect-diagnostics-next-line globalDateInEffect:off - Age the idle sweep without waiting 30 minutes.
+      const now = vi.spyOn(Date, "now").mockReturnValue(Date.now() + 31 * 60 * 1000);
+      yield* Effect.addFinalizer(() => Effect.sync(() => now.mockRestore()));
+      yield* invoke(other, "open");
+      expect(manualPage.isClosed()).toBe(false);
+
+      const events = yield* manager.subscribeEvents;
+      const popup = makeContext();
+      manualPage.emit("popup", popup.page);
+      let event = yield* PubSub.take(events);
+      while (event.type !== "navigated" || event.snapshot.tabId === pending.tabId)
+        event = yield* PubSub.take(events);
+      expect(event.snapshot).toMatchObject({ signInRequested: true, reveal: true });
+      expect(popup.page.isClosed()).toBe(false);
+      expect(yield* invoke(bot, "status").pipe(Effect.flip)).toMatchObject({ reason: "signIn" });
+
+      // Any viewer may cancel; the popup closes with the sign-in page.
+      yield* first.input({ type: "cancelSignIn" });
+      expect(manualPage.isClosed()).toBe(true);
+      expect(popup.page.isClosed()).toBe(true);
+      expect((yield* invoke<PreviewAutomationStatus>(bot, "status")).signInResult).toBe(
+        "cancelled",
+      );
+    }),
+  ).pipe(Effect.provide(layer));
+});
+
+it.effect("cancels a pending sign-in before clearing the bot's browser data", () => {
+  const { bot, layer } = signInHandoff();
+  return Effect.scoped(
+    Effect.gen(function* () {
+      const browser = yield* ServerBrowser.ServerBrowser;
+      const broker = yield* Broker.PreviewAutomationBroker;
+      yield* Effect.yieldNow;
+      const opened = yield* broker.invoke<PreviewAutomationStatus>({
+        scope: bot,
+        operation: "open",
+        input: { url: "https://example.com/sign-in", open: false },
+      });
+      yield* broker.invoke({
+        scope: bot,
+        operation: "requestSignIn",
+        input: {},
+        tabId: opened.tabId!,
+      });
+      const manualPage = contexts.at(-1)!.page;
+      yield* browser.clearBotProfile(ProjectId.make("bot-project"));
+      expect(manualPage.isClosed()).toBe(true);
+      expect(clearedBotProfiles).toEqual([ProjectId.make("bot-project")]);
+      const status = yield* broker.invoke<PreviewAutomationStatus>({
+        scope: bot,
+        operation: "status",
+        input: {},
+      });
+      expect(status.signInResult).toBe("cancelled");
+    }),
+  ).pipe(Effect.provide(layer));
+});
+
+it.effect("releases the bot even when the sign-in page will not close", () => {
+  const { bot, layer } = signInHandoff();
+  return Effect.scoped(
+    Effect.gen(function* () {
+      const browser = yield* ServerBrowser.ServerBrowser;
+      const broker = yield* Broker.PreviewAutomationBroker;
+      yield* Effect.yieldNow;
+      const opened = yield* broker.invoke<PreviewAutomationStatus>({
+        scope: bot,
+        operation: "open",
+        input: { url: "https://example.com/sign-in", open: false },
+      });
+      const pending = yield* broker.invoke<{ tabId: string }>({
+        scope: bot,
+        operation: "requestSignIn",
+        input: {},
+        tabId: opened.tabId!,
+      });
+      const manualPage = contexts.at(-1)!.page;
+      manualPage.close.mockRejectedValueOnce(new Error("The page is stuck."));
+      const viewer = yield* browser.attachViewer({
+        ...viewerInput(pending.tabId, true),
+        threadId: bot.thread.threadId,
+      });
+      yield* viewer.input({ type: "cancelSignIn" });
+      const status = yield* broker.invoke<PreviewAutomationStatus>({
+        scope: bot,
+        operation: "status",
+        input: {},
+      });
+      expect(status.signInResult).toBe("cancelled");
+    }),
+  ).pipe(Effect.provide(layer));
+});
+
+it.effect.each(["load", "none"] as const)(
+  "releases an expired bot handoff while a navigation (%s) is still draining",
+  (readiness) =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const { broker, tabId } = yield* ready;
+        const page = contexts[0]!.page;
+        const url = "https://example.com/sign-in";
+        page.commit(url);
+        const navigating = Promise.withResolvers<void>();
+        const navigation = Promise.withResolvers<void>();
+        page.goto.mockImplementationOnce(() => {
+          navigating.resolve();
+          return navigation.promise;
+        });
+        yield* Effect.addFinalizer(() => Effect.sync(() => navigation.resolve()));
+        const action = yield* broker
+          .invoke({ scope, tabId, operation: "navigate", input: { url, readiness } })
+          .pipe(Effect.forkScoped);
+        yield* Effect.promise(() => navigating.promise);
+        if (readiness === "none") yield* Fiber.join(action);
+
+        vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
+        yield* Effect.addFinalizer(() => Effect.sync(() => vi.useRealTimers()));
+        const timeoutMs = 1_000;
+        const waiting = Promise.withResolvers<void>();
+        const setTimer = globalThis.setTimeout;
+        using _timer = vi
+          .spyOn(globalThis, "setTimeout")
+          .mockImplementation((callback, delay, ...args) => {
+            if (delay === timeoutMs) waiting.resolve();
+            // @effect-diagnostics-next-line globalTimers:off - Observe the fake timer at the Playwright boundary.
+            return setTimer(callback, delay, ...args);
+          });
+        const request = yield* broker
+          .invoke<{ tabId: string }>({
+            scope,
+            tabId,
+            operation: "requestSignIn",
+            input: {},
+            timeoutMs,
+          })
+          .pipe(Effect.result, Effect.forkScoped);
+        yield* Effect.promise(() => waiting.promise);
+        const status = () =>
+          broker.invoke<PreviewAutomationStatus>({ scope, tabId, operation: "status", input: {} });
+        expect(yield* status().pipe(Effect.flip)).toMatchObject({ reason: "signIn" });
+        yield* Effect.promise(() => vi.advanceTimersByTimeAsync(timeoutMs));
+        expect(yield* status()).toMatchObject({ tabId, available: true });
+        expect(yield* Fiber.join(request)).toMatchObject({
+          _tag: "Failure",
+          failure: { _tag: "PreviewAutomationTimeoutError" },
+        });
+
+        navigation.resolve();
+        yield* Fiber.join(action);
+        expect(yield* status()).toMatchObject({ tabId, available: true });
+        expect(page.close).toHaveBeenCalledTimes(0);
+        expect(contexts).toHaveLength(1);
+      }),
+    ).pipe(Effect.provide(botBrowserLayer(() => Effect.succeed(ProjectId.make("bot-project"))))),
+);
+
+it.effect("does not launch a bot sign-in page when browser setup returns after expiry", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const { broker, tabId } = yield* ready;
+      const manager = yield* Manager.PreviewManager;
+      contexts[0]!.page.commit("https://example.com/sign-in");
+      const events = yield* manager.subscribeEvents;
+      const started = (contextRequested = Promise.withResolvers<void>());
+      const context = (contextGate = Promise.withResolvers<void>());
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
+      yield* Effect.addFinalizer(() =>
+        Effect.sync(() => {
+          context.resolve();
+          vi.useRealTimers();
+        }),
+      );
+      const timeoutMs = 1_000;
+      const request = yield* broker
+        .invoke<{ tabId: string }>({
+          scope,
+          tabId,
+          operation: "requestSignIn",
+          input: {},
+          timeoutMs,
+        })
+        .pipe(Effect.result, Effect.forkScoped);
+      yield* Effect.promise(() => started.promise);
+      const pending = (yield* manager.list({ threadId: scope.thread.threadId })).sessions;
+      expect(pending).toHaveLength(1);
+      expect(pending[0]).toMatchObject({ reveal: false });
+      expect(pending[0]!.tabId).not.toBe(tabId);
+      yield* Effect.promise(() => vi.advanceTimersByTimeAsync(timeoutMs));
+      const status = () =>
+        broker.invoke<PreviewAutomationStatus>({ scope, operation: "status", input: {} });
+      expect(yield* status().pipe(Effect.flip)).toMatchObject({ reason: "signIn" });
+      expect(yield* Fiber.join(request)).toMatchObject({
+        _tag: "Failure",
+        failure: { _tag: "PreviewAutomationTimeoutError" },
+      });
+
+      context.resolve();
+      yield* Stream.fromSubscription(events).pipe(
+        Stream.filter((event) => event.type === "closed" && event.tabId === pending[0]!.tabId),
+        Stream.runHead,
+      );
+      yield* Effect.promise(() => vi.advanceTimersByTimeAsync(0));
+      expect(yield* status()).toMatchObject({ available: false });
+      expect(contexts[1]!.page.goto).toHaveBeenCalledTimes(0);
+      expect((yield* manager.list({ threadId: scope.thread.threadId })).sessions).toEqual([]);
+    }),
+  ).pipe(Effect.provide(botBrowserLayer(() => Effect.succeed(ProjectId.make("bot-project"))))),
+);
+
 /** Fills a viewer's output with frames; resolves once every one of them is acknowledged. */
 const stallViewer = (viewer: ServerBrowser.ServerBrowserViewer) => {
   const output = viewer.output as unknown as Queue.Queue<ServerBrowser.ServerBrowserViewerOutput>;
@@ -599,7 +1018,9 @@ beforeEach(() => {
   encoderStreams.length = 0;
   decodeGate = null;
   contextRequests.length = 0;
+  clearedBotProfiles.length = 0;
   contextGate = null;
+  contextRequested = null;
   heldStill = null;
   contextFailure = null;
   pageSetupFailure = null;

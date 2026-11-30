@@ -18,6 +18,7 @@ import {
   ThreadId,
   type Project,
   type ScheduledTask,
+  PreviewClearProfileError,
   type ScheduledTaskUpsertInput,
 } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
@@ -32,6 +33,7 @@ import * as TestClock from "effect/testing/TestClock";
 
 import * as ThreadLaunchService from "../orchestration-v2/ThreadLaunchService.ts";
 import { idleThreadProjection, liveThreadShell } from "../mcp/McpToolAccess.testkit.ts";
+import * as ServerBrowser from "../preview/ServerBrowser.ts";
 import * as ManagedProjectFolders from "../project/ManagedProjectFolders.ts";
 import * as ProjectService from "../project/ProjectService.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
@@ -80,6 +82,8 @@ const makeHarness = Effect.fn("BotServiceTest.makeHarness")(function* (initial?:
   const deletedTaskIds: ScheduledTaskId[] = [];
   const upsertedTaskInputs: ScheduledTaskUpsertInput[] = [];
   const launches: ThreadLaunchService.ThreadLaunchInput[] = [];
+  const clearedBrowserProfiles: ProjectId[] = [];
+  const browser = { failClear: false };
 
   const ordinaryProjectId = ProjectId.make("project:ordinary");
   projectsMap.set(ordinaryProjectId, {
@@ -119,6 +123,14 @@ const makeHarness = Effect.fn("BotServiceTest.makeHarness")(function* (initial?:
             resumed: false,
           };
         }),
+    }),
+    Layer.mock(ServerBrowser.ServerBrowser)({
+      clearBotProfile: (projectId) =>
+        browser.failClear
+          ? Effect.fail(new PreviewClearProfileError({ profileId: projectId, cause: "locked" }))
+          : Effect.sync(() => {
+              clearedBrowserProfiles.push(projectId);
+            }),
     }),
     Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({
       namedProjectsRoot: path.join(tempRoot, "projects"),
@@ -232,10 +244,40 @@ const makeHarness = Effect.fn("BotServiceTest.makeHarness")(function* (initial?:
     deletedTaskIds,
     upsertedTaskInputs,
     launches,
+    clearedBrowserProfiles,
+    browser,
   };
 });
 
 describe("BotService", () => {
+  it.effect(
+    "clears a bot's browser data, and on delete without letting a failed clear block it",
+    () =>
+      Effect.gen(function* () {
+        const { service, ordinaryProjectId, deletedProjectIds, clearedBrowserProfiles, browser } =
+          yield* makeHarness();
+        const first = yield* service.create({ name: "First", goal: "" });
+        const second = yield* service.create({ name: "Second", goal: "" });
+
+        expect(yield* service.clearBrowserData(first.projectId)).toEqual({
+          projectId: first.projectId,
+        });
+        expect(clearedBrowserProfiles).toEqual([first.projectId]);
+        expect((yield* service.clearBrowserData(ordinaryProjectId).pipe(Effect.flip)).reason).toBe(
+          "not_a_bot",
+        );
+
+        yield* service.delete(first.projectId);
+        expect(clearedBrowserProfiles).toEqual([first.projectId, first.projectId]);
+
+        browser.failClear = true;
+        const failed = yield* service.clearBrowserData(second.projectId).pipe(Effect.flip);
+        expect(failed.reason).toBe("browser_failed");
+        yield* service.delete(second.projectId);
+        expect(deletedProjectIds).toEqual([first.projectId, second.projectId]);
+      }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
+
   it.effect(
     "creates, lists, updates, pauses, checks triggerBlock, and deletes a bot with its tasks",
     () =>

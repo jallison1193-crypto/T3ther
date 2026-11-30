@@ -73,6 +73,16 @@ Open the bot’s settings to see each rule and when it was last used. Choose **R
 
 The gate judges each action by its tool name and command text. A script a bot writes and runs can still reach the network without asking, so give bots only the accounts and folders they need. Codex runs commands in an offline, read-only sandbox and asks before leaving it, and Codex's server-side web search is turned off for bot runs.
 
+## Browser sign-in
+
+Each bot uses a private browser profile stored in the environment where it runs. When the bot asks you to sign in, open its run and choose **Take control** in the Browser panel. Enter your password and any verification code on the site itself. Once you're signed in, choose **Finish sign-in** to close the sign-in tab and let the bot use the session. Choose **Cancel sign-in** to close the request.
+
+T3 closes the bot's other browser tabs before opening a fresh sign-in tab. Browser access pauses across all runs of that bot during the handoff. Sign-in works within that tab, including redirects. A popup that the sign-in page opens, such as a Sign in with Google window, joins the sign-in and closes with it. Popups from the bot's other pages stay closed while it is paused. The profile keeps the site's persistent login for future runs in the same environment.
+
+The request stays open until you finish or cancel it, or the server restarts. A dropped connection or closing the panel does not end it. You can take control again from any device that runs the web or desktop app. The regular mobile app can't finish a sign-in yet.
+
+To sign a bot out of every site, choose **Clear browser data** in its settings. Deleting a bot also deletes its browser data.
+
 ## Supported models
 
 Bots require a provider that routes every tool, MCP call, and web fetch through T3 Code's approval gate (or disables ungated built-in tools on bot runs). Today, **Claude**, **Codex**, **Antigravity**, and **Grok** models are supported. Other providers (including Cursor, OpenCode, Pi, Kiro, Muse, fx, and ACP Registry) show why they are unsupported in the model picker, and runs configured with an unsupported provider fail closed unless you switch that bot to **Provider's own approvals (less safe)**.

@@ -787,9 +787,32 @@ export function ServerBrowserSurface(props: {
         )}
       >
         <span role="status" className="text-xs text-muted-foreground">
-          {previewStreamControlLabel(control, resolve)}
+          {control?.signIn ? (
+            control.controller === "you" ? (
+              <T>Sign in here. The bot’s browser access is paused.</T>
+            ) : (
+              <T>The bot needs you to sign in.</T>
+            )
+          ) : (
+            previewStreamControlLabel(control, resolve)
+          )}
         </span>
-        {control?.canOperate ? (
+        {control?.canOperate && control.signIn ? (
+          <div className="flex shrink-0 items-center gap-1">
+            <Button
+              variant="outline"
+              size="xs"
+              onClick={() =>
+                send({ type: control.controller === "you" ? "finishSignIn" : "takeControl" })
+              }
+            >
+              {control.controller === "you" ? <T>Finish sign-in</T> : <T>Take control</T>}
+            </Button>
+            <Button variant="outline" size="xs" onClick={() => send({ type: "cancelSignIn" })}>
+              <T>Cancel sign-in</T>
+            </Button>
+          </div>
+        ) : control?.canOperate ? (
           <Button
             variant="outline"
             size="xs"

@@ -42,6 +42,7 @@ import {
   PreviewClearProfileError,
   type PreviewEvent,
   type PreviewNavStatus,
+  type ProjectId,
   type PreviewSessionSnapshot,
   type PreviewViewportSetting,
   ThreadId,
@@ -314,6 +315,7 @@ export type ServerBrowserViewerOutput =
       readonly canOperate: boolean;
       readonly controller: "agent" | "you" | "another-viewer" | "unclaimed";
       readonly generation: number;
+      readonly signIn?: boolean;
       readonly dialog: {
         readonly type: string;
         readonly message: string;
@@ -379,6 +381,7 @@ export class ServerBrowser extends Context.Service<
       readonly maxHeight: number;
       readonly quality: number;
       readonly canOperate: boolean;
+      readonly hasPreviewAccess?: boolean;
     }) => Effect.Effect<
       ServerBrowserViewer,
       ServerBrowserTabNotFoundError | ServerBrowserLaunchError,
@@ -399,9 +402,15 @@ export class ServerBrowser extends Context.Service<
       readonly threadId: string;
       readonly tabId: string;
       readonly downloadId: string;
+      readonly hasPreviewAccess?: boolean;
     }) => Effect.Effect<Option.Option<{ readonly path: string; readonly fileName: string }>>;
 
     readonly clearProfile: (profileId: string) => Effect.Effect<void, PreviewClearProfileError>;
+
+    /** Signs a bot out of every site. A pending sign-in is cancelled first. */
+    readonly clearBotProfile: (
+      projectId: ProjectId,
+    ) => Effect.Effect<void, PreviewClearProfileError>;
 
     readonly profileReporter: Effect.Effect<ProfileReporter, never, Scope.Scope>;
   }
@@ -423,6 +432,8 @@ interface ViewerState {
   readonly push: (output: ServerBrowserViewerOutput) => void;
   readonly pause: () => Promise<void>;
   readonly resume: () => Promise<void>;
+  /** Lifts what this viewer holds down, so another viewer can take over its control. */
+  readonly releaseInput: () => Promise<void>;
   scrolledAt: number;
 
   requestedSize: { width: number; height: number; order: number } | null;
@@ -471,6 +482,7 @@ interface ServerTab {
 
   readonly desktop: { readonly close: () => Promise<void> } | null;
   readonly profileId: string | undefined;
+  readonly botProjectId: ProjectId | undefined;
   readonly openerTabId: string | undefined;
 
   readonly downloads: Array<ServerDownload>;
@@ -544,6 +556,7 @@ const AGENT_TAB_LIMIT = 8;
 const SERVER_TAB_LIMIT = 32;
 const AGENT_TAB_IDLE_MS = 30 * 60 * 1000;
 const IDLE_SWEEP_INTERVAL = "1 minute";
+const SIGN_IN_RESULT_LIMIT = 256;
 
 const DOWNLOAD_LIMIT = 20;
 const ABORTED_NAVIGATION_DOWNLOAD_WAIT_MS = 5_000;
@@ -703,12 +716,28 @@ const make = Effect.gen(function* () {
     config.baseDir,
   ]);
   const agentScope = yield* AgentScope;
+  const botOperations = new Map<ProjectId, Set<Promise<unknown>>>();
+  // A popup from the sign-in page joins its handoff and closes with it.
+  const signIns = new Map<
+    ProjectId,
+    { tab: ServerTab | undefined; popups: Set<ServerTab>; ending: boolean }
+  >();
+  const signInResults = new Map<
+    ThreadId,
+    { projectId: ProjectId; result: "finished" | "cancelled" }
+  >();
+  const profilePaused = (tab: ServerTab) =>
+    tab.botProjectId !== undefined && signIns.has(tab.botProjectId);
+  const signInFor = (tab: ServerTab) => {
+    const handoff = tab.botProjectId === undefined ? undefined : signIns.get(tab.botProjectId);
+    return handoff?.tab === tab || handoff?.popups.has(tab) ? handoff : undefined;
+  };
   const launchersDir = NodePath.join(config.stateDir, "server-browser", "launchers");
 
   const tabs = new Map<string, ServerTab>();
   const pendingTabs = new Map<
     string,
-    { readonly agentId: string | null; promise?: Promise<ServerTab> }
+    { readonly agentId: string | null; checkPending?: () => void; promise?: Promise<ServerTab> }
   >();
 
   const closedPendingTabs = new Set<string>();
@@ -720,6 +749,7 @@ const make = Effect.gen(function* () {
   const contexts = new ServerBrowserContexts({
     profilesDir: NodePath.join(config.stateDir, "server-browser", "profiles"),
     idleBrowserMs: 5 * 60_000,
+    botBusy: (projectId) => signIns.has(projectId) || botOperations.has(projectId),
     executable: () => runPromise(previewBrowser.executable),
     chrome: { version: PreviewBrowser.VERSION, platform: host.platform },
     // An agent scope keeps Chrome out of the server's memory protection and OOM score.
@@ -753,6 +783,7 @@ const make = Effect.gen(function* () {
 
   // Playwright cannot reload a crashed page, so a fresh page takes over its tab.
   const reopenCrashedTab = async (tab: ServerTab) => {
+    if (signInFor(tab)) return dropTab(tab, true);
     if (tab.desktop) return dropTab(tab, true);
     const key = tabKey(tab.threadId, tab.tabId);
     if (tabs.get(key) !== tab) return;
@@ -819,7 +850,9 @@ const make = Effect.gen(function* () {
     for (const viewer of tab.viewers)
       viewer.push({
         _tag: "control",
-        canOperate: viewer.canOperate,
+        canOperate:
+          viewer.canOperate && (tab.botProjectId === undefined || signInFor(tab)?.ending === false),
+        ...(signInFor(tab)?.ending === false ? { signIn: true } : {}),
         controller:
           tab.control.controller === viewer.id
             ? "you"
@@ -844,6 +877,23 @@ const make = Effect.gen(function* () {
   };
 
   const report = (tab: ServerTab, navStatus: PreviewNavStatus) => {
+    const handoff = signInFor(tab);
+    if (profilePaused(tab) && !handoff) return;
+    if (handoff && navStatus._tag !== "Idle") {
+      const url = URL.parse(navStatus.url);
+      if (url === null || (url.protocol !== "https:" && url.protocol !== "http:")) return;
+      // Show the sign-in origin without publishing titles, OAuth codes or form data in URLs.
+      navStatus =
+        navStatus._tag === "LoadFailed"
+          ? {
+              _tag: "LoadFailed",
+              url: url.origin,
+              title: "",
+              code: navStatus.code,
+              description: "Page load failed.",
+            }
+          : { _tag: navStatus._tag, url: url.origin, title: "" };
+    }
     const generation = tab.navigationGeneration;
     const loadError = tab.loadError;
     void tab.cdp
@@ -851,7 +901,7 @@ const make = Effect.gen(function* () {
       .catch(() => null)
       .then((history) => {
         // A status the dead page still had in flight must not replace the crash.
-        if (tab.crash) return;
+        if (tab.crash || tab.closing || (profilePaused(tab) && signInFor(tab) !== handoff)) return;
         if (
           navStatus._tag === "Success" &&
           (tab.navigationGeneration !== generation || tab.loadError !== loadError)
@@ -1125,6 +1175,9 @@ const make = Effect.gen(function* () {
     if (tabs.get(key) !== tab) return;
     tabs.delete(key);
     tab.closing = true;
+    const handoff = signInFor(tab);
+    if (handoff?.tab !== tab) handoff?.popups.delete(tab);
+    else if (!handoff.ending) void endSignIn(tab, "cancelled").catch(constVoid);
     tab.viewerAttached?.resolve();
     clearAbortedNavigation(tab);
     // A desktop page outlives the connection unless its session closed with it.
@@ -1200,10 +1253,11 @@ const make = Effect.gen(function* () {
   const createTab = async (
     snapshot: PreviewSessionSnapshot,
     crashedUrl?: string,
+    checkPending?: () => void,
   ): Promise<ServerTab> => {
     const opened: Array<() => Promise<void>> = [];
     try {
-      return await setUpTab(snapshot, opened, crashedUrl);
+      return await setUpTab(snapshot, opened, crashedUrl, checkPending);
     } catch (cause) {
       // An unpublished tab is in no list, so nothing else would ever close it.
       for (const close of opened.reverse()) await close().catch(constVoid);
@@ -1215,11 +1269,15 @@ const make = Effect.gen(function* () {
     snapshot: PreviewSessionSnapshot,
     opened: Array<() => Promise<void>>,
     crashedUrl: string | undefined,
+    checkPending?: () => void,
   ): Promise<ServerTab> => {
+    checkPending?.();
     const adopted = adoptedPages.get(tabKey(snapshot.threadId, snapshot.tabId));
     adoptedPages.delete(tabKey(snapshot.threadId, snapshot.tabId));
     const desktop =
-      adopted === undefined && (await desktopRenders(snapshot))
+      adopted === undefined &&
+      snapshot.botProjectId === undefined &&
+      (await desktopRenders(snapshot))
         ? await connectDesktop(snapshot)
         : null;
     if (desktop) opened.push(desktop.close);
@@ -1233,23 +1291,29 @@ const make = Effect.gen(function* () {
           .pipe(Effect.ignore),
       );
     }
+    checkPending?.();
     const isolatedContext =
       adopted === undefined &&
       desktop === null &&
+      snapshot.botProjectId === undefined &&
       ((snapshot.automationOwner !== undefined && snapshot.profileId === undefined) ||
         snapshot.profileId === INCOGNITO_BROWSER_PROFILE_ID);
     const context =
       adopted?.page.context() ??
       desktop?.page.context() ??
-      (await contexts.contextFor(
-        snapshot.profileId ?? "default",
-        isolatedContext ? tabKey(snapshot.threadId, snapshot.tabId) : undefined,
-      ));
+      (snapshot.botProjectId !== undefined
+        ? await contexts.botContext(snapshot.botProjectId)
+        : await contexts.contextFor(
+            snapshot.profileId ?? "default",
+            isolatedContext ? tabKey(snapshot.threadId, snapshot.tabId) : undefined,
+          ));
     if (isolatedContext) opened.push(() => context.close());
     if (adopted?.page.isClosed()) throw new Error("The popup closed before it opened.");
     if (!desktop) await prepareContext(context);
+    checkPending?.();
     const page = adopted?.page ?? desktop?.page ?? (await context.newPage());
     if (!desktop) opened.push(() => page.close());
+    checkPending?.();
     const cdp = await context.newCDPSession(page);
     await installPdfDocumentNavigation(cdp);
     // The desktop's page is already a normal browser. A popup's first request
@@ -1288,6 +1352,7 @@ const make = Effect.gen(function* () {
       isolatedContext,
       desktop: desktop === null ? null : { close: desktop.close },
       profileId: snapshot.profileId,
+      botProjectId: snapshot.botProjectId,
       openerTabId: adopted?.openerTabId,
       downloads: [],
       fileChooser: null,
@@ -1427,14 +1492,15 @@ const make = Effect.gen(function* () {
     if (adopted) for (const frame of page.frames()) void recordFrameCopies(tab, frame);
     page.on("requestfailed", (request) => {
       const errorText = request.failure()?.errorText ?? "";
-      pushBounded(tab.networkEntries, {
-        url: ServerBrowserPage.withoutDataPayload(request.url()),
-        method: request.method(),
-        status: null,
-        failed: true,
-        errorText,
-        timestamp: new Date().toISOString(),
-      });
+      if (!profilePaused(tab))
+        pushBounded(tab.networkEntries, {
+          url: ServerBrowserPage.withoutDataPayload(request.url()),
+          method: request.method(),
+          status: null,
+          failed: true,
+          errorText,
+          timestamp: new Date().toISOString(),
+        });
       if (!isMainNavigation(request)) return;
       // Newer navigations own status; untracked initial popup requests yield to any tracked navigation.
       const generation = navigationGenerations.get(request) ?? 0;
@@ -1466,6 +1532,7 @@ const make = Effect.gen(function* () {
       report(tab, { _tag: "LoadFailed", url, title: "", code, description });
     });
     page.on("response", (response) => {
+      if (profilePaused(tab)) return;
       pushBounded(tab.networkEntries, {
         url: ServerBrowserPage.withoutDataPayload(response.url()),
         method: response.request().method(),
@@ -1475,6 +1542,7 @@ const make = Effect.gen(function* () {
       });
     });
     page.on("console", (message) => {
+      if (profilePaused(tab)) return;
       pushBounded(tab.consoleEntries, {
         level: message.type(),
         text: ServerBrowserPage.consoleText(message).slice(0, 2_000),
@@ -1490,10 +1558,14 @@ const make = Effect.gen(function* () {
       tab.dialog = dialog;
       broadcastControl(tab);
     });
-    page.on("download", (download) => void saveDownload(tab, download));
+    page.on("download", (download) => {
+      if (profilePaused(tab)) void download.cancel().catch(constVoid);
+      else void saveDownload(tab, download);
+    });
     updateFileChooserInterception(tab);
     // Popups become tabs and keep `window.opener`, so sign-in popups can report back.
     page.on("popup", (popup) => void adoptPopup(tab, popup));
+    checkPending?.();
     const key = tabKey(tab.threadId, tab.tabId);
     if (closedPendingTabs.delete(key)) {
       if (desktop) {
@@ -1753,9 +1825,9 @@ const make = Effect.gen(function* () {
 
   const openDownload: ServerBrowser["Service"]["openDownload"] = (input) =>
     Effect.sync(() => {
-      const download = tabs
-        .get(tabKey(input.threadId, input.tabId))
-        ?.downloads.find((candidate) => candidate.id === input.downloadId);
+      const tab = tabs.get(tabKey(input.threadId, input.tabId));
+      if (tab?.botProjectId !== undefined && !input.hasPreviewAccess) return Option.none();
+      const download = tab?.downloads.find((candidate) => candidate.id === input.downloadId);
       return download === undefined
         ? Option.none()
         : Option.some({ path: download.path, fileName: download.fileName });
@@ -1835,11 +1907,13 @@ const make = Effect.gen(function* () {
   };
 
   const adoptPopup = async (opener: ServerTab, popup: Page) => {
-    if (opener.closing) {
+    const handoff = signInFor(opener);
+    if (opener.closing || (profilePaused(opener) && handoff?.ending !== false)) {
       await popup.close().catch(constVoid);
       return;
     }
-    const url = popup.url();
+    // A sign-in popup shows its origin only, as the sign-in page does.
+    const url = handoff ? (URL.parse(popup.url())?.origin ?? "") : popup.url();
 
     const controller = [...opener.viewers].find(
       (viewer) => viewer.id === opener.control.controller,
@@ -1850,6 +1924,7 @@ const make = Effect.gen(function* () {
         ...(/^https?:/i.test(url) ? { url } : {}),
         runtime: "server",
         ...(opener.profileId === undefined ? {} : { profileId: opener.profileId }),
+        ...(opener.botProjectId === undefined ? {} : { botProjectId: opener.botProjectId }),
         colorScheme: opener.colorScheme,
         ...(opener.control.agentId === null
           ? {}
@@ -1861,8 +1936,32 @@ const make = Effect.gen(function* () {
           }),
       }),
     ).then(
-      (tab) => {
-        if (opener.control.agentId === null) controller?.push({ _tag: "popup", tabId: tab.tabId });
+      async (tab) => {
+        if (!handoff) {
+          if (opener.control.agentId === null)
+            controller?.push({ _tag: "popup", tabId: tab.tabId });
+          return;
+        }
+        if (handoff.ending || signInFor(opener) !== handoff) {
+          await runPromise(
+            manager.close({ threadId: tab.threadId, tabId: tab.tabId }).pipe(Effect.ignore),
+          );
+          await popup.close().catch(constVoid);
+          return;
+        }
+        handoff.popups.add(tab);
+        broadcastControl(tab);
+        void reportLoaded(tab);
+        await runPromise(
+          manager
+            .requestReveal({
+              threadId: tab.threadId,
+              tabId: tab.tabId,
+              force: true,
+              signInRequested: true,
+            })
+            .pipe(Effect.ignore),
+        );
       },
       async () => {
         await popup.close().catch(constVoid);
@@ -1870,13 +1969,16 @@ const make = Effect.gen(function* () {
     );
   };
 
-  const ensureTab = (snapshot: PreviewSessionSnapshot): Promise<ServerTab> => {
+  const ensureTab = (
+    snapshot: PreviewSessionSnapshot,
+    checkPending?: () => void,
+  ): Promise<ServerTab> => {
     const key = tabKey(snapshot.threadId, snapshot.tabId);
     const pending = pendingTabs.get(key);
     if (pending?.promise) return pending.promise;
     const existing = tabs.get(key);
     if (existing) return Promise.resolve(existing);
-    const opening = createTab(snapshot)
+    const opening = createTab(snapshot, undefined, checkPending ?? pending?.checkPending)
       .catch((cause: unknown) => {
         runFork(
           Effect.logWarning(
@@ -1890,7 +1992,11 @@ const make = Effect.gen(function* () {
         pendingTabs.delete(key);
         closedPendingTabs.delete(key);
       });
-    pendingTabs.set(key, { agentId: snapshot.automationOwner ?? null, promise: opening });
+    pendingTabs.set(key, {
+      ...pending,
+      agentId: snapshot.automationOwner ?? null,
+      promise: opening,
+    });
     return opening;
   };
 
@@ -1937,6 +2043,8 @@ const make = Effect.gen(function* () {
       (tab) =>
         tab.control.agentId !== null &&
         !reclaimingTabs.has(tab) &&
+        // A pending sign-in waits for the user as long as it takes.
+        signInFor(tab)?.ending !== false &&
         !isVisible(tab) &&
         tab.usedAt < cutoff,
     );
@@ -1964,10 +2072,13 @@ const make = Effect.gen(function* () {
   // A Playwright launch must settle before its capacity can be released.
   const openTab = Effect.fn("ServerBrowser.openTab")(function* (
     input: Parameters<typeof manager.open>[0],
-    options: { readonly reclaimIdleSlot?: boolean } = {},
+    options: { readonly reclaimIdleSlot?: boolean; readonly checkPending?: () => void } = {},
   ) {
     let key: string = NodeCrypto.randomUUID();
-    const reservation = { agentId: input.automationOwner ?? null };
+    const reservation = {
+      agentId: input.automationOwner ?? null,
+      ...(options.checkPending ? { checkPending: options.checkPending } : {}),
+    };
     return yield* Effect.acquireUseRelease(
       Effect.tryPromise({
         try: async () => {
@@ -1978,10 +2089,12 @@ const make = Effect.gen(function* () {
               !agentAtTabLimit(input.automationOwner) &&
               idleAgentTabs().length > 0
             ) {
+              options.checkPending?.();
               await freeIdleAgentSlot(input.automationOwner);
             }
             assertTabCapacity(input.automationOwner);
           }
+          options.checkPending?.();
           pendingTabs.set(key, reservation);
         },
         catch: ServerBrowserPage.toOperationError,
@@ -1991,6 +2104,7 @@ const make = Effect.gen(function* () {
           .open({
             ...input,
             beforePublish: (snapshot) => {
+              options.checkPending?.();
               pendingTabs.delete(key);
               key = tabKey(snapshot.threadId, snapshot.tabId);
               pendingTabs.set(key, reservation);
@@ -2000,7 +2114,7 @@ const make = Effect.gen(function* () {
           .pipe(
             Effect.flatMap((snapshot) =>
               Effect.tryPromise({
-                try: () => ensureTab(snapshot),
+                try: () => ensureTab(snapshot, options.checkPending),
                 catch: ServerBrowserPage.toOperationError,
               }).pipe(
                 Effect.onError(() =>
@@ -2024,8 +2138,10 @@ const make = Effect.gen(function* () {
     for (const tab of idleAgentTabs()) if (tab.desktop === null) dropTab(tab, true);
   };
 
-  const latestThreadTab = (threadId: string, agentSessionId?: string) => {
-    const threadTabs = [...tabs.values()].filter((tab) => tab.threadId === threadId);
+  const latestThreadTab = (threadId: string, agentSessionId?: string, botProjectId?: ProjectId) => {
+    const threadTabs = [...tabs.values()].filter(
+      (tab) => tab.threadId === threadId && tab.botProjectId === botProjectId,
+    );
     return (
       threadTabs
         .filter((tab) => tab.control.agentId === agentSessionId)
@@ -2219,18 +2335,27 @@ const make = Effect.gen(function* () {
     }
   };
 
-  const withinStatusDeadline = <A>(read: Promise<A>, late: () => A): Promise<A> => {
+  const withinDeadline = <A>(work: Promise<A>, late: () => A, timeoutMs: number): Promise<A> => {
     let timer: ReturnType<typeof setTimeout> | undefined;
-    const deadline = new Promise<A>((resolve) => {
-      timer = setTimeout(() => resolve(late()), STATUS_READ_MS);
-    });
-    return Promise.race([read, deadline]).finally(() => clearTimeout(timer));
+    const deadline = new Promise<void>((resolve) => {
+      timer = setTimeout(resolve, Math.max(0, timeoutMs));
+    }).then(late);
+    return Promise.race([work, deadline]).finally(() => clearTimeout(timer));
   };
 
   const statusWithTitle = async (
     tab: ServerTab | undefined,
     agentSessionId?: string,
+    botProjectId = tab?.botProjectId,
+    threadId = tab?.threadId,
   ): Promise<PreviewAutomationStatus> => {
+    const handoffResult = threadId === undefined ? undefined : signInResults.get(threadId);
+    const profile =
+      botProjectId === undefined
+        ? profileStatus()
+        : handoffResult?.projectId === botProjectId
+          ? { signInResult: handoffResult.result }
+          : {};
     if (!tab) {
       return {
         available: false,
@@ -2239,7 +2364,7 @@ const make = Effect.gen(function* () {
         url: null,
         title: null,
         loading: false,
-        ...profileStatus(),
+        ...profile,
       };
     }
     const url = ServerBrowserPage.withoutDataPayload(tab.page.url());
@@ -2248,13 +2373,14 @@ const make = Effect.gen(function* () {
     const [viewport, title] = await Promise.all([
       // A late measurement still lands in desktopViewport for the next status.
       tab.desktop
-        ? withinStatusDeadline(desktopStatusViewport(tab), () => tab.desktopViewport)
+        ? withinDeadline(desktopStatusViewport(tab), () => tab.desktopViewport, STATUS_READ_MS)
         : tab.page.viewportSize(),
       statusUrl === null || tab.dialog
         ? null
-        : withinStatusDeadline(
+        : withinDeadline(
             tab.page.title().catch(() => ""),
             () => "",
+            STATUS_READ_MS,
           ).then((title) => title || null),
     ]);
     return {
@@ -2277,7 +2403,10 @@ const make = Effect.gen(function* () {
       viewportSetting: tab.setting,
       ...(viewport ? { viewport } : {}),
       tabs: [...tabs.values()]
-        .filter((candidate) => candidate.threadId === tab.threadId)
+        .filter(
+          (candidate) =>
+            candidate.threadId === tab.threadId && candidate.botProjectId === botProjectId,
+        )
         .map((candidate) => ({
           tabId: candidate.tabId,
           url:
@@ -2291,7 +2420,7 @@ const make = Effect.gen(function* () {
           visible: isVisible(candidate),
           ...(candidate.profileId === undefined ? {} : { profileId: candidate.profileId }),
         })),
-      ...profileStatus(),
+      ...profile,
       downloads: tab.downloads.map(({ fileName, path, sizeBytes, url, completedAt }) => ({
         fileName,
         path,
@@ -2628,7 +2757,10 @@ const make = Effect.gen(function* () {
         message: "The agent session is missing. Reconnect the provider.",
       });
     const owned = [...tabs.values()].filter(
-      (tab) => tab.threadId === request.threadId && tab.control.agentId === request.agentSessionId,
+      (tab) =>
+        tab.threadId === request.threadId &&
+        tab.botProjectId === request.botProjectId &&
+        tab.control.agentId === request.agentSessionId,
     );
     if (!request.tabIdExplicit && owned.length > 1)
       throw new BrowserControlInterrupted({
@@ -2638,11 +2770,13 @@ const make = Effect.gen(function* () {
       });
     const tab =
       request.tabId === undefined
-        ? latestThreadTab(request.threadId, request.agentSessionId)
-        : await runPromise(
-            findTab(request.threadId, request.tabId).pipe(Effect.orElseSucceed(constVoid)),
-          );
-    if (!tab) {
+        ? latestThreadTab(request.threadId, request.agentSessionId, request.botProjectId)
+        : request.operation === "requestSignIn"
+          ? tabs.get(tabKey(request.threadId, request.tabId))
+          : await runPromise(
+              findTab(request.threadId, request.tabId).pipe(Effect.orElseSucceed(constVoid)),
+            );
+    if (!tab || tab.botProjectId !== request.botProjectId) {
       throw new ServerBrowserPage.ServerBrowserOperationError({
         tag: "PreviewAutomationTabNotFoundError",
         message: "No server preview tab is open for this thread. Call preview_open first.",
@@ -2662,10 +2796,172 @@ const make = Effect.gen(function* () {
     for (const tab of tabs.values()) {
       if (
         tab.threadId === request.threadId &&
+        tab.botProjectId === request.botProjectId &&
+        !signInFor(tab) &&
         (tab.control.agentId === request.agentSessionId || tab.tabId === request.tabId)
       )
         tab.usedAt = now;
     }
+  };
+
+  const signInInterrupted = () =>
+    new BrowserControlInterrupted({
+      message: "Browser access is paused for this bot while the user signs in.",
+      reason: "signIn",
+    });
+
+  const endSignIn = async (tab: ServerTab, result: "finished" | "cancelled") => {
+    const handoff = signInFor(tab);
+    const projectId = tab.botProjectId;
+    if (!handoff || handoff.ending || projectId === undefined) return;
+    handoff.ending = true;
+    const members = [handoff.tab!, ...handoff.popups];
+    try {
+      // Destroy the login documents before releasing the profile, even if a form was left filled in.
+      await Promise.all(
+        members.map((member) =>
+          member.page.close().catch((cause: unknown) => {
+            if (!member.page.isClosed()) throw cause;
+          }),
+        ),
+      );
+    } finally {
+      // The bot must never stay paused because a page would not close; a stuck one is forced shut.
+      for (const member of members) dropTab(member, true);
+      await Promise.all(
+        members.map((member) =>
+          runPromise(
+            manager.close({ threadId: member.threadId, tabId: member.tabId }).pipe(Effect.ignore),
+          ),
+        ),
+      );
+      signInResults.delete(tab.threadId);
+      signInResults.set(tab.threadId, { projectId, result });
+      if (signInResults.size > SIGN_IN_RESULT_LIMIT) {
+        signInResults.delete(signInResults.keys().next().value!);
+      }
+      signIns.delete(projectId);
+    }
+  };
+
+  const requestSignIn = async (request: PreviewAutomationRequest) => {
+    const deadline = performance.now() + request.timeoutMs;
+    const timeout = () => new DOMException("The sign-in request expired.", "TimeoutError");
+    const expired = Promise.withResolvers<never>();
+    const cancellation = new AbortController();
+    const checkPending = () => {
+      if (cancellation.signal.aborted || performance.now() >= deadline) throw timeout();
+    };
+    const projectId = request.botProjectId;
+    if (projectId === undefined)
+      throw new ServerBrowserPage.ServerBrowserOperationError({
+        tag: "PreviewAutomationExecutionError",
+        message: "Sign-in requests are available in bot browsers.",
+      });
+    if (signIns.has(projectId)) throw signInInterrupted();
+    const source = await requireTab(request);
+    if (signIns.has(projectId)) throw signInInterrupted();
+    checkPending();
+    source.usedAt = Date.now();
+    const handoff: NonNullable<ReturnType<typeof signInFor>> = {
+      tab: undefined,
+      popups: new Set(),
+      ending: false,
+    };
+    signIns.set(projectId, handoff);
+    const prepare = async () => {
+      try {
+        await Promise.race([
+          Promise.allSettled(botOperations.get(projectId) ?? []),
+          expired.promise,
+        ]);
+        checkPending();
+        const profileTabs = [...tabs.values()].filter((tab) => tab.botProjectId === projectId);
+        await Promise.race([
+          Promise.all(profileTabs.map((tab) => tab.control.drain())),
+          expired.promise,
+        ]);
+        checkPending();
+        const url = source.page.url();
+        if (source.closing || !/^https?:\/\//i.test(url))
+          throw new ServerBrowserPage.ServerBrowserOperationError({
+            tag: "PreviewAutomationExecutionError",
+            message: "Open the sign-in page before requesting sign-in.",
+          });
+        if (profileTabs.some((tab) => tab.recording || tab.recordingStart))
+          throw new ServerBrowserPage.ServerBrowserOperationError({
+            tag: "PreviewAutomationExecutionError",
+            message: "Stop recording before requesting sign-in.",
+          });
+        // End the agent's documents before signing in. Keep the profile paused until every close settles.
+        const pages = new Set([
+          ...profileTabs.map((tab) => tab.page),
+          ...source.page.context().pages(),
+        ]);
+        const closed = await Promise.allSettled([...pages].map((page) => page.close()));
+        checkPending();
+        for (const result of closed) if (result.status === "rejected") throw result.reason;
+        const tab = await runPromise(
+          openTab(
+            {
+              threadId: source.threadId,
+              url,
+              runtime: "server",
+              reveal: false,
+              botProjectId: projectId,
+              automationOwner: request.agentSessionId!,
+            },
+            { reclaimIdleSlot: true, checkPending },
+          ),
+        );
+        handoff.tab = tab;
+        checkPending();
+        await runPromise(
+          manager.requestReveal({
+            threadId: tab.threadId,
+            tabId: tab.tabId,
+            force: true,
+            signInRequested: true,
+          }),
+          { signal: cancellation.signal },
+        );
+        checkPending();
+        broadcastControl(tab);
+        void reportLoaded(tab);
+        return { tabId: tab.tabId, requested: true };
+      } catch (cause) {
+        // Keep the original failure even if the cleanup fails too.
+        if (handoff.tab) await endSignIn(handoff.tab, "cancelled").catch(constVoid);
+        else signIns.delete(projectId);
+        throw cause;
+      }
+    };
+    return withinDeadline(
+      prepare(),
+      () => {
+        const cause = timeout();
+        expired.reject(cause);
+        cancellation.abort();
+        throw cause;
+      },
+      deadline - performance.now(),
+    );
+  };
+
+  const runAgentOperation = (request: PreviewAutomationRequest) => {
+    if (request.operation === "requestSignIn") return requestSignIn(request);
+    const deadline = performance.now() + request.timeoutMs;
+    const projectId = request.botProjectId;
+    if (projectId === undefined) return runOperation(request, deadline);
+    if (signIns.has(projectId)) return Promise.reject(signInInterrupted());
+    const operations = botOperations.get(projectId) ?? new Set<Promise<unknown>>();
+    botOperations.set(projectId, operations);
+    const operation = Promise.resolve().then(() => runOperation(request, deadline));
+    operations.add(operation);
+    return operation.finally(() => {
+      operations.delete(operation);
+      if (operations.size === 0) botOperations.delete(projectId);
+    });
   };
 
   const runOperation = async (
@@ -2674,19 +2970,29 @@ const make = Effect.gen(function* () {
   ): Promise<unknown> => {
     const input = request.input;
     switch (request.operation) {
-      case "status":
-        return statusWithTitle(
+      case "status": {
+        const tab =
           request.tabId === undefined
-            ? latestThreadTab(request.threadId, request.agentSessionId)
-            : tabs.get(tabKey(request.threadId, request.tabId)),
+            ? latestThreadTab(request.threadId, request.agentSessionId, request.botProjectId)
+            : tabs.get(tabKey(request.threadId, request.tabId));
+        return statusWithTitle(
+          tab?.botProjectId === request.botProjectId ? tab : undefined,
           request.agentSessionId,
+          request.botProjectId,
+          request.threadId,
         );
+      }
       case "open": {
         if (!request.agentSessionId)
           throw new BrowserControlInterrupted({
             message: "The agent session is missing. Reconnect the provider.",
           });
         const open = input as PreviewAutomationOpenInput;
+        if (request.botProjectId !== undefined && open.profileId !== undefined)
+          throw new ServerBrowserPage.ServerBrowserOperationError({
+            tag: "PreviewAutomationExecutionError",
+            message: "This bot uses its own browser profile. Omit profileId.",
+          });
         const url = open.url === undefined ? undefined : normalizePreviewUrl(open.url);
         const reuse = open.reuseExistingTab ?? true;
         if (
@@ -2694,7 +3000,9 @@ const make = Effect.gen(function* () {
           !request.tabIdExplicit &&
           [...tabs.values()].filter(
             (tab) =>
-              tab.threadId === request.threadId && tab.control.agentId === request.agentSessionId,
+              tab.threadId === request.threadId &&
+              tab.botProjectId === request.botProjectId &&
+              tab.control.agentId === request.agentSessionId,
           ).length > 1
         )
           throw new BrowserControlInterrupted({
@@ -2712,7 +3020,11 @@ const make = Effect.gen(function* () {
                 ),
               )
             : undefined;
-        if (reuse && request.tabIdExplicit && !found) {
+        if (
+          reuse &&
+          request.tabIdExplicit &&
+          (!found || found.botProjectId !== request.botProjectId)
+        ) {
           const { sessions } = await runPromise(
             manager.list({ threadId: ThreadId.make(request.threadId) }),
           );
@@ -2728,11 +3040,16 @@ const make = Effect.gen(function* () {
         }
         // Reusing another session's tab requires explicit tabId; reading it grants no implicit takeover.
         const existing =
-          found && (request.tabIdExplicit || found.control.agentId === request.agentSessionId)
+          found &&
+          found.botProjectId === request.botProjectId &&
+          (request.tabIdExplicit || found.control.agentId === request.agentSessionId)
             ? found
             : undefined;
         const navigationTimeout = Math.min(request.timeoutMs, NAVIGATION_TIMEOUT_MS);
-        const profileId = existing ? undefined : resolveOpenProfile(open.profileId);
+        const profileId =
+          existing || request.botProjectId !== undefined
+            ? undefined
+            : resolveOpenProfile(open.profileId);
         if (!existing) closeIdleAgentTabs();
         const tab =
           existing ??
@@ -2745,6 +3062,9 @@ const make = Effect.gen(function* () {
                 runtime: "server",
                 reveal: false,
                 automationOwner: request.agentSessionId,
+                ...(request.botProjectId === undefined
+                  ? {}
+                  : { botProjectId: request.botProjectId }),
               },
               { reclaimIdleSlot: true },
             ),
@@ -2822,6 +3142,7 @@ const make = Effect.gen(function* () {
           [...tabs.values()].filter(
             (candidate) =>
               candidate.threadId === request.threadId &&
+              candidate.botProjectId === request.botProjectId &&
               candidate.control.agentId === request.agentSessionId,
           ).length > 1
         )
@@ -2833,11 +3154,13 @@ const make = Effect.gen(function* () {
         const recordings = [...tabs.values()].filter(
           (candidate) =>
             candidate.threadId === request.threadId &&
+            candidate.botProjectId === request.botProjectId &&
             candidate.control.agentMayAct(request.agentSessionId ?? "") &&
             (candidate.recording || candidate.recordingStart),
         );
         const targetTabId =
-          request.tabId ?? latestThreadTab(request.threadId, request.agentSessionId)?.tabId;
+          request.tabId ??
+          latestThreadTab(request.threadId, request.agentSessionId, request.botProjectId)?.tabId;
         const tab =
           recordings.find((candidate) => candidate.tabId === targetTabId) ??
           (!request.tabIdExplicit && recordings.length === 1 ? recordings[0] : undefined);
@@ -2970,9 +3293,9 @@ const make = Effect.gen(function* () {
         let undrawn = false;
         if (changed) {
           // Electron resizes no hidden guest it does not paint; a pending capture makes the desktop paint it.
-          let waiting = true;
+          const painting = { active: true };
           void (async () => {
-            while (waiting && !tab.closing) {
+            while (painting.active && !tab.closing) {
               await tab.cdp.send("Page.captureScreenshot", DESKTOP_PAINT_CAPTURE);
             }
           })().catch(constVoid);
@@ -2983,7 +3306,7 @@ const make = Effect.gen(function* () {
                 Math.min(DESKTOP_RESIZE_WAIT_MS, remainingMs() / 2),
               )) === null;
           } finally {
-            waiting = false;
+            painting.active = false;
           }
         }
         const changes = tab.desktopViewportChanges;
@@ -3091,10 +3414,7 @@ const make = Effect.gen(function* () {
 
   const handleRequest = (connectionId: string, request: PreviewAutomationRequest) =>
     Effect.tryPromise({
-      try: () =>
-        runOperation(request, performance.now() + request.timeoutMs).finally(() =>
-          markUsed(request),
-        ),
+      try: () => runAgentOperation(request).finally(() => markUsed(request)),
       catch: ServerBrowserPage.toOperationError,
     }).pipe(
       Effect.match({
@@ -3446,6 +3766,8 @@ const make = Effect.gen(function* () {
     "ServerBrowser.attachViewer",
   )(function* (input) {
     const tab = yield* findTab(input.threadId, input.tabId);
+    if (tab.botProjectId !== undefined && !(input.hasPreviewAccess ?? input.canOperate))
+      return yield* new ServerBrowserTabNotFoundError(input);
     const output = yield* Queue.make<ServerBrowserViewerOutput>({
       capacity: VIEWER_OUTPUT_LIMIT,
       strategy: "dropping",
@@ -3535,6 +3857,7 @@ const make = Effect.gen(function* () {
         return screencastParams;
       },
       resume: () => startScreencast(screencastScale),
+      releaseInput: () => releaseViewerInput(viewer, session),
       scrolledAt: 0,
       requestedSize: null,
     };
@@ -3547,10 +3870,14 @@ const make = Effect.gen(function* () {
       }),
       () =>
         Effect.promise(async () => {
-          await tab.control.disconnect(viewer.id, () => releaseViewerInput(viewer, session));
-          tab.viewers.delete(viewer);
-          broadcastControl(tab);
-          reportLiveTabs();
+          try {
+            // A dropped sign-in viewer only gives up control; the sign-in waits for the user.
+            await tab.control.disconnect(viewer.id, () => releaseViewerInput(viewer, session));
+          } finally {
+            tab.viewers.delete(viewer);
+            broadcastControl(tab);
+            reportLiveTabs();
+          }
         }),
     );
     if (input.canOperate && tab.control.agentId === null && tab.control.controller === null) {
@@ -3638,6 +3965,32 @@ const make = Effect.gen(function* () {
           const message = asRecord(raw);
           if (!message) return;
           try {
+            const handoff = signInFor(tab);
+            if (tab.botProjectId !== undefined && handoff?.ending !== false) return;
+            if (
+              handoff &&
+              message.type === "finishSignIn" &&
+              tab.control.controller === viewer.id
+            ) {
+              await endSignIn(tab, "finished");
+              return;
+            }
+            if (handoff && message.type === "cancelSignIn") {
+              await endSignIn(tab, "cancelled");
+              return;
+            }
+            // Older clients have no cancel button and leave with release.
+            if (handoff && message.type === "releaseControl") {
+              if (tab.control.controller === viewer.id || tab.control.controller === null)
+                await endSignIn(tab, "cancelled");
+              return;
+            }
+            if (handoff && message.type === "takeControl") {
+              const holder = [...tab.viewers].find(
+                (other) => other.id === tab.control.controller && other !== viewer,
+              );
+              if (holder) await tab.control.release(holder.id, holder.releaseInput);
+            }
             if (message.type === "takeControl") {
               const taking = tab.control.take(viewer.id);
               broadcastControl(tab);
@@ -3796,9 +4149,27 @@ const make = Effect.gen(function* () {
       catch: (cause) => new PreviewClearProfileError({ profileId, cause }),
     });
 
+  const clearBotProfile = Effect.fn("ServerBrowser.clearBotProfile")(function* (
+    projectId: ProjectId,
+  ) {
+    yield* Effect.tryPromise({
+      try: async () => {
+        const handoff = signIns.get(projectId);
+        if (handoff) {
+          // Before its tab exists the request is still preparing and has no result to cancel.
+          if (!handoff.tab) throw new Error("A sign-in is being set up for this bot.");
+          await endSignIn(handoff.tab, "cancelled");
+        }
+        await contexts.clearBotProfile(projectId);
+      },
+      catch: (cause) => new PreviewClearProfileError({ profileId: projectId, cause }),
+    });
+  });
+
   return ServerBrowser.of({
     attachViewer,
     clearProfile,
+    clearBotProfile,
     profileReporter,
     openDownload,
     answerFileChooser,

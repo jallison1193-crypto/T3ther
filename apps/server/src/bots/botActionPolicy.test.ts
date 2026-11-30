@@ -471,6 +471,15 @@ describe("classifyBotAction", () => {
       expected: { decision: "allow" },
     },
     {
+      name: "allows preview_request_sign_in, whose sign-in card is the human checkpoint",
+      request: {
+        kind: "permission",
+        toolName: "mcp_t3-code_preview_request_sign_in",
+        prompt: "Run mcp_t3-code_preview_request_sign_in",
+      },
+      expected: { decision: "allow" },
+    },
+    {
       name: "keeps pay blocking above web fetch",
       request: {
         kind: "permission",

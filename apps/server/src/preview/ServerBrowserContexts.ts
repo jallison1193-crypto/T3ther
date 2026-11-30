@@ -1,5 +1,5 @@
 // @effect-diagnostics nodeBuiltinImport:off globalTimers:off -- Owns Playwright resources and their idle timer outside the Effect runtime.
-import { INCOGNITO_BROWSER_PROFILE_ID } from "@t3tools/contracts";
+import { INCOGNITO_BROWSER_PROFILE_ID, type ProjectId } from "@t3tools/contracts";
 import { constVoid } from "effect/Function";
 import * as NodeFSP from "node:fs/promises";
 import * as NodeModule from "node:module";
@@ -67,6 +67,8 @@ interface Options {
   readonly chrome: { readonly version: string; readonly platform: NodeJS.Platform };
   /** Closes the shared browser once it has held no context for this long. */
   readonly idleBrowserMs?: number;
+  /** Keeps a bot's context open while its sign-in or an operation is under way. */
+  readonly botBusy?: (projectId: ProjectId) => boolean;
   readonly onContextClose?: (context: BrowserContext) => void;
 }
 
@@ -137,6 +139,8 @@ export class ServerBrowserContexts {
   private readonly options: Options;
   private readonly contexts = new Map<string, Promise<BrowserContext>>();
   private readonly clearing = new Map<string, Promise<void>>();
+  private readonly retiringBots = new Map<string, Promise<void>>();
+  private readonly botIdleTimers = new Map<string, ReturnType<typeof setTimeout>>();
   private browser: Promise<Browser> | undefined;
   private closing: Promise<void> | undefined;
   private idleTimer: ReturnType<typeof setTimeout> | undefined;
@@ -232,14 +236,28 @@ export class ServerBrowserContexts {
     await browser.close().catch(constVoid);
   }
 
-  contextFor(profileId: string, isolationKey?: string): Promise<BrowserContext> {
+  botContext(projectId: ProjectId): Promise<BrowserContext> {
+    return this.contextFor("default", undefined, projectId);
+  }
+
+  contextFor(
+    profileId: string,
+    isolationKey?: string,
+    botProjectId?: ProjectId,
+  ): Promise<BrowserContext> {
     if (this.closing) return Promise.reject(new Error("The preview browser is closed."));
-    const key = JSON.stringify([profileId, isolationKey ?? null]);
+    const key =
+      botProjectId === undefined
+        ? JSON.stringify([profileId, isolationKey ?? null])
+        : JSON.stringify(["bot", botProjectId, null]);
     const cached = this.contexts.get(key);
-    if (cached) return cached;
-    const cleared = this.clearing.get(key)?.catch(constVoid) ?? Promise.resolve();
+    if (cached) {
+      clearTimeout(this.botIdleTimers.get(key));
+      return cached;
+    }
+    const cleared = Promise.allSettled([this.clearing.get(key), this.retiringBots.get(key)]);
     const pending = cleared
-      .then(() => this.createContext(profileId, isolationKey))
+      .then(() => this.createContext(profileId, isolationKey, botProjectId))
       .then(async (context) => {
         context.on("close", () => {
           if (this.contexts.get(key) === pending) this.contexts.delete(key);
@@ -250,6 +268,11 @@ export class ServerBrowserContexts {
           await context.close().catch(constVoid);
           throw new Error("The preview browser is closed.");
         }
+        if (botProjectId !== undefined) {
+          const retire = () => this.retireBotWhenIdle(key, pending, context, botProjectId);
+          context.on("page", (page) => page.on("close", retire));
+          retire();
+        }
         return context;
       });
     this.contexts.set(key, pending);
@@ -259,12 +282,55 @@ export class ServerBrowserContexts {
     return pending;
   }
 
-  private async createContext(profileId: string, isolationKey?: string) {
+  // A bot's Chromium holds no pages between runs. The profile directory stays, so a sign-in survives the close.
+  private retireBotWhenIdle(
+    key: string,
+    pending: Promise<BrowserContext>,
+    context: BrowserContext,
+    projectId: ProjectId,
+  ) {
+    const delay = this.options.idleBrowserMs;
+    if (delay === undefined || this.closing) return;
+    clearTimeout(this.botIdleTimers.get(key));
+    const timer = setTimeout(() => {
+      if (this.contexts.get(key) !== pending || this.closing) return;
+      if (context.pages().length > 0) return;
+      if (this.options.botBusy?.(projectId)) {
+        this.retireBotWhenIdle(key, pending, context, projectId);
+        return;
+      }
+      // Removed in the same tick as the check, so no caller can take a context that is closing.
+      this.contexts.delete(key);
+      const retiring = context.close().catch(constVoid);
+      this.retiringBots.set(key, retiring);
+      void retiring.finally(() => {
+        if (this.retiringBots.get(key) === retiring) this.retiringBots.delete(key);
+      });
+    }, delay);
+    timer.unref();
+    this.botIdleTimers.set(key, timer);
+  }
+
+  private botKey(projectId: ProjectId) {
+    return JSON.stringify(["bot", projectId, null]);
+  }
+
+  private botDirectory(projectId: ProjectId) {
+    return NodePath.join(
+      `${this.options.profilesDir}-bots`,
+      Buffer.from(projectId).toString("hex"),
+    );
+  }
+
+  private async createContext(profileId: string, isolationKey?: string, botProjectId?: ProjectId) {
     const contextOptions = { viewport: { width: 1280, height: 800 }, deviceScaleFactor: 2 };
     if (isolationKey !== undefined || profileId === INCOGNITO_BROWSER_PROFILE_ID) {
       return this.sharedContext(contextOptions);
     }
-    const directory = this.profileDirectory(profileId);
+    const directory =
+      botProjectId === undefined
+        ? this.profileDirectory(profileId)
+        : this.botDirectory(botProjectId);
     await NodeFSP.mkdir(directory, { recursive: true });
     const { executable, ...options } = await this.launchOptions();
     const { chromium } = loadPlaywright();
@@ -314,17 +380,27 @@ export class ServerBrowserContexts {
 
   async clearProfile(profileId: string) {
     if (profileId === INCOGNITO_BROWSER_PROFILE_ID) return;
-    const key = JSON.stringify([profileId, null]);
+    return this.clear(JSON.stringify([profileId, null]), this.profileDirectory(profileId));
+  }
+
+  /** Signs a bot out of every site: closes its context and deletes its profile directory. */
+  clearBotProfile(projectId: ProjectId) {
+    return this.clear(this.botKey(projectId), this.botDirectory(projectId));
+  }
+
+  private async clear(key: string, directory: string) {
     const existing = this.clearing.get(key);
     if (existing) return existing;
     const clearing = (async () => {
+      clearTimeout(this.botIdleTimers.get(key));
       const pending = this.contexts.get(key);
       if (pending) {
         this.contexts.delete(key);
         const context = await pending.catch(() => undefined);
         await context?.close();
       }
-      await NodeFSP.rm(this.profileDirectory(profileId), { recursive: true, force: true });
+      await this.retiringBots.get(key);
+      await NodeFSP.rm(directory, { recursive: true, force: true });
     })();
     this.clearing.set(key, clearing);
     try {
@@ -341,6 +417,7 @@ export class ServerBrowserContexts {
 
   private async dispose() {
     clearTimeout(this.idleTimer);
+    for (const timer of this.botIdleTimers.values()) clearTimeout(timer);
     await Promise.allSettled(
       [...this.contexts.values()].map(async (pending) => (await pending).close()),
     );

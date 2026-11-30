@@ -20,6 +20,9 @@ import {
   PreviewAutomationTimeoutError,
   PreviewAutomationTimeoutDetail,
   PreviewAutomationUnsupportedClientError,
+  PreviewAutomationUnavailableError,
+  isBotProject,
+  type ProjectId,
   PreviewTabId,
   type PreviewAutomationError,
   type PreviewAutomationOperation,
@@ -41,6 +44,8 @@ import * as Stream from "effect/Stream";
 import * as SynchronizedRef from "effect/SynchronizedRef";
 
 import * as McpInvocationContext from "./McpInvocationContext.ts";
+import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
+import * as ServerSettings from "../serverSettings.ts";
 
 const HOST_RESPONSE_GRACE_MS = 1_000;
 
@@ -67,6 +72,9 @@ export class PreviewAutomationBroker extends Context.Service<
       options?: PreviewAutomationConnectOptions,
     ) => Effect.Effect<Stream.Stream<PreviewAutomationStreamEvent>>;
     readonly focusHost: (host: PreviewAutomationHostFocus) => Effect.Effect<void>;
+    readonly botProjectFor: (
+      scope: McpInvocationContext.McpThreadInvocationScope,
+    ) => Effect.Effect<ProjectId | undefined, PreviewAutomationError>;
     readonly respond: (
       response: PreviewAutomationResponse,
     ) => Effect.Effect<void, PreviewAutomationError>;
@@ -215,6 +223,8 @@ const readRemoteReason = (detail: unknown): string | undefined =>
     : undefined;
 
 const MAX_REASON_CHARS = 500;
+// Covers waiting for the bot's running operations and closing its tabs.
+const SIGN_IN_TIMEOUT_MS = 60_000;
 const decodeTimeoutDetail = Schema.decodeUnknownOption(PreviewAutomationTimeoutDetail);
 
 const classifyResponseError = (
@@ -362,7 +372,9 @@ const classifyResponseError = (
   }
 };
 
-export const make = Effect.gen(function* PreviewAutomationBrokerMake() {
+export const makeWithBotProjects = Effect.fn("PreviewAutomationBroker.make")(function* (
+  botProjectFor: PreviewAutomationBroker["Service"]["botProjectFor"],
+) {
   const random = yield* SecureRandom.SecureRandom;
   const state = yield* SynchronizedRef.make<BrokerState>({
     clients: new Map(),
@@ -520,6 +532,28 @@ export const make = Effect.gen(function* PreviewAutomationBrokerMake() {
   const invoke = Effect.fn("PreviewAutomationBroker.invoke")(function* <A = unknown>(
     input: Parameters<PreviewAutomationBroker["Service"]["invoke"]>[0],
   ): Effect.fn.Return<A, PreviewAutomationError> {
+    const botProjectId = yield* botProjectFor(input.scope);
+    if (input.operation === "requestSignIn" && botProjectId === undefined) {
+      // Reject before routing, which would pin this thread to the server browser.
+      return yield* classifyResponseError(
+        {
+          operation: input.operation,
+          environmentId: input.scope.environmentId,
+          threadId: input.scope.thread.threadId,
+          providerSessionId: input.scope.thread.providerSessionId,
+          providerInstanceId: input.scope.thread.providerInstanceId,
+          clientId: SERVER_BROWSER_AUTOMATION_CLIENT_ID,
+          connectionId: yield* random.uuidV4(),
+          requestId: yield* random.uuidV4(),
+          timeoutMs: input.timeoutMs ?? SIGN_IN_TIMEOUT_MS,
+        },
+        {
+          _tag: "PreviewAutomationExecutionError",
+          message: "Sign-in requests are available in bot browsers.",
+        },
+      );
+    }
+    const serverOnly = botProjectId !== undefined || input.operation === "requestSignIn";
     const deferred = yield* Deferred.make<unknown, PreviewAutomationError>();
     const route = yield* SynchronizedRef.modify(state, (current) => {
       const assignments = new Map(
@@ -534,7 +568,10 @@ export const make = Effect.gen(function* PreviewAutomationBrokerMake() {
       const assignmentKey = hostAssignmentKey(input.scope);
       const assigned = assignments.get(assignmentKey);
       const assignedConnection = assigned ? current.clients.get(assigned.clientId) : undefined;
-      const hasLiveAssignment = assignedConnection?.environmentId === input.scope.environmentId;
+      const eligible = (host: ClientConnection) =>
+        host.environmentId === input.scope.environmentId &&
+        (!serverOnly || (host.clientId === SERVER_BROWSER_AUTOMATION_CLIENT_ID && host.preferred));
+      const hasLiveAssignment = assignedConnection !== undefined && eligible(assignedConnection);
       // Pin interactions to one desktop runtime so cookie/DOM state cannot jump between hosts.
       const ownsTargetTab = (host: ClientConnection, visibleOnly = false) =>
         host.liveTabs.some(
@@ -549,11 +586,7 @@ export const make = Effect.gen(function* PreviewAutomationBrokerMake() {
           : hasLiveAssignment
             ? undefined
             : Array.from(current.clients.values())
-                .filter(
-                  (host) =>
-                    host.environmentId === input.scope.environmentId &&
-                    supportsOperation(host, input.operation),
-                )
+                .filter((host) => eligible(host) && supportsOperation(host, input.operation))
                 .sort(
                   (left, right) =>
                     Number(input.tabId !== undefined && ownsTargetTab(right)) -
@@ -570,7 +603,12 @@ export const make = Effect.gen(function* PreviewAutomationBrokerMake() {
       }
       // First open may install Chromium for ten minutes; keep it alive without replaying effects.
       const timeoutMs =
-        input.timeoutMs ?? (input.operation === "open" && connection.preferred ? 660_000 : 15_000);
+        input.timeoutMs ??
+        (input.operation === "open" && connection.preferred
+          ? 660_000
+          : input.operation === "requestSignIn"
+            ? SIGN_IN_TIMEOUT_MS
+            : 15_000);
       const canReuseAssignedTab =
         assigned !== undefined &&
         assigned.connectionId === connection.connectionId &&
@@ -645,6 +683,7 @@ export const make = Effect.gen(function* PreviewAutomationBrokerMake() {
             tabId: requestContext.tabId,
             tabIdExplicit: input.tabId !== undefined,
             agentSessionId: hostAssignmentKey(input.scope),
+            ...(botProjectId === undefined ? {} : { botProjectId }),
             operation: input.operation,
             input: input.input,
             timeoutMs,
@@ -731,7 +770,42 @@ export const make = Effect.gen(function* PreviewAutomationBrokerMake() {
     return result;
   });
 
-  return PreviewAutomationBroker.of({ connect, focusHost, respond, invoke });
-}).pipe(Effect.withSpan("PreviewAutomationBroker.make"));
+  return PreviewAutomationBroker.of({ connect, focusHost, respond, invoke, botProjectFor });
+});
 
+export const make = makeWithBotProjects(() => Effect.undefined);
 export const layer = Layer.effect(PreviewAutomationBroker, make);
+
+export const layerWithBotProjects = Layer.effect(
+  PreviewAutomationBroker,
+  Effect.gen(function* () {
+    const settings = yield* ServerSettings.ServerSettingsService;
+    const projections = yield* ProjectionStore.ProjectionStoreV2;
+    return yield* makeWithBotProjects(
+      Effect.fn("PreviewAutomationBroker.resolveBotProject")(
+        function* (scope: McpInvocationContext.McpThreadInvocationScope) {
+          const current = yield* settings.getSettings;
+          const thread = yield* projections.getThreadShell(scope.thread.threadId);
+          if (thread === null)
+            return yield* new PreviewAutomationUnavailableError({
+              capability: "preview",
+              environmentId: scope.environmentId,
+              threadId: scope.thread.threadId,
+            });
+          return isBotProject(current, thread.projectId) ? thread.projectId : undefined;
+        },
+        (effect, scope) =>
+          effect.pipe(
+            Effect.mapError(
+              () =>
+                new PreviewAutomationUnavailableError({
+                  capability: "preview",
+                  environmentId: scope.environmentId,
+                  threadId: scope.thread.threadId,
+                }),
+            ),
+          ),
+      ),
+    );
+  }),
+);

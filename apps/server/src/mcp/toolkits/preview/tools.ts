@@ -20,6 +20,7 @@ import {
   PreviewAutomationStatus,
   PreviewAutomationTabTargetInput,
   PreviewAutomationWaitForInput,
+  PreviewTabId,
 } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
 import * as FileSystem from "effect/FileSystem";
@@ -209,6 +210,17 @@ const PreviewWaitForTool = readonlyBrowserTool(
   }).annotate(Tool.Title, "Wait for preview page condition"),
 );
 
+const PreviewRequestSignInTool = safeBrowserTool(
+  Tool.make("preview_request_sign_in", {
+    description:
+      "Ask the user to sign in or complete 2FA in a bot's private browser. Open the sign-in page first and pass its tabId. T3 opens a fresh tab at that URL and pauses this bot's browser access until the user finishes or cancels. Never ask for credentials in chat. Check signInResult in preview_status after the user responds, then reopen or reload the site to use the session.",
+    parameters: PreviewAutomationTabTargetInput,
+    success: Schema.Struct({ tabId: PreviewTabId, requested: Schema.Literal(true) }),
+    failure: PreviewToolFailure,
+    dependencies,
+  }).annotate(Tool.Title, "Request browser sign-in"),
+);
+
 const PreviewRecordingStartTool = safeBrowserTool(
   Tool.make("preview_recording_start", {
     description: "Start recording the chosen tab.",
@@ -241,6 +253,7 @@ export const PreviewToolkit = Toolkit.make(
   PreviewActTool,
   PreviewEvaluateTool,
   PreviewWaitForTool,
+  PreviewRequestSignInTool,
   PreviewRecordingStartTool,
   PreviewRecordingStopTool,
 );
@@ -255,6 +268,7 @@ export const PreviewStandardToolkit = Toolkit.make(
   PreviewActTool,
   PreviewEvaluateTool,
   PreviewWaitForTool,
+  PreviewRequestSignInTool,
   PreviewRecordingStartTool,
   PreviewRecordingStopTool,
 );

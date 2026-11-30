@@ -21,6 +21,7 @@ export interface PreviewStreamControl {
   readonly canOperate: boolean;
   readonly controller: "agent" | "you" | "another-viewer" | "unclaimed";
   readonly generation: number;
+  readonly signIn?: boolean;
   readonly dialog: null | {
     readonly type: string;
     readonly message: string;
@@ -60,6 +61,8 @@ const isPreviewStreamDialog = (value: unknown): value is PreviewStreamControl["d
 export type PreviewStreamInput =
   | { readonly type: "takeControl" }
   | { readonly type: "releaseControl" }
+  | { readonly type: "finishSignIn" }
+  | { readonly type: "cancelSignIn" }
   | { readonly type: "dialog"; readonly accept: boolean; readonly promptText?: string }
   | { readonly type: "viewport"; readonly setting: PreviewViewportSetting }
   | {
@@ -307,6 +310,7 @@ export function createPreviewStreamClient(
         canOperate,
         controller,
         generation,
+        signIn,
         dialog,
         text,
         id,
@@ -398,6 +402,7 @@ export function createPreviewStreamClient(
           canOperate,
           controller,
           generation,
+          ...(signIn === true ? { signIn: true } : {}),
           dialog,
         };
         control = nextControl;
@@ -439,7 +444,9 @@ export function createPreviewStreamClient(
     send: (input) => {
       if (socket?.readyState !== WebSocket.OPEN) return false;
       if (!control?.canOperate) return false;
-      if (input.type !== "takeControl" && control.controller !== "you") return false;
+      if (input.type === "cancelSignIn") {
+        if (control.signIn !== true || control.controller === "another-viewer") return false;
+      } else if (input.type !== "takeControl" && control.controller !== "you") return false;
       socket.send(JSON.stringify(input));
       return true;
     },

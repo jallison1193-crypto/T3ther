@@ -41,6 +41,10 @@ export function revealServerTabs(
 ): void {
   if (!readEnvironmentSupportsServerBrowser(threadRef.environmentId)) return;
   for (const session of sessions) {
+    if (session.signInRequested) {
+      useRightPanelStore.getState().openBrowser(threadRef, session.tabId, { automatic: true });
+      continue;
+    }
     const force = session.revealRequest?.force === true;
     if (!options.autoShowFloatingPreview && !force) continue;
     const surface = useRightPanelStore
@@ -79,19 +83,18 @@ export function followPreviewSessions(threadRef: ScopedThreadRef, state: ThreadP
 }
 
 /**
- * Server tabs that are new, or carry a new reveal request, since `previous`.
- * Nothing is fresh until the first list has loaded: that list is the baseline,
- * so a reload never reopens previews the user dismissed. A tab this client was
- * closing comes back without a reveal if the close fails.
+ * The first list restores pending sign-ins and acts as the baseline for ordinary reveals.
+ * A tab this client was closing comes back without a reveal if the close fails.
  */
 function freshlyRevealedServerTabs(
   previous: ThreadPreviewState,
   next: ThreadPreviewState,
 ): ReadonlyArray<PreviewSessionSnapshot> {
-  if (!previous.listLoaded || previous.sessions === next.sessions) return [];
+  if (!next.listLoaded || previous.sessions === next.sessions) return [];
   return Object.values(next.sessions).filter((session) => {
     if (session.runtime !== "server" || session.reveal !== true) return false;
     if (previous.suppressedTabIds.has(session.tabId)) return false;
+    if (!previous.listLoaded) return session.signInRequested === true;
     const before = previous.sessions[session.tabId];
     const requested = session.revealRequest;
     return requested ? before?.revealRequest?.id !== requested.id : before === undefined;

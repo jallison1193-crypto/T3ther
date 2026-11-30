@@ -50,6 +50,10 @@ export class SessionControl {
     return this.epoch;
   }
 
+  drain() {
+    return this.tail;
+  }
+
   private enqueue<A>(run: () => Promise<A>): Promise<A> {
     this.latestHuman = null;
     const result = this.tail.then(run);

@@ -108,6 +108,19 @@ describe("preview stream control", () => {
     client.stop();
   });
 
+  it("allows cancellation before takeover and requires control to finish sign-in", () => {
+    const { client, socket, onControl } = connect();
+    socket.control({ ...agent, signIn: true });
+    expect(onControl).toHaveBeenLastCalledWith({ ...agent, signIn: true });
+    expect(client.send({ type: "finishSignIn" })).toBe(false);
+    expect(client.send({ type: "cancelSignIn" })).toBe(true);
+    socket.control({ ...agent, signIn: true, controller: "another-viewer" });
+    expect(client.send({ type: "cancelSignIn" })).toBe(false);
+    socket.control({ ...agent, signIn: true, controller: "you" });
+    expect(client.send({ type: "finishSignIn" })).toBe(true);
+    client.stop();
+  });
+
   it("withdraws an offered file picker when the stream drops or stops", () => {
     const onFileChooser = vi.fn();
     const events = {

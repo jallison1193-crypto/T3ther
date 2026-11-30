@@ -51,6 +51,7 @@ import {
 } from "~/components/ui/select";
 import { Textarea } from "~/components/ui/textarea";
 import { stackedThreadToast, toastManager } from "~/components/ui/toast";
+import { requestConfirmDialog } from "~/confirmDialog";
 import { useEnvironment } from "~/state/environments";
 import { useEnvironmentQuery } from "~/state/query";
 import { serverEnvironment } from "~/state/server";
@@ -107,6 +108,14 @@ export function BotSettingsPanel({
     label: "bot update",
     reportFailure: false,
   });
+  const canClearBrowserData = useAtomValue(
+    serverEnvironment.clearBotBrowserData.permissionAtom(environmentId),
+  );
+  const clearBrowserData = useAtomCommand(serverEnvironment.clearBotBrowserData, {
+    label: "bot clear browser data",
+    reportFailure: false,
+  });
+  const [clearingBrowserData, setClearingBrowserData] = useState(false);
 
   // Reset local edits when switching to another bot without needing an effect.
   const [editDraft, setEditDraft] = useState<{
@@ -240,6 +249,25 @@ export function BotSettingsPanel({
     }
     setEditDraft({ key: botKey });
     usageQuery.refresh();
+  };
+
+  const handleClearBrowserData = async () => {
+    if (clearingBrowserData || !canClearBrowserData || !connected || !botsEnabled) return;
+    const message = `${gt("Clear this bot's browser data?")}
+${gt("The bot is signed out of every site and its open browser tabs close.")}`;
+    const confirmed =
+      (await requestConfirmDialog(message, { variant: "destructive" })) ?? window.confirm(message);
+    if (!confirmed) return;
+    setClearingBrowserData(true);
+    const result = await clearBrowserData({ environmentId, input: { projectId } });
+    setClearingBrowserData(false);
+    if (result._tag === "Failure") {
+      if (!isAtomCommandInterrupted(result)) {
+        reportError(gt("Could not clear browser data"), squashAtomCommandFailure(result));
+      }
+      return;
+    }
+    toastManager.add({ type: "success", title: gt("Browser data cleared") });
   };
 
   const fieldsDisabled = !canUpdateBot || !connected || !botsEnabled || saving;
@@ -399,6 +427,23 @@ export function BotSettingsPanel({
                 <SelectItem value="ask">{paymentsLabels.ask}</SelectItem>
               </SelectPopup>
             </Select>
+          }
+        />
+        <SettingsRow
+          title={gt("Browser")}
+          description={gt(
+            "Sites this bot is signed in to stay signed in between runs. Clearing signs it out of all of them.",
+          )}
+          control={
+            <Button
+              type="button"
+              variant="outline"
+              size="xs"
+              disabled={!canClearBrowserData || !connected || !botsEnabled || clearingBrowserData}
+              onClick={() => void handleClearBrowserData()}
+            >
+              {clearingBrowserData ? <T>Clearing…</T> : <T>Clear browser data</T>}
+            </Button>
           }
         />
         <SettingsRow title={gt("Goal")}>
