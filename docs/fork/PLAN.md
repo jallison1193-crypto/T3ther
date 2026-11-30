@@ -145,7 +145,7 @@ Target: always-on agents like Grok Bot, OpenAI dots and Claude Duet, but on the 
   1. B1 bot core: named bot (goal, model, memory, schedule and webhook triggers), Bots sidebar tab, bot home with its runs. A Settings switch turns Bots off: the Bots tab and every bot surface disappear and bot triggers stop; turning it back on restores them unchanged.
   2. B2 safety: T3 pauses a bot's send and delete tool calls for approval and blocks pay; per-bot usage limits.
   3. B3 daily summary and VPS home.
-  4. B4 bot browser profiles with sign-in handoff.
+  4. B4 bot browser profiles with sign-in handoff. Done 2026-11-30 (Astra build, Opus 5.5 review, Sonnet 5.5 fixes, `1ac415d5c9b` on `fork/main`): each bot has a persistent profile on the server browser; `preview_request_sign_in` pauses the bot's browser and hands a sign-in tab to the owner (Take control, Finish sign-in, Cancel sign-in); Clear browser data in Settings > Bots; deleting a bot deletes its profile. Open: after Finish sign-in the bot doesn't resume by itself, and the regular mobile app can't finish a sign-in.
   5. B5 chat bridges (Telegram, Slack, iMessage) as plugins.
 
 ## Finishing pass: usability review
