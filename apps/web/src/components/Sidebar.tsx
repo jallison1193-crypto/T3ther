@@ -3447,7 +3447,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               activeSearchResultIndex={activeSearchResultIndex}
               onClearSearch={clearThreadSearch}
             />
-            <div className="mt-1 px-1">
+            <div className="mt-1 flex justify-center px-1">
               <SidebarModeFilter
                 label={gt("Thread mode filter")}
                 activeMode={sidebarMode.effectiveModeFilter}

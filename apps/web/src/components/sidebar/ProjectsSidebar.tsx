@@ -242,7 +242,7 @@ export function ProjectsSidebar() {
             <SquarePenIcon />
           </SidebarHeaderIconButton>
         </div>
-        <div className="mt-1 px-1">
+        <div className="mt-1 flex justify-center px-1">
           <SidebarModeFilter
             label={gt("Thread mode filter")}
             activeMode={effectiveModeFilter}
