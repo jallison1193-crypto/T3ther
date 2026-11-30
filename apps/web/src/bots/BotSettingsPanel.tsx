@@ -51,7 +51,6 @@ import {
 } from "~/components/ui/select";
 import { Textarea } from "~/components/ui/textarea";
 import { stackedThreadToast, toastManager } from "~/components/ui/toast";
-import { requestConfirmDialog } from "~/confirmDialog";
 import { useEnvironment } from "~/state/environments";
 import { useEnvironmentQuery } from "~/state/query";
 import { serverEnvironment } from "~/state/server";
@@ -132,6 +131,8 @@ export function BotSettingsPanel({
   }>(() => ({ key: botKey }));
   const [confirmProviderBotKey, setConfirmProviderBotKey] = useState<string | null>(null);
   const confirmProviderApprovals = confirmProviderBotKey === botKey;
+  const [confirmClearBotKey, setConfirmClearBotKey] = useState<string | null>(null);
+  const confirmClearBrowserData = confirmClearBotKey === botKey;
   const [confirmAskPaymentsBotKey, setConfirmAskPaymentsBotKey] = useState<string | null>(null);
   const confirmAskPayments = confirmAskPaymentsBotKey === botKey;
 
@@ -252,12 +253,8 @@ export function BotSettingsPanel({
   };
 
   const handleClearBrowserData = async () => {
+    setConfirmClearBotKey(null);
     if (clearingBrowserData || !canClearBrowserData || !connected || !botsEnabled) return;
-    const message = `${gt("Clear this bot's browser data?")}
-${gt("The bot is signed out of every site and its open browser tabs close.")}`;
-    const confirmed =
-      (await requestConfirmDialog(message, { variant: "destructive" })) ?? window.confirm(message);
-    if (!confirmed) return;
     setClearingBrowserData(true);
     const result = await clearBrowserData({ environmentId, input: { projectId } });
     setClearingBrowserData(false);
@@ -440,7 +437,7 @@ ${gt("The bot is signed out of every site and its open browser tabs close.")}`;
               variant="outline"
               size="xs"
               disabled={!canClearBrowserData || !connected || !botsEnabled || clearingBrowserData}
-              onClick={() => void handleClearBrowserData()}
+              onClick={() => setConfirmClearBotKey(botKey)}
             >
               {clearingBrowserData ? <T>Clearing…</T> : <T>Clear browser data</T>}
             </Button>
@@ -584,6 +581,32 @@ ${gt("The bot is signed out of every site and its open browser tabs close.")}`;
               }}
             >
               <T>Discard</T>
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogPopup>
+      </AlertDialog>
+
+      <AlertDialog
+        open={confirmClearBrowserData}
+        onOpenChange={(open) => {
+          if (!open) setConfirmClearBotKey(null);
+        }}
+      >
+        <AlertDialogPopup>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              <T>Clear this bot's browser data?</T>
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              <T>The bot is signed out of every site and its open browser tabs close.</T>
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogClose render={<Button variant="outline" />}>
+              <T>Cancel</T>
+            </AlertDialogClose>
+            <Button variant="destructive" onClick={() => void handleClearBrowserData()}>
+              <T>Clear browser data</T>
             </Button>
           </AlertDialogFooter>
         </AlertDialogPopup>

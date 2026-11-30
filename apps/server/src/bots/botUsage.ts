@@ -7,6 +7,7 @@ import {
   type BotBlockReasonCode,
   type BotDailyUsage,
   type BotGateCapability,
+  MessageId,
   type ModelSelection,
   type ProjectId,
   type ProviderInstanceId,
@@ -64,8 +65,12 @@ export function localDayStartUtc(now: DateTime.DateTime): DateTime.Utc {
   return DateTime.toUtc(DateTime.startOf(zoned, "day"));
 }
 
+/** The first message of a run started from the bot's page, which counts toward the daily run limit. */
+export const botRunMessageId = (commandUuid: string) => MessageId.make(`bot-run:${commandUuid}`);
+
 /**
- * Counts today's trigger runs (scheduled + webhook, excluding manual Run now) and
+ * Counts today's runs the run limit can block (scheduled, webhook, and Run now on the bot's
+ * page; not Run now on a trigger) and
  * today's token usage across all turns in the bot's project since local midnight.
  * Scoped by `project_id` and day start; never scans other projects' threads.
  */
@@ -85,8 +90,11 @@ export const queryBotDailyUsage = Effect.fn("BotUsage.queryDailyUsage")(function
         ON m.thread_id = t.thread_id
       WHERE t.project_id = ${projectId}
         AND m.created_at >= ${dayStartIso}
-        AND json_extract(m.payload_json, '$.scheduledTaskId') IS NOT NULL
-        AND m.message_id NOT LIKE '%:manual'
+        AND (
+          (json_extract(m.payload_json, '$.scheduledTaskId') IS NOT NULL
+            AND m.message_id NOT LIKE '%:manual')
+          OR m.message_id LIKE 'bot-run:%'
+        )
     `.pipe(
       NodeSqliteClient.readOnly,
       Effect.orElseSucceed(() => [{ run_count: 0 }]),

@@ -46,6 +46,7 @@ import {
   localDayStartUtc,
   makeBotGateResolver,
   queryBotDailyUsage,
+  botRunMessageId,
   resolveBotTriggerBlock,
 } from "./botUsage.ts";
 
@@ -716,7 +717,11 @@ const make = Effect.gen(function* () {
         runtimeMode: "approval-required",
         interactionMode: "default",
         workspaceStrategy: { type: "root" },
-        initialMessage: { text: input.prompt, attachments: [] },
+        initialMessage: {
+          messageId: botRunMessageId(commandUuid),
+          text: input.prompt,
+          attachments: [],
+        },
         createdBy: "user",
         creationSource: "web",
       })

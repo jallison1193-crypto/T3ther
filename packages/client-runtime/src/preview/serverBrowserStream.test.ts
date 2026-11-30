@@ -114,8 +114,10 @@ describe("preview stream control", () => {
     expect(onControl).toHaveBeenLastCalledWith({ ...agent, signIn: true });
     expect(client.send({ type: "finishSignIn" })).toBe(false);
     expect(client.send({ type: "cancelSignIn" })).toBe(true);
+    expect(client.send({ type: "resize", width: 900, height: 700 })).toBe(true);
     socket.control({ ...agent, signIn: true, controller: "another-viewer" });
     expect(client.send({ type: "cancelSignIn" })).toBe(false);
+    expect(client.send({ type: "resize", width: 640, height: 480 })).toBe(false);
     socket.control({ ...agent, signIn: true, controller: "you" });
     expect(client.send({ type: "finishSignIn" })).toBe(true);
     client.stop();

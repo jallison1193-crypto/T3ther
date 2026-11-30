@@ -515,6 +515,18 @@ describe("BotService", () => {
           runtimeMode: "approval-required",
           initialMessage: { text: "Do your goal now." },
         });
+        const runMessageId = launches[0]?.initialMessage?.messageId;
+        expect(runMessageId).toMatch(/^bot-run:/);
+
+        // Run now on the bot's page counts toward today's runs, like a scheduled run.
+        expect((yield* service.getUsage(created.projectId)).usage.runs).toBe(2);
+        yield* sql`
+          INSERT INTO orchestration_v2_projection_messages (
+            message_id, thread_id, run_id, node_id, role, streaming, created_at, updated_at, payload_json
+          ) VALUES
+            (${runMessageId ?? ""}, 'thread:today', 'run:5', 'node:5', 'user', 0, ${todayIso}, ${todayIso}, '{}')
+        `;
+        expect((yield* service.getUsage(created.projectId)).usage.runs).toBe(3);
 
         // The bot's saved model wins over the client's fallback; pause and the off switch refuse.
         const savedModel = {

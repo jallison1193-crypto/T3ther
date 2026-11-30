@@ -4015,6 +4015,11 @@ const make = Effect.gen(function* () {
                 await endSignIn(tab, "cancelled");
               return;
             }
+            // The paused bot is not driving, so a watcher's panel sizes the page until someone takes over.
+            if (handoff && message.type === "resize" && tab.control.controller === null) {
+              await dispatchViewerInput(tab, session, viewer, message);
+              return;
+            }
             if (handoff && message.type === "takeControl") {
               const holder = [...tab.viewers].find(
                 (other) => other.id === tab.control.controller && other !== viewer,

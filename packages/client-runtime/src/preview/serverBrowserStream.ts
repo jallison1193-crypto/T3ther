@@ -444,7 +444,8 @@ export function createPreviewStreamClient(
     send: (input) => {
       if (socket?.readyState !== WebSocket.OPEN) return false;
       if (!control?.canOperate) return false;
-      if (input.type === "cancelSignIn") {
+      // A pending sign-in follows a watcher's panel size until someone takes control.
+      if (input.type === "cancelSignIn" || (input.type === "resize" && control.signIn === true)) {
         if (control.signIn !== true || control.controller === "another-viewer") return false;
       } else if (input.type !== "takeControl" && control.controller !== "you") return false;
       socket.send(JSON.stringify(input));

@@ -109,6 +109,7 @@ On a bot's page (or under **Settings -> Bots**), the **Payments** setting defaul
 Each bot has daily usage limits to cap automated spending and run volume:
 
 - **Defaults:** 24 trigger runs per day and 2,000,000 tokens per day (`Runs and tokens`).
+- **What counts as a run:** Scheduled runs, webhook runs, and **Run now** at the top of the bot's page. **Run now** on a trigger and chatting in a bot thread don't count toward runs, but their tokens do.
 - **Modes:** Edit a bot's **Daily limits** in its settings to switch between **Runs and tokens**, **Runs only**, or **No limits**, or to adjust the daily caps.
 - **What stops when a limit is reached:** Scheduled ticks are skipped without building a backlog, incoming webhooks are refused, and **Run now** at the top of the bot's page is disabled. Clicking **Run now** on a trigger and chatting in a bot thread still work.
 - **Midnight reset:** Counts reset at local midnight on the server, and blocked triggers resume automatically without firing missed runs.

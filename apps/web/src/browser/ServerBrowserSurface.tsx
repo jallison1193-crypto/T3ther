@@ -441,7 +441,11 @@ export function ServerBrowserSurface(props: {
           if (next.controller !== "you") {
             setSelectMenu(null);
             clearInput();
-          } else if (previous?.controller !== "you") {
+          }
+          const gainedControl = next.controller === "you" && previous?.controller !== "you";
+          // A pending sign-in follows the panel before anyone takes control.
+          const signInShown = next.signIn && !previous?.signIn;
+          if (gainedControl || signInShown) {
             const size = sizeRef.current;
             if (followSize && size) client.send({ type: "resize", ...size });
           }

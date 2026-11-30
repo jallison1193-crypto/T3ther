@@ -766,7 +766,13 @@ it.effect("keeps a pending sign-in through takeover, idle time and a sign-in pop
       const input = { ...viewerInput(pending.tabId, true), threadId: bot.thread.threadId };
       const first = yield* browser.attachViewer(input);
       const second = yield* browser.attachViewer(input);
+      // Before anyone takes over, the page fills the watcher's panel.
+      yield* first.input({ type: "resize", width: 900, height: 700 });
+      expect(manualPage.viewportSize()).toEqual({ width: 900, height: 700 });
       yield* first.input({ type: "takeControl" });
+      // Once someone holds it, another watcher's panel no longer resizes the page.
+      yield* second.input({ type: "resize", width: 640, height: 480 });
+      expect(manualPage.viewportSize()).toEqual({ width: 900, height: 700 });
       // Taking over from another viewer leaves the first without control to finish.
       yield* second.input({ type: "takeControl" });
       yield* first.input({ type: "finishSignIn" });
