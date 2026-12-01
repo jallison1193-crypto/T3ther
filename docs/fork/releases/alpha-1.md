@@ -57,7 +57,7 @@ Based on T3 Code 0.1.12, synced with upstream `main` on DATE_OF_LAST_SYNC.
 Run the server from source. It serves the web app.
 
 ```sh
-git clone -b fork/main https://github.com/jallison1193-crypto/t3code.git t3ther
+git clone -b fork/main https://github.com/jallison1193-crypto/T3ther.git t3ther
 cd t3ther
 vp i
 vp run build:desktop

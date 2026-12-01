@@ -112,7 +112,7 @@ There are no downloads yet. For this alpha you run T3ther from source. Here is w
 
    ```sh
    # On Windows, add -c core.longpaths=true after "git clone"
-   git clone -b fork/main https://github.com/jallison1193-crypto/t3code.git t3ther
+   git clone -b fork/main https://github.com/jallison1193-crypto/T3ther.git t3ther
    cd t3ther
    vp i
    vp run build:desktop
@@ -153,7 +153,7 @@ These are on hold or still being built.
 
 T3ther is a small one-person project. Bug reports are welcome. Please include your OS, the agent you used, and steps to reproduce.
 
-- Report T3ther bugs in this repository's [Issues](https://github.com/jallison1193-crypto/t3code/issues), not to T3 Code.
+- Report T3ther bugs in this repository's [Issues](https://github.com/jallison1193-crypto/T3ther/issues), not to T3 Code.
 - If the same bug happens in official T3 Code, report it [there](https://github.com/pingdotgg/t3code) under their rules.
 - Ask before you start a large pull request.
 
