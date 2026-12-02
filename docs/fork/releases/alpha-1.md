@@ -82,7 +82,7 @@ You need [Vite+](https://viteplus.dev/guide/) first. Full steps are in the [READ
 - Payments are spotted by wording only, so a browser checkout can slip past.
 - Plugin workers lock folders but can't block network access yet.
 - The companion window and take-back notice have only been checked on Windows.
-- Some screens still say T3 Code, such as the first-run welcome page.
+- Places that mean official T3 Code still say so, such as the phone app, app.t3.codes and T3 Connect.
 
 ## Missing and coming later
 
