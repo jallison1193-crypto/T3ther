@@ -130,7 +130,7 @@ To update, run `git pull`, then `vp i` and `vp run build:desktop` again. Don't u
 
 ### Telemetry
 
-The server sends anonymous usage data to T3 Code's collector by default, the same as T3 Code. To turn it off, set `T3CODE_TELEMETRY_ENABLED=false` or `DO_NOT_TRACK=1` before you start it. [Telemetry](./docs/user/telemetry.md) has the details.
+T3ther sends no usage data by default. T3 Code's telemetry code is still there, and it reports to T3 Code's collector, so it only runs if you set `T3CODE_TELEMETRY_ENABLED=true`. [Telemetry](./docs/user/telemetry.md) has the details.
 
 ## Missing and coming later
 

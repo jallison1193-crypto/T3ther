@@ -68,7 +68,7 @@ You need [Vite+](https://viteplus.dev/guide/) first. Full steps are in the [READ
 
 - **Desktop app:** not in this release. A desktop build still carries T3 Code's name, icon and app ID and would replace an installed T3 Code.
 - **Phone:** use the regular T3 Code app and connect it to your T3ther server. T3ther's own features don't show there yet.
-- **Telemetry:** the server sends anonymous usage data to T3 Code's collector by default. Set `T3CODE_TELEMETRY_ENABLED=false` or `DO_NOT_TRACK=1` to turn it off.
+- **Telemetry:** off by default. T3 Code's usage reporting only runs if you set `T3CODE_TELEMETRY_ENABLED=true`, and it then goes to T3 Code's collector.
 
 ## Known limits
 
