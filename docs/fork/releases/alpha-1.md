@@ -2,7 +2,7 @@
 
 The first public release of T3ther, an independent fork of [T3 Code](https://github.com/pingdotgg/t3code). It is not affiliated with, endorsed by or maintained by T3 Tools, Inc.
 
-**This is an alpha.** One person has tested it, on Windows only. The fork's own features have not been checked on macOS, Linux or iOS. There are no installers yet: you run it from source (see [Install](#install)).
+**This is an alpha.** One person has tested it, on Windows only. The fork's own features have not been checked on macOS, Linux or iOS. There is a Windows installer; on macOS and Linux you run it from source (see [Install](#install)).
 
 Based on T3 Code 0.1.12, synced with upstream `main` on DATE_OF_LAST_SYNC.
 
@@ -54,7 +54,12 @@ Based on T3 Code 0.1.12, synced with upstream `main` on DATE_OF_LAST_SYNC.
 
 ## Install
 
-Run the server from source. It serves the web app.
+**Windows:** download `T3ther-<version>-x64.exe` below and run it. It installs beside T3 Code and keeps its data in `~/.t3ther`.
+
+- The installer isn't signed yet, so SmartScreen warns you. Click **More info**, then **Run anyway**.
+- The app doesn't update itself yet. Install the next release over this one.
+
+**From source** (any OS): run the server. It serves the web app.
 
 ```sh
 git clone -b fork/main https://github.com/jallison1193-crypto/T3ther.git t3ther
@@ -66,7 +71,7 @@ node apps/server/dist/bin.mjs --base-dir ~/.t3ther
 
 You need [Vite+](https://viteplus.dev/guide/) first. Full steps are in the [README](../../../README.md#install).
 
-- **Desktop app:** not in this release. A desktop build still carries T3 Code's name, icon and app ID and would replace an installed T3 Code.
+- **Desktop app on macOS and Linux:** not in this release.
 - **Phone:** use the regular T3 Code app and connect it to your T3ther server. T3ther's own features don't show there yet.
 - **Telemetry:** off by default. T3 Code's usage reporting only runs if you set `T3CODE_TELEMETRY_ENABLED=true`, and it then goes to T3 Code's collector.
 

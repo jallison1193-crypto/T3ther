@@ -203,9 +203,9 @@ Asked for 2026-11-18; do it when the fork goes public, and ask Josh before the r
   4. A bot page with its runs, and an approval card waiting in Needs you.
   5. Companion window (medium) beside another app, with the take-back notice at the top (Replay "Computer use" scenario).
 - Before the alpha release (found 2026-11-30; each needs Josh's call):
-  - Telemetry and `t3_feedback` reports go to T3 Code's PostHog by default (`AnalyticsService.ts` default key and host). Recommended: no default key in the fork, so telemetry is off until the fork has a collector.
-  - The sidebar shows T3's wordmark logo followed by "ther" (`SidebarChrome.tsx`). `TRADEMARK.md` rules out T3 logos in forks. Recommended: a plain-text T3ther name.
-  - A desktop build keeps T3 Code's app ID (`com.t3tools.t3code`), name and icons, so it installs over an official T3 Code and shares its data. Desktop stays out of the alpha until it has its own ID, name and icon.
+  - Done 2026-12-02: telemetry is off by default (`AnalyticsService.ts`); it runs only with `T3CODE_TELEMETRY_ENABLED=true`.
+  - Decided 2026-12-02: Josh keeps T3 Code's logo and look; the app is named T3ther.
+  - Done 2026-12-02: the desktop app has its own name, app ID (`com.t3ther.app`), protocol and data folder (`~/.t3ther`), so it installs beside T3 Code. Its own icon is still open.
   - In-app links send fork users to T3 Code: the boot error's "report a bug" (`bootError.ts`), startup recovery's releases link (`DesktopStartupRecovery.ts`), the Triage feature (files issues on `pingdotgg/t3code`), the download and privacy links (`branding.ts`, `legalLinks.ts`).
   - Upstream GitHub machinery on the fork: Issues are off; `CONTRIBUTING.md`, `SECURITY.md`, the issue templates and the PR template point at T3 Code's Discord, Discussions and security email; `ci.yml` needs Blacksmith runners; `issue-vouch`, `pr-vouch`, `pr-limits`, `pr-size` and `stale-needs-more-info` act on fork issues and PRs with no repository guard.
   - Repo settings: default branch `main` (upstream's) rather than `fork/main`; description is still T3 Code's tagline.

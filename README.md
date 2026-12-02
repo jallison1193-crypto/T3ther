@@ -89,15 +89,23 @@ Bots run only on Claude, Codex, Antigravity and Grok (see [Bots](#bots)).
 
 ## Install
 
-There are no downloads yet. For this alpha you run T3ther from source. Here is what works today.
+For this alpha there is a Windows installer, or you can run T3ther from source. Here is what works today.
 
 | How                                                                                     | Status                                                                                                                                                                                                                                                                                             |
 | --------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Server with the web app, from source                                                    | Works. Steps below.                                                                                                                                                                                                                                                                                |
-| Desktop app                                                                             | Not yet. A desktop build still uses T3 Code's app name, icon and app ID, so it would replace an installed T3 Code. It comes once T3ther has its own.                                                                                                                                               |
+| Desktop app for Windows                                                                 | Download `T3ther-<version>-x64.exe` from [Releases](https://github.com/jallison1193-crypto/T3ther/releases). It installs beside T3 Code and keeps its data in `~/.t3ther`. See [Desktop app](#desktop-app-windows).                                                                                |
+| Desktop app for macOS and Linux                                                         | Not yet. Run the server from source.                                                                                                                                                                                                                                                               |
 | `npx t3`, the t3.codes install scripts, Homebrew, winget and the other package managers | These install official T3 Code, not T3ther.                                                                                                                                                                                                                                                        |
 | app.t3.codes                                                                            | That is official T3 Code's web app. It can connect to a T3ther server, but it won't show T3ther's features.                                                                                                                                                                                        |
 | Phone                                                                                   | Use the regular T3 Code app for [iOS](https://apps.apple.com/us/app/t3-code-remote-claude-more/id6787819824) or [Android](https://play.google.com/store/apps/details?id=com.t3tools.t3code) and connect it to your T3ther server. Your threads show up there, but T3ther's own features don't yet. |
+
+### Desktop app (Windows)
+
+1. Download `T3ther-<version>-x64.exe` from [Releases](https://github.com/jallison1193-crypto/T3ther/releases) and run it.
+2. The installer isn't signed yet, so Windows SmartScreen warns you. Click **More info**, then **Run anyway**.
+
+The app doesn't update itself yet. To update, download the new installer from Releases and run it over the old one.
 
 ### Run the server from source
 

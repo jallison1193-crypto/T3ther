@@ -68,5 +68,28 @@ module.exports = async ({ appOutDir, electronPlatformName, arch, packager }) => 
   }
   if (result.status !== 0)
     throw new Error(`Server compile cache generation failed: ${result.error || result.stderr}`);
+  if (electronPlatformName === "win32") waitUntilWritable(executable);
   console.log("[server-compile-cache] Prepared server bytecode with packaged Electron");
 };
+
+// Antivirus locks a just-run unsigned exe about half a second after it exits, for a few seconds,
+// and @electron/fuses then fails with EBUSY. Wait until the exe has stayed writable for a while.
+function waitUntilWritable(file) {
+  const started = Date.now();
+  let writableSince = started;
+  let locked = false;
+  while (Date.now() - writableSince < 5_000) {
+    try {
+      fs.closeSync(fs.openSync(file, "r+"));
+    } catch (error) {
+      if (!["EBUSY", "EPERM"].includes(error.code) || Date.now() - started > 60_000) throw error;
+      locked = true;
+      writableSince = Date.now();
+    }
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 100);
+  }
+  if (locked)
+    console.log(
+      `[server-compile-cache] Waited ${Date.now() - started}ms for ${path.basename(file)} to unlock`,
+    );
+}
