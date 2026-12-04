@@ -231,11 +231,11 @@ export function BotSettingsPanel({
     if (saving || !canUpdateBot || !connected || !botsEnabled || !isDirty) return;
     const trimmedName = draftName.trim();
     if (!trimmedName || /[\r\n\v\f\u0085\u2028\u2029]/u.test(trimmedName)) {
-      reportError(gt("Could not save bot"), gt("Bot name must be a non-empty single line."));
+      reportError(gt`Could not save bot`, gt`Bot name must be a non-empty single line.`);
       return;
     }
     if (draftLimits === null) {
-      reportError(gt("Could not save bot"), gt("Daily limits must be positive whole numbers."));
+      reportError(gt`Could not save bot`, gt`Daily limits must be positive whole numbers.`);
       return;
     }
     setSaving(true);
@@ -255,7 +255,7 @@ export function BotSettingsPanel({
     setSaving(false);
     if (result._tag === "Failure") {
       if (!isAtomCommandInterrupted(result)) {
-        reportError(gt("Could not save bot"), squashAtomCommandFailure(result));
+        reportError(gt`Could not save bot`, squashAtomCommandFailure(result));
       }
       return;
     }
@@ -271,11 +271,11 @@ export function BotSettingsPanel({
     setClearingBrowserData(false);
     if (result._tag === "Failure") {
       if (!isAtomCommandInterrupted(result)) {
-        reportError(gt("Could not clear browser data"), squashAtomCommandFailure(result));
+        reportError(gt`Could not clear browser data`, squashAtomCommandFailure(result));
       }
       return;
     }
-    toastManager.add({ type: "success", title: gt("Browser data cleared") });
+    toastManager.add({ type: "success", title: gt`Browser data cleared` });
   };
 
   const fieldsDisabled = !canUpdateBot || !connected || !botsEnabled || saving;
@@ -309,12 +309,12 @@ export function BotSettingsPanel({
   ) : null;
 
   const approvalsLabels: Record<BotApprovalsMode, string> = {
-    t3_gate: gt("T3 safety gate (recommended)"),
-    provider: gt("Provider's own approvals (less safe)"),
+    t3_gate: gt`T3 safety gate (recommended)`,
+    provider: gt`Provider's own approvals (less safe)`,
   };
   const paymentsLabels: Record<BotPaymentsMode, string> = {
-    blocked: gt("Blocked (recommended)"),
-    ask: gt("Ask me each time"),
+    blocked: gt`Blocked (recommended)`,
+    ask: gt`Ask me each time`,
   };
 
   const content = (
@@ -325,7 +325,7 @@ export function BotSettingsPanel({
         </p>
       ) : null}
       <SettingsSection
-        title={gt("Bot settings")}
+        title={gt`Bot settings`}
         headerAction={
           renderContainer === undefined && saveBar !== null ? (
             <div className="flex items-center gap-1.5">{saveBar}</div>
@@ -333,11 +333,11 @@ export function BotSettingsPanel({
         }
       >
         <SettingsRow
-          title={gt("Name")}
+          title={gt`Name`}
           control={
             <div className="w-full @min-[32rem]/settings-row:w-72">
               <Input
-                aria-label={gt("Name")}
+                aria-label={gt`Name`}
                 disabled={fieldsDisabled}
                 maxLength={120}
                 value={draftName}
@@ -347,7 +347,7 @@ export function BotSettingsPanel({
           }
         />
         <SettingsRow
-          title={gt("Model")}
+          title={gt`Model`}
           control={
             <BotModelPicker
               environmentId={environmentId}
@@ -371,12 +371,10 @@ export function BotSettingsPanel({
                 </Badge>
               </span>
             ) : (
-              gt("Approvals")
+              gt`Approvals`
             )
           }
-          description={gt(
-            "T3's safety gate asks before sending, deleting, fetching URLs, or changing agent settings. Provider's own approvals unlocks unsupported providers and changes nothing for supported providers.",
-          )}
+          description={gt`T3's safety gate asks before sending, deleting, fetching URLs, or changing agent settings. Provider's own approvals unlocks unsupported providers and changes nothing for supported providers.`}
           control={
             <Select
               value={draftApprovals}
@@ -389,7 +387,7 @@ export function BotSettingsPanel({
                 }
               }}
             >
-              <SelectTrigger aria-label={gt("Approvals")}>
+              <SelectTrigger aria-label={gt`Approvals`}>
                 <SelectValue>{approvalsLabels[draftApprovals]}</SelectValue>
               </SelectTrigger>
               <SelectPopup>
@@ -409,12 +407,10 @@ export function BotSettingsPanel({
                 </Badge>
               </span>
             ) : (
-              gt("Payments")
+              gt`Payments`
             )
           }
-          description={gt(
-            "Blocked declines payments automatically. Ask me each time holds each payment for Approve once.",
-          )}
+          description={gt`Blocked declines payments automatically. Ask me each time holds each payment for Approve once.`}
           control={
             <Select
               value={draftPayments}
@@ -427,7 +423,7 @@ export function BotSettingsPanel({
                 }
               }}
             >
-              <SelectTrigger aria-label={gt("Payments")}>
+              <SelectTrigger aria-label={gt`Payments`}>
                 <SelectValue>{paymentsLabels[draftPayments]}</SelectValue>
               </SelectTrigger>
               <SelectPopup>
@@ -438,10 +434,8 @@ export function BotSettingsPanel({
           }
         />
         <SettingsRow
-          title={gt("Daily summary")}
-          description={gt(
-            "Once a day, the bot sums up its runs and anything waiting on you. Skipped when nothing happened. Uses tokens, not runs.",
-          )}
+          title={gt`Daily summary`}
+          description={gt`Once a day, the bot sums up its runs and anything waiting on you. Skipped when nothing happened. Uses tokens, not runs.`}
           control={
             <div className="flex items-center gap-3">
               {draftDailySummary.enabled ? (
@@ -450,9 +444,9 @@ export function BotSettingsPanel({
                   size="sm"
                   type="time"
                   className="w-32"
-                  aria-label={gt("Summary time", {
-                    $context: "time of day for the bot's daily summary",
-                  })}
+                  aria-label={gt({
+                    context: "time of day for the bot's daily summary",
+                  })`Summary time`}
                   disabled={fieldsDisabled}
                   value={draftDailySummary.timeOfDay.padStart(5, "0")}
                   onChange={(event) => {
@@ -474,16 +468,14 @@ export function BotSettingsPanel({
                     dailySummary: { ...draftDailySummary, enabled: Boolean(checked) },
                   })
                 }
-                aria-label={gt("Daily summary")}
+                aria-label={gt`Daily summary`}
               />
             </div>
           }
         />
         <SettingsRow
-          title={gt("Browser")}
-          description={gt(
-            "Sites this bot is signed in to stay signed in between runs. Clearing signs it out of all of them.",
-          )}
+          title={gt`Browser`}
+          description={gt`Sites this bot is signed in to stay signed in between runs. Clearing signs it out of all of them.`}
           control={
             <Button
               type="button"
@@ -496,26 +488,26 @@ export function BotSettingsPanel({
             </Button>
           }
         />
-        <SettingsRow title={gt("Goal")}>
+        <SettingsRow title={gt`Goal`}>
           <div className="py-2">
             <Textarea
-              aria-label={gt("Goal")}
+              aria-label={gt`Goal`}
               disabled={fieldsDisabled}
               rows={3}
-              placeholder={gt("Describe what this bot should do on every run.")}
+              placeholder={gt`Describe what this bot should do on every run.`}
               value={draftGoal}
               onChange={(event) => setEditDraft({ ...currentDraft, goal: event.target.value })}
             />
           </div>
         </SettingsRow>
         <SettingsRow
-          title={gt("Daily limits")}
+          title={gt`Daily limits`}
           description={todaySummary}
           control={
             <BotLimitModeSelect
               value={draftLimitMode}
               disabled={fieldsDisabled}
-              ariaLabel={gt("Daily limits")}
+              ariaLabel={gt`Daily limits`}
               onChange={(next) => setEditDraft({ ...currentDraft, limitMode: next })}
             />
           }
@@ -541,7 +533,7 @@ export function BotSettingsPanel({
       />
 
       <SettingsSection
-        title={gt("Triggers")}
+        title={gt`Triggers`}
         headerAction={
           canOperateTasks ? (
             <Button
@@ -559,20 +551,17 @@ export function BotSettingsPanel({
       >
         {!connected ? (
           <SettingsRow
-            title={gt("Environment disconnected")}
-            description={gt("Reconnect this environment to manage triggers.")}
+            title={gt`Environment disconnected`}
+            description={gt`Reconnect this environment to manage triggers.`}
           />
         ) : tasksQuery.error ? (
-          <SettingsRow
-            title={gt("Could not load scheduled tasks")}
-            description={tasksQuery.error}
-          />
+          <SettingsRow title={gt`Could not load scheduled tasks`} description={tasksQuery.error} />
         ) : tasksQuery.data === null ? (
-          <SettingsRow title={gt("Loading triggers…")} role="status" />
+          <SettingsRow title={gt`Loading triggers…`} role="status" />
         ) : triggers.length === 0 ? (
           <SettingsRow
-            title={gt("No triggers yet")}
-            description={gt("Add a schedule or webhook to run this bot automatically.")}
+            title={gt`No triggers yet`}
+            description={gt`Add a schedule or webhook to run this bot automatically.`}
           />
         ) : (
           triggers.map((task) => (

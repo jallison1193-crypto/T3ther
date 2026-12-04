@@ -83,7 +83,7 @@ function ProjectMemoryEditor({
     if (result._tag === "Failure") {
       setSaveError({
         targetKey,
-        message: formatProjectMemoryError(result.cause, gt("Failed to save project memory.")),
+        message: formatProjectMemoryError(result.cause, gt`Failed to save project memory.`),
       });
       return;
     }
@@ -99,21 +99,19 @@ function ProjectMemoryEditor({
     <SettingsRow
       id={setting.id}
       title={setting.title}
-      description={gt(
-        "Markdown notes stored in MEMORY.md for this project. Agents in this project also read and update this file.",
-      )}
+      description={gt`Markdown notes stored in MEMORY.md for this project. Agents in this project also read and update this file.`}
     >
       <div className="mt-3 max-w-2xl space-y-2.5 pb-3.5">
         {isInitialLoading ? (
-          <p className="text-xs text-muted-foreground">{gt("Loading MEMORY.md...")}</p>
+          <p className="text-xs text-muted-foreground">{gt`Loading MEMORY.md...`}</p>
         ) : loadFailure !== null ? (
           <Alert variant="error">
             <AlertDescription>
-              {formatProjectMemoryError(loadFailure, gt("Could not load project memory."))}
+              {formatProjectMemoryError(loadFailure, gt`Could not load project memory.`)}
             </AlertDescription>
             <AlertAction>
               <Button size="xs" variant="outline" type="button" onClick={() => refreshMemory()}>
-                {gt("Retry")}
+                {gt`Retry`}
               </Button>
             </AlertAction>
           </Alert>
@@ -124,9 +122,7 @@ function ProjectMemoryEditor({
               rows={8}
               value={currentText}
               disabled={!canEdit || isSaving}
-              placeholder={gt(
-                "No project memory saved yet. Add Markdown notes, conventions, or context for agents working in this project.",
-              )}
+              placeholder={gt`No project memory saved yet. Add Markdown notes, conventions, or context for agents working in this project.`}
               onChange={(event) => {
                 setSaveError(null);
                 setOptimisticSaved(null);
@@ -135,20 +131,18 @@ function ProjectMemoryEditor({
             />
             {isEmpty ? (
               <p className="text-xs text-muted-foreground">
-                {gt("MEMORY.md has not been created yet. Saving will create it.")}
+                {gt`MEMORY.md has not been created yet. Saving will create it.`}
               </p>
             ) : null}
             {!canEdit ? (
               <p className="text-xs text-muted-foreground">
-                {gt("This connection does not have permission to edit project memory.")}
+                {gt`This connection does not have permission to edit project memory.`}
               </p>
             ) : null}
             {!withinLimit ? (
               <Alert variant="error">
                 <AlertDescription>
-                  {gt("Project memory exceeds the {limit} UTF-8 byte limit.", {
-                    limit: formatMemoryByteSize(PROJECT_MEMORY_MAX_BYTES),
-                  })}
+                  {gt`Project memory exceeds the ${{ limit: formatMemoryByteSize(PROJECT_MEMORY_MAX_BYTES) }} UTF-8 byte limit.`}
                 </AlertDescription>
               </Alert>
             ) : null}
@@ -165,10 +159,7 @@ function ProjectMemoryEditor({
                     : "text-xs font-medium text-destructive"
                 }
               >
-                {gt("{used} / {max} bytes", {
-                  used: byteLength.toLocaleString(),
-                  max: PROJECT_MEMORY_MAX_BYTES.toLocaleString(),
-                })}
+                {gt`${{ used: byteLength.toLocaleString() }} / ${{ max: PROJECT_MEMORY_MAX_BYTES.toLocaleString() }} bytes`}
               </span>
               <div className="flex items-center gap-2">
                 {isDirty ? (
@@ -182,7 +173,7 @@ function ProjectMemoryEditor({
                       setDraft(null);
                     }}
                   >
-                    {gt("Discard")}
+                    {gt`Discard`}
                   </Button>
                 ) : null}
                 <Button
@@ -191,7 +182,7 @@ function ProjectMemoryEditor({
                   disabled={!canEdit || isSaving || !isDirty || !withinLimit}
                   onClick={() => void handleSave()}
                 >
-                  {isSaving ? gt("Saving...") : gt("Save memory")}
+                  {isSaving ? gt`Saving...` : gt`Save memory`}
                 </Button>
               </div>
             </div>
@@ -220,7 +211,7 @@ export function ProjectMemorySettings() {
       <SettingsRow
         id={setting.id}
         title={setting.title}
-        description={gt("Reconnect the selected environment to view and edit project memory.")}
+        description={gt`Reconnect the selected environment to view and edit project memory.`}
       />
     );
   }

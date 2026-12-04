@@ -99,23 +99,20 @@ function KnowledgeFilePreviewBody({
       <DialogHeader>
         <DialogTitle>{file.name}</DialogTitle>
         <DialogDescription>
-          {gt("{size} · Updated {updated}", {
-            size: formatMemoryByteSize(detail?.sizeBytes ?? file.sizeBytes),
-            updated: formatUpdatedTimestamp(detail?.updatedAt ?? file.updatedAt),
-          })}
+          {gt`${{ size: formatMemoryByteSize(detail?.sizeBytes ?? file.sizeBytes) }} · Updated ${{ updated: formatUpdatedTimestamp(detail?.updatedAt ?? file.updatedAt) }}`}
         </DialogDescription>
       </DialogHeader>
       <DialogPanel>
         {AsyncResult.isInitial(detailResult) ? (
-          <p className="text-sm text-muted-foreground">{gt("Loading file contents...")}</p>
+          <p className="text-sm text-muted-foreground">{gt`Loading file contents...`}</p>
         ) : failure !== null ? (
           <Alert variant="error">
             <AlertDescription>
-              {formatProjectMemoryError(failure, gt("Could not load knowledge file."))}
+              {formatProjectMemoryError(failure, gt`Could not load knowledge file.`)}
             </AlertDescription>
             <AlertAction>
               <Button size="xs" variant="outline" type="button" onClick={() => refreshDetail()}>
-                {gt("Retry")}
+                {gt`Retry`}
               </Button>
             </AlertAction>
           </Alert>
@@ -126,7 +123,7 @@ function KnowledgeFilePreviewBody({
         ) : null}
       </DialogPanel>
       <DialogFooter variant="bare">
-        <DialogClose render={<Button variant="outline" type="button" />}>{gt("Close")}</DialogClose>
+        <DialogClose render={<Button variant="outline" type="button" />}>{gt`Close`}</DialogClose>
       </DialogFooter>
     </>
   );
@@ -190,17 +187,11 @@ function ProjectKnowledgeManager({
   ): string => {
     switch (reason) {
       case "too_large":
-        return gt("{name} exceeds the {limit} file size limit.", {
-          name: fileName,
-          limit: formatMemoryByteSize(PROJECT_KNOWLEDGE_FILE_MAX_BYTES),
-        });
+        return gt`${{ name: fileName }} exceeds the ${{ limit: formatMemoryByteSize(PROJECT_KNOWLEDGE_FILE_MAX_BYTES) }} file size limit.`;
       case "max_files_exceeded":
-        return gt("{name} was skipped because the {max} knowledge file limit was reached.", {
-          name: fileName,
-          max: PROJECT_KNOWLEDGE_MAX_FILES,
-        });
+        return gt`${{ name: fileName }} was skipped because the ${{ max: PROJECT_KNOWLEDGE_MAX_FILES }} knowledge file limit was reached.`;
       default:
-        return gt("{name} has an invalid filename.", { name: fileName });
+        return gt`${{ name: fileName }} has an invalid filename.`;
     }
   };
 
@@ -219,19 +210,14 @@ function ProjectKnowledgeManager({
       });
       if (classification.kind === "unsupported") {
         errors.push(
-          gt("{name} is not a supported text, code, or PDF file.", {
-            name: file.name || gt("Selected file"),
-          }),
+          gt`${{ name: file.name || gt`Selected file` }} is not a supported text, code, or PDF file.`,
         );
         continue;
       }
 
       if (classification.kind === "text" && file.size > PROJECT_KNOWLEDGE_FILE_MAX_BYTES) {
         errors.push(
-          gt("{name} exceeds the {limit} file size limit.", {
-            name: file.name,
-            limit: formatMemoryByteSize(PROJECT_KNOWLEDGE_FILE_MAX_BYTES),
-          }),
+          gt`${{ name: file.name }} exceeds the ${{ limit: formatMemoryByteSize(PROJECT_KNOWLEDGE_FILE_MAX_BYTES) }} file size limit.`,
         );
         continue;
       }
@@ -242,7 +228,7 @@ function ProjectKnowledgeManager({
           classification.kind === "pdf" ? await extractPdfTextAsMarkdown(file) : await file.text();
       } catch (cause) {
         const detail =
-          cause instanceof Error && cause.message ? cause.message : gt("Could not read file.");
+          cause instanceof Error && cause.message ? cause.message : gt`Could not read file.`;
         errors.push(`${file.name}: ${detail}`);
         continue;
       }
@@ -252,10 +238,7 @@ function ProjectKnowledgeManager({
         utf8ByteLength(content) > PROJECT_KNOWLEDGE_FILE_MAX_BYTES
       ) {
         errors.push(
-          gt("{name} exceeds the {limit} file size limit.", {
-            name: file.name,
-            limit: formatMemoryByteSize(PROJECT_KNOWLEDGE_FILE_MAX_BYTES),
-          }),
+          gt`${{ name: file.name }} exceeds the ${{ limit: formatMemoryByteSize(PROJECT_KNOWLEDGE_FILE_MAX_BYTES) }} file size limit.`,
         );
         continue;
       }
@@ -280,10 +263,7 @@ function ProjectKnowledgeManager({
       });
       if (result._tag === "Failure") {
         errors.push(
-          formatProjectMemoryError(
-            result.cause,
-            gt("Failed to upload {name}.", { name: check.name }),
-          ),
+          formatProjectMemoryError(result.cause, gt`Failed to upload ${{ name: check.name }}.`),
         );
         continue;
       }
@@ -306,10 +286,7 @@ function ProjectKnowledgeManager({
     setIsDeleting(false);
     if (result._tag === "Failure") {
       setDeleteError(
-        formatProjectMemoryError(
-          result.cause,
-          gt("Failed to delete {name}.", { name: targetName }),
-        ),
+        formatProjectMemoryError(result.cause, gt`Failed to delete ${{ name: targetName }}.`),
       );
       return;
     }
@@ -323,9 +300,7 @@ function ProjectKnowledgeManager({
     <SettingsRow
       id={setting.id}
       title={setting.title}
-      description={gt(
-        "Reference documents available to agents in this project. Upload Markdown, text, JSON, CSV, code files, or PDFs (converted to Markdown).",
-      )}
+      description={gt`Reference documents available to agents in this project. Upload Markdown, text, JSON, CSV, code files, or PDFs (converted to Markdown).`}
       control={
         <div className="flex items-center gap-2">
           <input
@@ -333,7 +308,7 @@ function ProjectKnowledgeManager({
             type="file"
             multiple
             accept={WEB_KNOWLEDGE_FILE_INPUT_ACCEPT}
-            aria-label={gt("Choose knowledge files")}
+            aria-label={gt`Choose knowledge files`}
             className="hidden"
             onChange={(event) => {
               const selected = Array.from(event.target.files ?? []);
@@ -349,7 +324,7 @@ function ProjectKnowledgeManager({
             onClick={() => fileInputRef.current?.click()}
           >
             <UploadIcon className="size-3.5" />
-            {isUploading ? gt("Uploading...") : gt("Add files")}
+            {isUploading ? gt`Uploading...` : gt`Add files`}
           </Button>
         </div>
       }
@@ -384,7 +359,7 @@ function ProjectKnowledgeManager({
       >
         {!canAdd ? (
           <p className="text-xs text-muted-foreground">
-            {gt("This connection does not have permission to upload knowledge files.")}
+            {gt`This connection does not have permission to upload knowledge files.`}
           </p>
         ) : null}
 
@@ -399,7 +374,7 @@ function ProjectKnowledgeManager({
             </AlertDescription>
             <AlertAction>
               <Button size="xs" variant="ghost" type="button" onClick={() => setUploadErrors(null)}>
-                {gt("Dismiss")}
+                {gt`Dismiss`}
               </Button>
             </AlertAction>
           </Alert>
@@ -412,15 +387,15 @@ function ProjectKnowledgeManager({
         ) : null}
 
         {isInitialLoading ? (
-          <p className="text-xs text-muted-foreground">{gt("Loading knowledge files...")}</p>
+          <p className="text-xs text-muted-foreground">{gt`Loading knowledge files...`}</p>
         ) : listFailure !== null ? (
           <Alert variant="error">
             <AlertDescription>
-              {formatProjectMemoryError(listFailure, gt("Could not load knowledge files."))}
+              {formatProjectMemoryError(listFailure, gt`Could not load knowledge files.`)}
             </AlertDescription>
             <AlertAction>
               <Button size="xs" variant="outline" type="button" onClick={() => refreshList()}>
-                {gt("Retry")}
+                {gt`Retry`}
               </Button>
             </AlertAction>
           </Alert>
@@ -429,7 +404,7 @@ function ProjectKnowledgeManager({
             data-slot="knowledge-dropzone"
             className="rounded-lg border border-dashed px-4 py-5 text-center text-xs text-muted-foreground"
           >
-            {gt("No knowledge files yet. Drag and drop files here or click Add files to upload.")}
+            {gt`No knowledge files yet. Drag and drop files here or click Add files to upload.`}
           </div>
         ) : (
           <div className="space-y-1.5">
@@ -447,10 +422,7 @@ function ProjectKnowledgeManager({
                         {file.name}
                       </p>
                       <p className="text-2xs text-muted-foreground">
-                        {gt("{size} · Updated {updated}", {
-                          size: formatMemoryByteSize(file.sizeBytes),
-                          updated: formatUpdatedTimestamp(file.updatedAt),
-                        })}
+                        {gt`${{ size: formatMemoryByteSize(file.sizeBytes) }} · Updated ${{ updated: formatUpdatedTimestamp(file.updatedAt) }}`}
                       </p>
                     </div>
                   </button>
@@ -458,7 +430,7 @@ function ProjectKnowledgeManager({
                     size="icon-xs"
                     variant="ghost"
                     type="button"
-                    aria-label={gt("Delete {name}", { name: file.name })}
+                    aria-label={gt`Delete ${{ name: file.name }}`}
                     disabled={!canDelete || isDeleting}
                     onClick={() => {
                       setDeleteError(null);
@@ -471,10 +443,7 @@ function ProjectKnowledgeManager({
               ))}
             </div>
             <p className="text-2xs text-muted-foreground">
-              {gt("{count} of {max} files · Drag and drop files here to add or overwrite", {
-                count: files.length,
-                max: PROJECT_KNOWLEDGE_MAX_FILES,
-              })}
+              {gt`${{ count: files.length }} of ${{ max: PROJECT_KNOWLEDGE_MAX_FILES }} files · Drag and drop files here to add or overwrite`}
             </p>
           </div>
         )}
@@ -497,12 +466,10 @@ function ProjectKnowledgeManager({
       >
         <DialogPopup className="max-w-md">
           <DialogHeader>
-            <DialogTitle>{gt("Delete knowledge file")}</DialogTitle>
+            <DialogTitle>{gt`Delete knowledge file`}</DialogTitle>
             <DialogDescription>
               {confirmDeleteName !== null
-                ? gt("Remove {name} from this project's knowledge files?", {
-                    name: confirmDeleteName,
-                  })
+                ? gt`Remove ${{ name: confirmDeleteName }} from this project's knowledge files?`
                 : ""}
             </DialogDescription>
           </DialogHeader>
@@ -513,7 +480,7 @@ function ProjectKnowledgeManager({
               disabled={isDeleting}
               onClick={() => setConfirmDeleteName(null)}
             >
-              {gt("Cancel")}
+              {gt`Cancel`}
             </Button>
             <Button
               variant="destructive"
@@ -521,7 +488,7 @@ function ProjectKnowledgeManager({
               disabled={isDeleting}
               onClick={() => void confirmDelete()}
             >
-              {isDeleting ? gt("Deleting...") : gt("Delete")}
+              {isDeleting ? gt`Deleting...` : gt`Delete`}
             </Button>
           </DialogFooter>
         </DialogPopup>
@@ -548,7 +515,7 @@ export function ProjectKnowledgeSettings() {
       <SettingsRow
         id={setting.id}
         title={setting.title}
-        description={gt("Reconnect the selected environment to view and manage knowledge files.")}
+        description={gt`Reconnect the selected environment to view and manage knowledge files.`}
       />
     );
   }

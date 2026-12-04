@@ -32,15 +32,15 @@ const COLUMN_DOT_CLASS = {
 function columnLabel(gt: ReturnType<typeof useGT>, column: ProjectThreadBoardColumn): string {
   switch (column) {
     case "review":
-      return gt("Ready for review");
+      return gt`Ready for review`;
     case "waiting":
-      return gt("Waiting on you");
+      return gt`Waiting on you`;
     case "working":
-      return gt("Working");
+      return gt`Working`;
     case "idle":
-      return gt("Idle");
+      return gt`Idle`;
     case "done":
-      return gt("Done");
+      return gt`Done`;
   }
 }
 
@@ -175,7 +175,7 @@ export function ProjectThreadsScreen(props: {
   return (
     <View collapsable={false} className="flex-1 bg-screen">
       <AppBar
-        title={gt("Threads")}
+        title={gt`Threads`}
         subtitle={props.project?.displayName}
         onBack={props.onBack}
         hideBottomBorder
@@ -195,16 +195,16 @@ export function ProjectThreadsScreen(props: {
             <View className="flex-1 items-center justify-center">
               <EmptyState
                 variant="plain"
-                title={gt("Project not found")}
-                detail={gt("This project could not be found in your connected environments.")}
+                title={gt`Project not found`}
+                detail={gt`This project could not be found in your connected environments.`}
               />
             </View>
           ) : props.sections.length === 0 ? (
             <View className="flex-1 items-center justify-center">
               <EmptyState
                 variant="plain"
-                title={gt("No threads yet")}
-                detail={gt("Threads started in this project show up here by status.")}
+                title={gt`No threads yet`}
+                detail={gt`Threads started in this project show up here by status.`}
               />
             </View>
           ) : (

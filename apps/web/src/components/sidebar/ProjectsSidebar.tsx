@@ -123,7 +123,7 @@ function ThreadFolderMemberControls({
     <div className="group/folder-member flex min-w-0 items-center">
       <div className="min-w-0 flex-1">{children}</div>
       <div className="shrink-0 opacity-100 pointer-fine:opacity-0 group-hover/folder-member:opacity-100 group-focus-within/folder-member:opacity-100">
-        <SidebarHeaderIconButton label={gt("Change thread folder")} onClick={onChangeFolder}>
+        <SidebarHeaderIconButton label={gt`Change thread folder`} onClick={onChangeFolder}>
           <FolderInputIcon />
         </SidebarHeaderIconButton>
       </div>
@@ -227,13 +227,13 @@ export function ProjectsSidebar() {
             <T>Search</T>
           </button>
           <SidebarHeaderIconButton
-            label={gt("Add project")}
+            label={gt`Add project`}
             onClick={() => openCommandPalette({ open: "add-project" })}
           >
             <FolderPlusIcon />
           </SidebarHeaderIconButton>
           <SidebarHeaderIconButton
-            label={gt("New thread")}
+            label={gt`New thread`}
             onClick={() => {
               if (isMobile) setOpenMobile(false);
               openCommandPalette({ open: "new-thread-in" });
@@ -244,7 +244,7 @@ export function ProjectsSidebar() {
         </div>
         <div className="mt-1 flex justify-center px-1">
           <SidebarModeFilter
-            label={gt("Thread mode filter")}
+            label={gt`Thread mode filter`}
             activeMode={effectiveModeFilter}
             onModeSelect={selectMode}
           />
@@ -253,7 +253,7 @@ export function ProjectsSidebar() {
       <SidebarContent>
         {sidebarNeedsYouEnabled && sections.needsYou.length > 0 ? (
           <SidebarGroup>
-            <SidebarSectionHeading label={gt("Needs you")} />
+            <SidebarSectionHeading label={gt`Needs you`} />
             <SidebarMenu>
               {sections.needsYou.map((thread) => (
                 <ThreadNavRow
@@ -292,7 +292,7 @@ export function ProjectsSidebar() {
             />
 
             <SidebarGroup>
-              <SidebarSectionHeading label={gt("Projects")} />
+              <SidebarSectionHeading label={gt`Projects`} />
               {sections.projects.length === 0 ? (
                 <p className="px-(--sidebar-row-content-inset) py-1 text-xs text-sidebar-muted-foreground">
                   {effectiveModeFilter === "work" ? (
@@ -333,8 +333,8 @@ export function ProjectsSidebar() {
                                     role="img"
                                     aria-label={
                                       attentionTone === "waiting"
-                                        ? gt("Waiting on you")
-                                        : gt("Ready for review")
+                                        ? gt`Waiting on you`
+                                        : gt`Ready for review`
                                     }
                                     className={cn(
                                       "size-1.5 rounded-full",
@@ -350,8 +350,8 @@ export function ProjectsSidebar() {
                               aria-expanded={isExpanded}
                               aria-label={
                                 isExpanded
-                                  ? gt("Collapse {name}", { name: group.displayName })
-                                  : gt("Expand {name}", { name: group.displayName })
+                                  ? gt`Collapse ${{ name: group.displayName }}`
+                                  : gt`Expand ${{ name: group.displayName }}`
                               }
                               onClick={() => toggleProject(group.projectKey)}
                               className="flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-(--control-radius) text-sidebar-muted-foreground outline-none hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
@@ -414,7 +414,7 @@ export function ProjectsSidebar() {
 
             {sections.pinned.length > 0 ? (
               <SidebarGroup>
-                <SidebarSectionHeading label={gt("Pinned")} />
+                <SidebarSectionHeading label={gt`Pinned`} />
                 <SidebarMenu>
                   {sections.pinned.map((thread) => (
                     <ThreadNavRow
@@ -435,7 +435,7 @@ export function ProjectsSidebar() {
 
             {sections.otherThreads.length > 0 ? (
               <SidebarGroup>
-                <SidebarSectionHeading label={gt("Other threads")} />
+                <SidebarSectionHeading label={gt`Other threads`} />
                 <SidebarMenu>
                   {sections.otherThreads.map((thread) => (
                     <ThreadNavRow
@@ -492,9 +492,9 @@ function ThreadFoldersSidebar({
   return (
     <SidebarGroup>
       <div className="flex items-center justify-between pr-1">
-        <SidebarSectionHeading label={gt("Thread folders")} />
+        <SidebarSectionHeading label={gt`Thread folders`} />
         <SidebarHeaderIconButton
-          label={gt("New thread folder")}
+          label={gt`New thread folder`}
           onClick={() => openThreadFolderDialog({ kind: "create" })}
         >
           <PlusIcon />
@@ -551,7 +551,7 @@ function ThreadFoldersSidebar({
                   </div>
                   <Menu>
                     <MenuTrigger
-                      aria-label={gt("Folder actions for {name}", { name: folder.name })}
+                      aria-label={gt`Folder actions for ${{ name: folder.name }}`}
                       render={<Button variant="ghost" size="icon-xs" />}
                     >
                       <EllipsisIcon />

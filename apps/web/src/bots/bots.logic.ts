@@ -28,7 +28,7 @@ import type { SidebarModeFilter } from "@t3tools/contracts/settings";
 import { derivePhysicalProjectKey } from "@t3tools/client-runtime/state/project-grouping";
 import { toSortableTimestamp } from "@t3tools/client-runtime/state/thread-sort";
 import * as Predicate from "effect/Predicate";
-import { msg } from "gt-react";
+import { msg, type Msg } from "gt-react";
 
 import { getDisplayModelName } from "../components/chat/providerIconUtils";
 import type {
@@ -227,7 +227,7 @@ export function isBotEntryGateSupported(entry: ProviderInstanceEntry): boolean {
 export function getBotModelDisabledReason(
   entry: ProviderInstanceEntry | undefined,
   approvals: BotApprovalsMode = "t3_gate",
-  resolve: (message: string) => string = m,
+  resolve: MessageResolver = m,
 ): string | null {
   if (approvals === "provider" || entry === undefined) return null;
   const capability = resolveBotGateCapability(entry.snapshot);
@@ -430,7 +430,7 @@ const BOT_GATE_UNSUPPORTED_REASON_LABELS: Readonly<Record<BotGateUnsupportedReas
 
 export function formatBotGateUnsupportedReason(
   reasonCode: BotGateUnsupportedReasonCode,
-  resolve: (message: string) => string = m,
+  resolve: MessageResolver = m,
 ): string {
   return resolve(BOT_GATE_UNSUPPORTED_REASON_LABELS[reasonCode]);
 }
@@ -483,7 +483,7 @@ interface BotListStatus {
   readonly label: string;
 }
 
-const BOT_LIST_STATUS_ACTIVE = msg("Active", { $context: "bot status" });
+const BOT_LIST_STATUS_ACTIVE = msg({ context: "bot status" })`Active`;
 const BOT_LIST_STATUS_PAUSED = msg("Paused");
 
 export function resolveBotListStatus(
@@ -493,7 +493,7 @@ export function resolveBotListStatus(
     readonly blockedByPolicy: string | undefined;
     readonly blockedReasonCode?: BotBlockReasonCode | undefined;
   },
-  resolve: (message: string) => string = m,
+  resolve: (message: string | Msg) => string = m,
 ): BotListStatus {
   if (!input.botsEnabled) {
     return {
@@ -532,29 +532,15 @@ export function formatBotTodayUsage(
   const tokens = formatBotTokenCount(usage.tokens);
   if (limits.mode === "runs_and_tokens") {
     return resolve(
-      msg("Today: {runs} / {runsLimit} runs · {tokens} / {tokensLimit} tokens", {
-        runs: usage.runs,
-        runsLimit: limits.runsPerDay,
-        tokens,
-        tokensLimit: formatBotTokenCount(limits.tokensPerDay),
-      }),
+      msg`Today: ${{ runs: usage.runs }} / ${{ runsLimit: limits.runsPerDay }} runs · ${{ tokens }} / ${{ tokensLimit: formatBotTokenCount(limits.tokensPerDay) }} tokens`,
     );
   }
   if (limits.mode === "runs_only") {
     return resolve(
-      msg("Today: {runs} / {runsLimit} runs · {tokens} tokens", {
-        runs: usage.runs,
-        runsLimit: limits.runsPerDay,
-        tokens,
-      }),
+      msg`Today: ${{ runs: usage.runs }} / ${{ runsLimit: limits.runsPerDay }} runs · ${{ tokens }} tokens`,
     );
   }
-  return resolve(
-    msg("Today: {runs} runs · {tokens} tokens", {
-      runs: usage.runs,
-      tokens,
-    }),
-  );
+  return resolve(msg`Today: ${{ runs: usage.runs }} runs · ${{ tokens }} tokens`);
 }
 
 export function botSettingsSelectionKeyFromSearch(search: unknown): string | null {

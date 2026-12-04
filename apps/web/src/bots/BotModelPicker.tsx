@@ -106,8 +106,8 @@ export function BotModelPicker({
             const entry = instanceEntries.find((candidate) => candidate.instanceId === instanceId);
             return getBotModelDisabledReason(entry, approvals, messages);
           }}
-          {...(value === null ? { triggerLabel: emptyLabel ?? gt("Default model") } : {})}
-          triggerAriaLabel={gt("Bot model")}
+          {...(value === null ? { triggerLabel: emptyLabel ?? gt`Default model` } : {})}
+          triggerAriaLabel={gt`Bot model`}
           triggerClassName={SETTINGS_PICKER_TRIGGER_CLASSNAME}
           onInstanceModelChange={(instanceId, model) => {
             const sameModel = value?.instanceId === instanceId && value.model === model;

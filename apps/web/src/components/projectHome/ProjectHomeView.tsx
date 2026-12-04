@@ -214,7 +214,7 @@ export function ProjectHomeView({ projectKey }: { readonly projectKey: string })
           input: {
             threadId: createdThreadId,
             projectId,
-            title: gt("Coordinator"),
+            title: gt`Coordinator`,
             modelSelection: defaults.modelSelection,
             runtimeMode: defaults.runtimeMode,
             interactionMode: defaults.interactionMode,
@@ -249,7 +249,7 @@ export function ProjectHomeView({ projectKey }: { readonly projectKey: string })
             toastManager.add(
               stackedThreadToast({
                 type: "error",
-                title: gt("Failed to pin coordinator thread"),
+                title: gt`Failed to pin coordinator thread`,
                 description: failure instanceof Error ? failure.message : String(failure),
               }),
             );
@@ -295,7 +295,7 @@ export function ProjectHomeView({ projectKey }: { readonly projectKey: string })
       (error: unknown) => {
         if (cancelled) return;
         const message =
-          error instanceof Error ? error.message : gt("Failed to create coordinator thread.");
+          error instanceof Error ? error.message : gt`Failed to create coordinator thread.`;
         setCreationError({ key: targetKey, message });
       },
     );
@@ -520,8 +520,8 @@ export function ProjectHomeView({ projectKey }: { readonly projectKey: string })
         body = (
           <div className="flex flex-1 items-center justify-center text-sm text-muted-foreground">
             {coordinatorState.kind === "needs-create"
-              ? gt("Starting coordinator…")
-              : gt("Opening coordinator…")}
+              ? gt`Starting coordinator…`
+              : gt`Opening coordinator…`}
           </div>
         );
         break;

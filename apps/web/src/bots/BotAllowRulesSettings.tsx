@@ -75,7 +75,7 @@ export function BotAllowRulesSettings({
         : await remove({ environmentId, input: { projectId, ruleId } });
     setSaving(false);
     if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
-      reportRuleError(gt("Could not remove bot allow rules"), squashAtomCommandFailure(result), m);
+      reportRuleError(gt`Could not remove bot allow rules`, squashAtomCommandFailure(result), m);
     }
   };
 
@@ -96,7 +96,7 @@ export function BotAllowRulesSettings({
       }
     >
       {rules.length === 0 ? (
-        <SettingsRow title={gt("No saved allow rules")} />
+        <SettingsRow title={gt`No saved allow rules`} />
       ) : (
         rules.map((rule) => {
           const target = formatBotAllowRuleTarget(rule.target, m);
@@ -106,10 +106,8 @@ export function BotAllowRulesSettings({
               title={<span className="whitespace-pre-wrap wrap-anywhere">{target}</span>}
               description={
                 rule.lastUsedAt
-                  ? gt("Last used {date}", {
-                      date: formatDateTimeTimestamp(rule.lastUsedAt, timestampFormat),
-                    })
-                  : gt("Never used")
+                  ? gt`Last used ${{ date: formatDateTimeTimestamp(rule.lastUsedAt, timestampFormat) }}`
+                  : gt`Never used`
               }
               control={
                 canRemove ? (
@@ -117,7 +115,7 @@ export function BotAllowRulesSettings({
                     variant="outline"
                     size="xs"
                     disabled={saving || !connected}
-                    aria-label={gt("Remove rule for {target}", { target })}
+                    aria-label={gt`Remove rule for ${{ target }}`}
                     onClick={() => void revoke(rule.id)}
                   >
                     <T>Remove</T>
@@ -142,8 +140,8 @@ export function AllBotAllowRulesSettings({
   return (
     <SettingsSection {...setting("bot-allow-rules")}>
       <SettingsRow
-        title={gt("Manage saved allow rules")}
-        description={gt("Open a bot below to see the actions it can take without asking.")}
+        title={gt`Manage saved allow rules`}
+        description={gt`Open a bot below to see the actions it can take without asking.`}
       />
       {environments.map((environment) => (
         <ClearEnvironmentBotAllowRules key={environment.environmentId} environment={environment} />
@@ -175,7 +173,7 @@ function ClearEnvironmentBotAllowRules({
     const result = await clear({ environmentId, input: {} });
     setSaving(false);
     if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
-      reportRuleError(gt("Could not remove bot allow rules"), squashAtomCommandFailure(result), m);
+      reportRuleError(gt`Could not remove bot allow rules`, squashAtomCommandFailure(result), m);
       return;
     }
     setConfirmOpen(false);
@@ -186,8 +184,8 @@ function ClearEnvironmentBotAllowRules({
       title={label}
       description={
         hasRules
-          ? gt("Remove saved allow rules from every bot in this environment.")
-          : gt("No saved allow rules")
+          ? gt`Remove saved allow rules from every bot in this environment.`
+          : gt`No saved allow rules`
       }
       control={
         canClear ? (
@@ -204,7 +202,7 @@ function ClearEnvironmentBotAllowRules({
               <AlertDialogPopup>
                 <AlertDialogHeader>
                   <AlertDialogTitle>
-                    {gt("Remove all bot allow rules on {environment}?", { environment: label })}
+                    {gt`Remove all bot allow rules on ${{ environment: label }}?`}
                   </AlertDialogTitle>
                   <AlertDialogDescription>
                     <T>Affected actions will need approval again.</T>

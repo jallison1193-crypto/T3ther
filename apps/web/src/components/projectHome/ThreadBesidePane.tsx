@@ -51,12 +51,12 @@ export default function ThreadBesidePane(props: {
             <T>Threads</T>
           </span>
           <ChevronRightIcon className="size-3 shrink-0 text-muted-foreground" />
-          <span className="min-w-0 truncate font-medium">{title ?? gt("Thread")}</span>
+          <span className="min-w-0 truncate font-medium">{title ?? gt`Thread`}</span>
         </span>
         <Button
           variant="ghost"
           size="icon-xs"
-          aria-label={gt("Open full size")}
+          aria-label={gt`Open full size`}
           onClick={() =>
             void navigate({
               to: "/$environmentId/$threadId",
@@ -69,7 +69,7 @@ export default function ThreadBesidePane(props: {
         <Button
           variant="ghost"
           size="icon-xs"
-          aria-label={gt("Close thread")}
+          aria-label={gt`Close thread`}
           onClick={props.onClose}
         >
           <XIcon />

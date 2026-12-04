@@ -919,7 +919,7 @@ describe("bot allow rules vertical server flow", () => {
           expect(yield* Ref.get(shared.providerResponsesRef)).toHaveLength(4);
         }),
       );
-    }).pipe(Effect.provide(NodeServices.layer)),
+    }).pipe(Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
   );
 
   it.effect(

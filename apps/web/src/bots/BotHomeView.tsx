@@ -145,7 +145,7 @@ export function BotHomeView({
     usageQuery.refresh();
     if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
       reportError(
-        paused ? gt("Could not resume bot") : gt("Could not pause bot"),
+        paused ? gt`Could not resume bot` : gt`Could not pause bot`,
         squashAtomCommandFailure(result),
       );
     }
@@ -153,7 +153,7 @@ export function BotHomeView({
 
   const handleDelete = async () => {
     if (deleting || !canDeleteBot || !connected) return;
-    const message = `${gt('Delete bot "{name}"?', { name: savedName })}\n${gt("This removes its runs and scheduled triggers and cannot be undone.")}`;
+    const message = `${gt`Delete bot "${{ name: savedName }}"?`}\n${gt`This removes its runs and scheduled triggers and cannot be undone.`}`;
     const confirmed =
       (await requestConfirmDialog(message, { variant: "destructive" })) ?? window.confirm(message);
     if (!confirmed) return;
@@ -165,7 +165,7 @@ export function BotHomeView({
     setDeleting(false);
     if (result._tag === "Failure") {
       if (!isAtomCommandInterrupted(result)) {
-        reportError(gt("Could not delete bot"), squashAtomCommandFailure(result));
+        reportError(gt`Could not delete bot`, squashAtomCommandFailure(result));
       }
       return;
     }
@@ -189,9 +189,9 @@ export function BotHomeView({
         });
         const runNowDisabledReason =
           runNowState.reason === "bots_off"
-            ? gt("Bots are off")
+            ? gt`Bots are off`
             : runNowState.reason === "paused"
-              ? gt("Bot is paused")
+              ? gt`Bot is paused`
               : runNowState.reason === "blocked" && blockedByPolicy !== undefined
                 ? formatBotBlockReason(
                     blockedByPolicy,
@@ -208,7 +208,7 @@ export function BotHomeView({
             environmentId,
             input: {
               projectId,
-              prompt: gt("Do your goal now."),
+              prompt: gt`Do your goal now.`,
               ...(effectiveModel.selection === null
                 ? {}
                 : { fallbackModelSelection: effectiveModel.selection }),
@@ -218,7 +218,7 @@ export function BotHomeView({
             setStartingRun(false);
             usageQuery.refresh();
             if (!isAtomCommandInterrupted(result)) {
-              reportError(gt("Could not start run"), squashAtomCommandFailure(result));
+              reportError(gt`Could not start run`, squashAtomCommandFailure(result));
             }
             return;
           }
@@ -325,7 +325,7 @@ export function BotHomeView({
                           type="button"
                           size="icon-xs"
                           variant="ghost"
-                          aria-label={gt("Bot settings")}
+                          aria-label={gt`Bot settings`}
                           onClick={() =>
                             void navigate({
                               to: "/settings/bots",
@@ -337,7 +337,7 @@ export function BotHomeView({
                     >
                       <SettingsIcon className="size-4" />
                     </TooltipTrigger>
-                    <TooltipPopup>{gt("Bot settings")}</TooltipPopup>
+                    <TooltipPopup>{gt`Bot settings`}</TooltipPopup>
                   </Tooltip>
                   {canDeleteBot ? (
                     <Menu>
@@ -347,7 +347,7 @@ export function BotHomeView({
                             size="icon-xs"
                             variant="ghost"
                             disabled={!connected || deleting || togglingPause}
-                            aria-label={gt("Actions for {title}", { title: savedName })}
+                            aria-label={gt`Actions for ${{ title: savedName }}`}
                           />
                         }
                       >
@@ -368,13 +368,11 @@ export function BotHomeView({
                 <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-4 py-5 sm:px-6">
                   {content}
 
-                  <SettingsSection title={gt("Runs")}>
+                  <SettingsSection title={gt`Runs`}>
                     {runs.length === 0 ? (
                       <SettingsRow
-                        title={gt("No runs yet")}
-                        description={gt(
-                          "Each run starts its own thread here so you can review or reply to it.",
-                        )}
+                        title={gt`No runs yet`}
+                        description={gt`Each run starts its own thread here so you can review or reply to it.`}
                       />
                     ) : (
                       runs.map((thread) => (

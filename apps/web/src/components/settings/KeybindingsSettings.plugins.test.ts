@@ -85,10 +85,12 @@ describe("KeybindingsSettings.logic plugin keybindings", () => {
     expect(options).toContain("plugin.removed-plugin.command.legacy");
 
     const rows = buildKeybindingRows(existing, "Linux", "enter", undefined, PLUGINS);
-    expect(filterKeybindingRows(rows, "Pomodoro Timer", undefined, PLUGINS)).toHaveLength(1);
-    expect(filterKeybindingRows(rows, "Pomodoro Timer", undefined, PLUGINS)[0]?.command).toBe(
-      "plugin.daily-tools.panel.focus-timer",
-    );
+    expect(
+      filterKeybindingRows(rows, "Pomodoro Timer", undefined, undefined, PLUGINS),
+    ).toHaveLength(1);
+    expect(
+      filterKeybindingRows(rows, "Pomodoro Timer", undefined, undefined, PLUGINS)[0]?.command,
+    ).toBe("plugin.daily-tools.panel.focus-timer");
 
     // Repo plugin entries only appear when passed in the applicable plugins list.
     const withRepo: ReadonlyArray<EnvironmentPlugin> = [

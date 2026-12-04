@@ -50,7 +50,7 @@ function useCompanionThread(threadRef: ScopedThreadRef) {
         ? "done"
         : "attention";
   const statusLabel =
-    status === "working" ? gt("Working") : status === "done" ? gt("Done") : gt("Needs you");
+    status === "working" ? gt`Working` : status === "done" ? gt`Done` : gt`Needs you`;
   return { title: shell.title, status, statusLabel };
 }
 
@@ -106,7 +106,7 @@ export function CompanionView({ threadRef }: { readonly threadRef: ScopedThreadR
       <main className="drag-region flex h-svh w-svw items-center justify-center bg-background">
         <button
           type="button"
-          aria-label={statusLabel ?? gt("Expand companion window")}
+          aria-label={statusLabel ?? gt`Expand companion window`}
           onClick={() => resize("medium")}
           className="flex size-[76vmin] items-center justify-center rounded-full border border-border outline-none [-webkit-app-region:no-drag] hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
         >
@@ -123,9 +123,9 @@ export function CompanionView({ threadRef }: { readonly threadRef: ScopedThreadR
   }
 
   const sizes: ReadonlyArray<{ value: CompanionWindowSize; short: string; label: string }> = [
-    { value: "small", short: gt("S"), label: gt("Small") },
-    { value: "medium", short: gt("M"), label: gt("Medium") },
-    { value: "large", short: gt("L"), label: gt("Large") },
+    { value: "small", short: gt`S`, label: gt`Small` },
+    { value: "medium", short: gt`M`, label: gt`Medium` },
+    { value: "large", short: gt`L`, label: gt`Large` },
   ];
 
   return (
@@ -138,7 +138,7 @@ export function CompanionView({ threadRef }: { readonly threadRef: ScopedThreadR
         </h1>
         <div className="flex shrink-0 items-center gap-1 [-webkit-app-region:no-drag]">
           <ToggleGroup
-            aria-label={gt("Companion window size")}
+            aria-label={gt`Companion window size`}
             value={[size]}
             onValueChange={(value) => {
               const next = sizes.find((option) => option.value === value[0]);
@@ -151,13 +151,13 @@ export function CompanionView({ threadRef }: { readonly threadRef: ScopedThreadR
               </ToggleGroupItem>
             ))}
           </ToggleGroup>
-          <HeaderButton label={gt("Open in T3")} onClick={() => void bridge?.openInMain(threadRef)}>
+          <HeaderButton label={gt`Open in T3`} onClick={() => void bridge?.openInMain(threadRef)}>
             <SquareArrowOutUpRightIcon />
           </HeaderButton>
-          <HeaderButton label={gt("Minimize")} onClick={() => void bridge?.minimize()}>
+          <HeaderButton label={gt`Minimize`} onClick={() => void bridge?.minimize()}>
             <MinusIcon />
           </HeaderButton>
-          <HeaderButton label={gt("Close")} onClick={() => void bridge?.close()}>
+          <HeaderButton label={gt`Close`} onClick={() => void bridge?.close()}>
             <XIcon />
           </HeaderButton>
         </div>

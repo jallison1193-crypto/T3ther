@@ -72,8 +72,7 @@ function CoordinatorThreadSection(props: {
   const thread = useThreadShell(
     coordinatorThreadId === null ? null : scopeThreadRef(props.environmentId, coordinatorThreadId),
   );
-  const label =
-    coordinatorThreadId === null ? gt("None") : (thread?.title ?? gt("Thread not found"));
+  const label = coordinatorThreadId === null ? gt`None` : (thread?.title ?? gt`Thread not found`);
 
   const handleClear = () => {
     if (!props.serverSettings || coordinatorThreadId === null || isClearing) return;
@@ -86,8 +85,8 @@ function CoordinatorThreadSection(props: {
         if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
           const error = squashAtomCommandFailure(result);
           Dialog.alert(
-            gt("Could not clear coordinator thread"),
-            error instanceof Error ? error.message : gt("Try again."),
+            gt`Could not clear coordinator thread`,
+            error instanceof Error ? error.message : gt`Try again.`,
           );
         }
       })
@@ -97,15 +96,15 @@ function CoordinatorThreadSection(props: {
   };
 
   return (
-    <SettingsSection title={gt("Coordinator thread")}>
+    <SettingsSection title={gt`Coordinator thread`}>
       <View className="flex-row items-center justify-between gap-3 px-4 py-3">
         <Text className="min-w-0 flex-1 text-base text-foreground" numberOfLines={2}>
           {label}
         </Text>
         {coordinatorThreadId !== null ? (
           <Button
-            label={gt("Clear")}
-            accessibilityHint={gt("Remove the designated coordinator thread")}
+            label={gt`Clear`}
+            accessibilityHint={gt`Remove the designated coordinator thread`}
             tone="secondary"
             size="compact"
             disabled={!props.canWrite || isClearing}
@@ -237,32 +236,32 @@ export function CoordinatorSettings(props: {
   return (
     <>
       <SettingsSection
-        title={gt("Coordinator instructions")}
+        title={gt`Coordinator instructions`}
         footer={managedReason}
         trailing={
           pendingWrites > 0 ? null : source === "mixed" ? (
-            <Text className="px-2 text-sm text-foreground-muted android:px-4">{gt("Mixed")}</Text>
+            <Text className="px-2 text-sm text-foreground-muted android:px-4">{gt`Mixed`}</Text>
           ) : source === "project" ? (
             <Text className="px-2 text-sm text-foreground-muted android:px-4">
-              {gt("Overridden")}
+              {gt`Overridden`}
             </Text>
           ) : null
         }
       >
         <View className="gap-2 px-4 py-3">
           <Text className="text-sm text-foreground-muted">
-            {gt("Delivered only to this project's designated coordinator thread.")}
+            {gt`Delivered only to this project's designated coordinator thread.`}
           </Text>
           <AppTextInput
             key={`${targetsKey}:${source}:${instructions ?? "mixed"}`}
-            accessibilityLabel={gt("Coordinator instructions")}
+            accessibilityLabel={gt`Coordinator instructions`}
             onChangeText={(text) => {
               draft.current = { text, over: instructions, source };
             }}
             defaultValue={instructions ?? ""}
             placeholder={
               instructions === null
-                ? gt("Mixed. Enter instructions to apply to all selected targets.")
+                ? gt`Mixed. Enter instructions to apply to all selected targets.`
                 : undefined
             }
             editable={!disabled}
@@ -274,8 +273,8 @@ export function CoordinatorSettings(props: {
           {hasOverride && pendingWrites === 0 ? (
             <View className="flex-row justify-end">
               <Button
-                label={gt("Use default")}
-                accessibilityHint={gt("Use inherited coordinator instructions")}
+                label={gt`Use default`}
+                accessibilityHint={gt`Use inherited coordinator instructions`}
                 tone="text"
                 size="compact"
                 disabled={disabled}

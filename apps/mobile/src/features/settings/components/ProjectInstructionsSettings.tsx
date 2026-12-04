@@ -66,32 +66,30 @@ export function ProjectInstructionsSettings(props: {
 
   return (
     <SettingsSection
-      title={gt("Project instructions")}
+      title={gt`Project instructions`}
       footer={props.managedReason}
       trailing={
         props.pending ? null : props.source === "mixed" ? (
-          <Text className="px-2 text-sm text-foreground-muted android:px-4">{gt("Mixed")}</Text>
+          <Text className="px-2 text-sm text-foreground-muted android:px-4">{gt`Mixed`}</Text>
         ) : props.source === "project" ? (
-          <Text className="px-2 text-sm text-foreground-muted android:px-4">
-            {gt("Overridden")}
-          </Text>
+          <Text className="px-2 text-sm text-foreground-muted android:px-4">{gt`Overridden`}</Text>
         ) : null
       }
     >
       <View className="gap-2 px-4 py-3">
         <Text className="text-sm text-foreground-muted">
-          {gt("Shared with every thread in this project, whatever the provider.")}
+          {gt`Shared with every thread in this project, whatever the provider.`}
         </Text>
         <AppTextInput
           key={`${props.source}:${props.instructions ?? "mixed"}`}
-          accessibilityLabel={gt("Project instructions")}
+          accessibilityLabel={gt`Project instructions`}
           onChangeText={(text) => {
             draft.current = { text, over: props.instructions, source: props.source };
           }}
           defaultValue={props.instructions ?? ""}
           placeholder={
             props.instructions === null
-              ? gt("Mixed. Enter instructions to apply to all selected targets.")
+              ? gt`Mixed. Enter instructions to apply to all selected targets.`
               : undefined
           }
           editable={!props.disabled}
@@ -103,8 +101,8 @@ export function ProjectInstructionsSettings(props: {
         {hasOverride && !props.pending ? (
           <View className="flex-row justify-end">
             <Button
-              label={gt("Use default")}
-              accessibilityHint={gt("Use inherited project instructions")}
+              label={gt`Use default`}
+              accessibilityHint={gt`Use inherited project instructions`}
               tone="text"
               size="compact"
               disabled={props.disabled}

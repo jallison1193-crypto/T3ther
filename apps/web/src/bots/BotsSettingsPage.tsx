@@ -215,7 +215,7 @@ export function BotsSettingsPage({
     setSavingModel(false);
     for (const result of results) {
       if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
-        reportError(gt("Could not update default bot model"), squashAtomCommandFailure(result));
+        reportError(gt`Could not update default bot model`, squashAtomCommandFailure(result));
         break;
       }
     }
@@ -235,7 +235,7 @@ export function BotsSettingsPage({
     setSavingLimits(false);
     for (const result of results) {
       if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
-        reportError(gt("Could not update default daily limits"), squashAtomCommandFailure(result));
+        reportError(gt`Could not update default daily limits`, squashAtomCommandFailure(result));
         return;
       }
     }
@@ -315,13 +315,13 @@ export function BotsSettingsPage({
         </div>
 
         {selectedBot === null ? (
-          <SettingsSection title={gt("Bot settings")}>
+          <SettingsSection title={gt`Bot settings`}>
             {!environmentsReady ? (
-              <SettingsRow title={gt("Loading bot…")} role="status" />
+              <SettingsRow title={gt`Loading bot…`} role="status" />
             ) : (
               <SettingsRow
-                title={gt("Bot not found")}
-                description={gt("This bot could not be found in your connected environments.")}
+                title={gt`Bot not found`}
+                description={gt`This bot could not be found in your connected environments.`}
               />
             )}
           </SettingsSection>
@@ -367,7 +367,7 @@ export function BotsSettingsPage({
 
   return (
     <SettingsPageContainer>
-      <SettingsSection id="bots" title={gt("Bots")}>
+      <SettingsSection id="bots" title={gt`Bots`}>
         <BotsSettingsRow />
 
         <SettingsRow
@@ -375,11 +375,11 @@ export function BotsSettingsPage({
           description={
             <T>Model assigned to new bots. Changing this does not affect existing bots.</T>
           }
-          status={mixedModel ? gt("Mixed across connected environments") : undefined}
+          status={mixedModel ? gt`Mixed across connected environments` : undefined}
           resetAction={
             anyCustomModel && targetEnvironments.length > 0 ? (
               <SettingResetButton
-                ariaLabel={gt("Reset default model for new bots to automatic")}
+                ariaLabel={gt`Reset default model for new bots to automatic`}
                 disabled={savingModel}
                 onClick={() => void saveDefaultModel(null)}
               />
@@ -392,7 +392,7 @@ export function BotsSettingsPage({
                 projectId={null}
                 value={displayModel}
                 disabled={savingModel || targetEnvironments.length === 0}
-                emptyLabel={gt("Automatic")}
+                emptyLabel={gt`Automatic`}
                 showClearButton={false}
                 warnOnInheritedUnsupported={false}
                 onChange={(next) => void saveDefaultModel(next)}
@@ -415,15 +415,15 @@ export function BotsSettingsPage({
           }
           status={
             mixedLimits
-              ? gt("Mixed across connected environments")
+              ? gt`Mixed across connected environments`
               : limitsInvalid
-                ? gt("Daily limits must be positive whole numbers.")
+                ? gt`Daily limits must be positive whole numbers.`
                 : undefined
           }
           resetAction={
             (anyCustomLimits || hasLocalLimitsDraft) && targetEnvironments.length > 0 ? (
               <SettingResetButton
-                ariaLabel={gt("Reset default daily limits for new bots")}
+                ariaLabel={gt`Reset default daily limits for new bots`}
                 disabled={savingLimits}
                 onClick={() => {
                   setLimitsDraft({ key: savedLimitsKey });
@@ -436,7 +436,7 @@ export function BotsSettingsPage({
             <BotLimitModeSelect
               value={displayLimits.mode}
               disabled={savingLimits || targetEnvironments.length === 0}
-              ariaLabel={gt("Default daily limits for new bots")}
+              ariaLabel={gt`Default daily limits for new bots`}
               onChange={handleDefaultLimitModeChange}
             />
           }
@@ -585,7 +585,7 @@ function BotSettingsListRow({
       toastManager.add(
         stackedThreadToast({
           type: "error",
-          title: paused ? gt("Could not resume bot") : gt("Could not pause bot"),
+          title: paused ? gt`Could not resume bot` : gt`Could not pause bot`,
           description:
             failure instanceof Error
               ? (thrownErrorMessage(failure, messages) ?? failure.message)
@@ -626,7 +626,7 @@ function BotSettingsListRow({
             ) : null}
           </span>
           <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
-            <span>{modelName ?? gt("Default model")}</span>
+            <span>{modelName ?? gt`Default model`}</span>
             {todaySummary !== null ? <span>{todaySummary}</span> : null}
           </span>
         </span>

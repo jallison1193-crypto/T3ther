@@ -47,7 +47,7 @@ export function ProjectCrumb({
               render={
                 <button
                   type="button"
-                  aria-label={gt("Open project home for {project}", { project: name })}
+                  aria-label={gt`Open project home for ${{ project: name }}`}
                   onClick={() =>
                     void navigate({ to: "/projects/$projectKey", params: { projectKey: homeKey } })
                   }
@@ -57,7 +57,7 @@ export function ProjectCrumb({
             >
               {label}
             </TooltipTrigger>
-            <TooltipPopup side="top">{gt("Open project home")}</TooltipPopup>
+            <TooltipPopup side="top">{gt`Open project home`}</TooltipPopup>
           </Tooltip>
         )}
       </WorkspaceBreadcrumbItem>

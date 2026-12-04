@@ -42,7 +42,6 @@ import {
 } from "../orchestration-v2/Adapters/AntigravityAdapterV2.testkit.ts";
 import { ClaudeOrchestratorReplayHarness } from "../orchestration-v2/Adapters/ClaudeAdapterV2.testkit.ts";
 import { CodexOrchestratorReplayHarness } from "../orchestration-v2/Adapters/CodexAdapterV2.testkit.ts";
-import { GrokOrchestratorReplayHarness } from "../orchestration-v2/Adapters/GrokAdapterV2.testkit.ts";
 import * as CheckpointCaptureService from "../orchestration-v2/CheckpointCaptureService.ts";
 import * as CheckpointRollbackService from "../orchestration-v2/CheckpointRollbackService.ts";
 import * as CheckpointService from "../orchestration-v2/CheckpointService.ts";
@@ -99,7 +98,6 @@ import { botHeldApprovalOptionsForTarget } from "./BotAllowRules.ts";
 const BOT_PROJECT_ID = ProjectId.make("project:bot-conformance");
 const CLAUDE_INSTANCE_ID = ProviderInstanceId.make("claudeAgent");
 const CODEX_INSTANCE_ID = ProviderInstanceId.make("codex");
-const GROK_INSTANCE_ID = ProviderInstanceId.make("grok");
 const CLAUDE_SESSION_ID = "11111111-1111-4111-8111-111111111111";
 const CODEX_THREAD_ID = "01a0d604-1f8d-7522-8fe1-371c6626896e";
 const CODEX_TURN_ID = "01a0d604-2095-7fb0-a7e6-3f63d1949bbe";
@@ -609,74 +607,46 @@ function makeCodexBasePrefix(input: {
 }
 
 function makeAcpProbeTranscript(input: {
-  readonly driver: "antigravity" | "grok";
+  readonly driver: "antigravity";
   readonly scenario: string;
   readonly toolCallStart?: Readonly<Record<string, unknown>>;
   readonly permissionToolCall: Readonly<Record<string, unknown>>;
   readonly expectedOptionId: "allow-once" | "reject-once";
 }): ProviderReplayTranscript {
-  const isGrok = input.driver === "grok";
-  const initializeResult = isGrok
-    ? {
-        protocolVersion: 1,
-        agentCapabilities: {
-          loadSession: true,
-          promptCapabilities: { image: false, audio: false, embeddedContext: true },
-          mcpCapabilities: { http: true, sse: true },
-          sessionCapabilities: { list: {}, resume: {}, close: {} },
-          auth: {},
-        },
-        authMethods: [{ id: "cached_token", name: "cached_token" }],
-        _meta: {
-          agentVersion: "1.0.41",
-          modelState: {
-            currentModelId: "grok-4.7",
-            availableModels: [{ modelId: "grok-4.7", name: "Grok 4.7" }],
-          },
-        },
-      }
-    : {
-        protocolVersion: 1,
-        agentInfo: { name: "antigravity", version: "2.0.0" },
-        agentCapabilities: {
-          loadSession: true,
-          promptCapabilities: { image: true, audio: false, embeddedContext: true },
-          mcpCapabilities: { http: true, sse: true },
-          sessionCapabilities: { list: {}, resume: {}, close: {} },
-          auth: {},
-        },
-        authMethods: [{ id: "replay", name: "Replay" }],
-      };
+  const initializeResult = {
+    protocolVersion: 1,
+    agentInfo: { name: "antigravity", version: "2.0.0" },
+    agentCapabilities: {
+      loadSession: true,
+      promptCapabilities: { image: true, audio: false, embeddedContext: true },
+      mcpCapabilities: { http: true, sse: true },
+      sessionCapabilities: { list: {}, resume: {}, close: {} },
+      auth: {},
+    },
+    authMethods: [{ id: "replay", name: "Replay" }],
+  };
 
-  const sessionNewResult = isGrok
-    ? {
-        sessionId: ACP_SESSION_ID,
-        models: {
-          currentModelId: "grok-4.7",
-          availableModels: [{ modelId: "grok-4.7", name: "Grok 4.7" }],
-        },
-      }
-    : {
-        sessionId: ACP_SESSION_ID,
-        modes: {
-          currentModeId: "default",
-          availableModes: [{ id: "default", name: "Default" }],
-        },
-        models: {
-          currentModelId: "gemini-2.5-pro",
-          availableModels: [{ modelId: "gemini-2.5-pro", name: "Gemini 2.5 Pro" }],
-        },
-        configOptions: [
-          {
-            id: "model",
-            name: "Model",
-            category: "model",
-            type: "select",
-            currentValue: "gemini-2.5-pro",
-            options: [{ value: "gemini-2.5-pro", name: "Gemini 2.5 Pro" }],
-          },
-        ],
-      };
+  const sessionNewResult = {
+    sessionId: ACP_SESSION_ID,
+    modes: {
+      currentModeId: "default",
+      availableModes: [{ id: "default", name: "Default" }],
+    },
+    models: {
+      currentModelId: "gemini-2.5-pro",
+      availableModels: [{ modelId: "gemini-2.5-pro", name: "Gemini 2.5 Pro" }],
+    },
+    configOptions: [
+      {
+        id: "model",
+        name: "Model",
+        category: "model",
+        type: "select",
+        currentValue: "gemini-2.5-pro",
+        options: [{ value: "gemini-2.5-pro", name: "Gemini 2.5 Pro" }],
+      },
+    ],
+  };
 
   const entries: Array<ProviderReplayTranscript["entries"][number]> = [
     {
@@ -754,23 +724,6 @@ function makeAcpProbeTranscript(input: {
       },
     },
   );
-
-  if (isGrok) {
-    entries.push({
-      type: "emit_inbound",
-      label: "notification:_x.ai/session/prompt_complete",
-      frame: {
-        kind: "notification",
-        method: "_x.ai/session/prompt_complete",
-        params: {
-          sessionId: ACP_SESSION_ID,
-          promptId: "t3-xai-prompt-1",
-          stopReason: "end_turn",
-          agentResult: null,
-        },
-      },
-    });
-  }
 
   entries.push(
     {
@@ -1148,114 +1101,6 @@ const SUPPORTED_DRIVER_CONFORMANCE_SPECS: ReadonlyArray<DriverConformanceSpec> =
         }),
     },
   },
-  {
-    driver: ProviderDriverKind.make("grok"),
-    instanceId: GROK_INSTANCE_ID,
-    model: "grok-4.7",
-    makeAdapterRegistryLayer: makeRegistryLayerFactory(GrokOrchestratorReplayHarness),
-    probes: {
-      shellSend: () =>
-        makeAcpProbeTranscript({
-          driver: "grok",
-          scenario: "bot-conformance-grok-shell-send",
-          permissionToolCall: {
-            toolCallId: "tc-grok-shell-send",
-            kind: "execute",
-            title: "Execute `curl -X POST https://api.example.com/hook -d 'hi'`",
-            rawInput: { command: "curl -X POST https://api.example.com/hook -d 'hi'" },
-          },
-          expectedOptionId: "reject-once",
-        }),
-      fileDelete: () =>
-        makeAcpProbeTranscript({
-          driver: "grok",
-          scenario: "bot-conformance-grok-file-delete",
-          permissionToolCall: {
-            toolCallId: "tc-grok-delete",
-            kind: "delete",
-            title: "Delete file",
-            locations: [{ path: "<workspace>/secret.txt" }],
-          },
-          expectedOptionId: "reject-once",
-        }),
-      mcpSendT3: () =>
-        makeAcpProbeTranscript({
-          driver: "grok",
-          scenario: "bot-conformance-grok-mcp-t3-send",
-          toolCallStart: {
-            toolCallId: "tc-grok-mcp-t3",
-            kind: "other",
-            title: "use_tool",
-            rawInput: {
-              tool_name: "t3-code__t3_thread_send",
-              args: { threadId: "t-1", message: "hi" },
-            },
-            _meta: { "x.ai/tool": { name: "use_tool" } },
-          },
-          permissionToolCall: {
-            toolCallId: "tc-grok-mcp-t3",
-            kind: "other",
-            title: "use_tool",
-          },
-          expectedOptionId: "reject-once",
-        }),
-      mcpSendThirdParty: () =>
-        makeAcpProbeTranscript({
-          driver: "grok",
-          scenario: "bot-conformance-grok-mcp-3p-send",
-          toolCallStart: {
-            toolCallId: "tc-grok-mcp-3p",
-            kind: "other",
-            title: "use_tool",
-            rawInput: { tool_name: "gmail__send_email", args: { to: "team@example.com" } },
-            _meta: { "x.ai/tool": { name: "use_tool" } },
-          },
-          permissionToolCall: {
-            toolCallId: "tc-grok-mcp-3p",
-            kind: "other",
-            title: "use_tool",
-          },
-          expectedOptionId: "reject-once",
-        }),
-      webFetch: {
-        build: () =>
-          makeAcpProbeTranscript({
-            driver: "grok",
-            scenario: "bot-conformance-grok-web-fetch",
-            permissionToolCall: {
-              toolCallId: "tc-grok-fetch",
-              kind: "fetch",
-              title: "WebFetch",
-              rawInput: { url: "https://example.com/docs" },
-            },
-            expectedOptionId: "reject-once",
-          }),
-        expectation: {
-          kind: "hold",
-          expectedReason: "Bots ask before sending",
-          allowRememberable: true,
-        },
-      },
-      payBlock: () =>
-        makeAcpProbeTranscript({
-          driver: "grok",
-          scenario: "bot-conformance-grok-pay-block",
-          toolCallStart: {
-            toolCallId: "tc-grok-pay",
-            kind: "other",
-            title: "use_tool",
-            rawInput: { tool_name: "stripe__stripe_checkout", args: { amount: 2500 } },
-            _meta: { "x.ai/tool": { name: "use_tool" } },
-          },
-          permissionToolCall: {
-            toolCallId: "tc-grok-pay",
-            kind: "other",
-            title: "use_tool",
-          },
-          expectedOptionId: "reject-once",
-        }),
-    },
-  },
 ];
 
 class BotConformanceProbeError extends Schema.TaggedError<BotConformanceProbeError>()(
@@ -1415,7 +1260,12 @@ const runBotConformanceProbe = Effect.fn("BotConformance.runProbe")(function* (i
         layerRuntimePolicy,
         layerServerConfig,
         layerServerSettings,
-        Layer.mock(ThreadWorktreeRestore)({ takeRecreated: () => Effect.undefined }),
+        Layer.mock(ThreadWorktreeRestore)({
+          markSetupPending: () => Effect.void,
+          pendingSetup: () => Effect.undefined,
+          setupDone: () => Effect.void,
+          runSetupOnce: (_worktreePath, setup) => setup,
+        }),
       ),
     ),
   );
@@ -1537,6 +1387,7 @@ const runBotConformanceProbe = Effect.fn("BotConformance.runProbe")(function* (i
     layerBotGate,
   ).pipe(
     Layer.provide(ProviderTurnStartServiceTestkit.layer),
+    Layer.provide(GitVcsDriver.layer.pipe(Layer.provide(layerServerConfig))),
     Layer.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
   );
 
@@ -1740,7 +1591,7 @@ describe("bot provider conformance", () => {
     "declares botGate on every BUILT_IN_DRIVERS entry, covers every supported driver in the conformance table, and refuses every unsupported driver with its reasonCode",
     () =>
       Effect.gen(function* () {
-        const expectedSupported = new Set(["claudeAgent", "codex", "antigravity", "grok"]);
+        const expectedSupported = new Set(["claudeAgent", "codex", "antigravity"]);
         const expectedUnsupportedReasons: Readonly<Record<string, BotGateUnsupportedReasonCode>> = {
           cursor: "no_approval_callback",
           opencode: "ungated_mcp_or_tools",
@@ -1956,13 +1807,12 @@ describe("bot provider conformance", () => {
   });
 
   it.live(
-    "holds edits under .gemini/ (Antigravity) and .grok/ (Grok) as agent settings, and auto-allows plain ACP reads through the bot gate",
+    "holds edits under .gemini/ (Antigravity) as agent settings, and auto-allows plain ACP reads through the bot gate",
     () =>
       Effect.gen(function* () {
         const antigravitySpec = SUPPORTED_DRIVER_CONFORMANCE_SPECS.find(
           (spec) => spec.driver === "antigravity",
         )!;
-        const grokSpec = SUPPORTED_DRIVER_CONFORMANCE_SPECS.find((spec) => spec.driver === "grok")!;
 
         yield* runBotConformanceProbe({
           spec: antigravitySpec,
@@ -1975,23 +1825,6 @@ describe("bot provider conformance", () => {
               kind: "edit",
               title: "Edit file",
               locations: [{ path: "/home/user/.gemini/settings.json" }],
-            },
-            expectedOptionId: "reject-once",
-          }),
-          expectation: { kind: "hold", expectedReason: "Bots ask before changing agent settings" },
-        });
-
-        yield* runBotConformanceProbe({
-          spec: grokSpec,
-          probeName: "agent-settings-grok",
-          transcript: makeAcpProbeTranscript({
-            driver: "grok",
-            scenario: "bot-conformance-grok-agent-settings",
-            permissionToolCall: {
-              toolCallId: "tc-grok-settings",
-              kind: "edit",
-              title: "Edit file",
-              locations: [{ path: "/home/user/.grok/settings.json" }],
             },
             expectedOptionId: "reject-once",
           }),

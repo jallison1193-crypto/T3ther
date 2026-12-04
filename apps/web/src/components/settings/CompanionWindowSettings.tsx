@@ -37,7 +37,7 @@ export function CompanionWindowSettings() {
   const updateSettings = useUpdateScopedSettings();
 
   return (
-    <SettingsSection id="companion-window-settings" title={gt("Companion window")}>
+    <SettingsSection id="companion-window-settings" title={gt`Companion window`}>
       <SettingsRow
         {...setting("companion-window")}
         description={
@@ -46,7 +46,7 @@ export function CompanionWindowSettings() {
         resetAction={
           settings.companionWindowEnabled !== DEFAULT_UNIFIED_SETTINGS.companionWindowEnabled ? (
             <SettingResetButton
-              ariaLabel={gt("Reset companion window to default")}
+              ariaLabel={gt`Reset companion window to default`}
               onClick={() =>
                 updateSettings({
                   companionWindowEnabled: DEFAULT_UNIFIED_SETTINGS.companionWindowEnabled,
@@ -61,7 +61,7 @@ export function CompanionWindowSettings() {
             onCheckedChange={(checked) =>
               updateSettings({ companionWindowEnabled: Boolean(checked) })
             }
-            aria-label={gt("Enable the companion window")}
+            aria-label={gt`Enable the companion window`}
           />
         }
       />
@@ -72,7 +72,7 @@ export function CompanionWindowSettings() {
           settings.companionWindowAlwaysOnTop !==
           DEFAULT_UNIFIED_SETTINGS.companionWindowAlwaysOnTop ? (
             <SettingResetButton
-              ariaLabel={gt("Reset always on top to default")}
+              ariaLabel={gt`Reset always on top to default`}
               onClick={() =>
                 updateSettings({
                   companionWindowAlwaysOnTop: DEFAULT_UNIFIED_SETTINGS.companionWindowAlwaysOnTop,
@@ -87,7 +87,7 @@ export function CompanionWindowSettings() {
             onCheckedChange={(checked) =>
               updateSettings({ companionWindowAlwaysOnTop: Boolean(checked) })
             }
-            aria-label={gt("Keep the companion window on top")}
+            aria-label={gt`Keep the companion window on top`}
           />
         }
       />
@@ -97,7 +97,7 @@ export function CompanionWindowSettings() {
         resetAction={
           settings.companionWindowPosition !== DEFAULT_UNIFIED_SETTINGS.companionWindowPosition ? (
             <SettingResetButton
-              ariaLabel={gt("Reset companion window position to default")}
+              ariaLabel={gt`Reset companion window position to default`}
               onClick={() =>
                 updateSettings({
                   companionWindowPosition: DEFAULT_UNIFIED_SETTINGS.companionWindowPosition,
@@ -116,7 +116,7 @@ export function CompanionWindowSettings() {
             <SelectTrigger
               size="sm"
               className="w-full sm:w-40"
-              aria-label={gt("Companion window position")}
+              aria-label={gt`Companion window position`}
             >
               <SelectValue>{m(POSITION_LABELS[settings.companionWindowPosition])}</SelectValue>
             </SelectTrigger>
@@ -136,7 +136,7 @@ export function CompanionWindowSettings() {
         resetAction={
           settings.companionWindowSize !== DEFAULT_UNIFIED_SETTINGS.companionWindowSize ? (
             <SettingResetButton
-              ariaLabel={gt("Reset companion window size to default")}
+              ariaLabel={gt`Reset companion window size to default`}
               onClick={() =>
                 updateSettings({
                   companionWindowSize: DEFAULT_UNIFIED_SETTINGS.companionWindowSize,
@@ -155,7 +155,7 @@ export function CompanionWindowSettings() {
             <SelectTrigger
               size="sm"
               className="w-full sm:w-40"
-              aria-label={gt("Companion window size")}
+              aria-label={gt`Companion window size`}
             >
               <SelectValue>{m(SIZE_LABELS[settings.companionWindowSize])}</SelectValue>
             </SelectTrigger>
@@ -177,7 +177,7 @@ export function CompanionWindowSettings() {
         resetAction={
           settings.companionWindowAutoOpen !== DEFAULT_UNIFIED_SETTINGS.companionWindowAutoOpen ? (
             <SettingResetButton
-              ariaLabel={gt("Reset open during computer use to default")}
+              ariaLabel={gt`Reset open during computer use to default`}
               onClick={() =>
                 updateSettings({
                   companionWindowAutoOpen: DEFAULT_UNIFIED_SETTINGS.companionWindowAutoOpen,
@@ -192,7 +192,7 @@ export function CompanionWindowSettings() {
             onCheckedChange={(checked) =>
               updateSettings({ companionWindowAutoOpen: Boolean(checked) })
             }
-            aria-label={gt("Open the companion window during computer use")}
+            aria-label={gt`Open the companion window during computer use`}
           />
         }
       />
@@ -202,7 +202,7 @@ export function CompanionWindowSettings() {
         resetAction={
           settings.companionWindowAutoHide !== DEFAULT_UNIFIED_SETTINGS.companionWindowAutoHide ? (
             <SettingResetButton
-              ariaLabel={gt("Reset hide after computer use to default")}
+              ariaLabel={gt`Reset hide after computer use to default`}
               onClick={() =>
                 updateSettings({
                   companionWindowAutoHide: DEFAULT_UNIFIED_SETTINGS.companionWindowAutoHide,
@@ -217,7 +217,7 @@ export function CompanionWindowSettings() {
             onCheckedChange={(checked) =>
               updateSettings({ companionWindowAutoHide: Boolean(checked) })
             }
-            aria-label={gt("Hide the companion window after computer use")}
+            aria-label={gt`Hide the companion window after computer use`}
           />
         }
       />
@@ -230,7 +230,7 @@ export function CompanionWindowSettings() {
           settings.companionWindowClickThrough !==
           DEFAULT_UNIFIED_SETTINGS.companionWindowClickThrough ? (
             <SettingResetButton
-              ariaLabel={gt("Reset click-through during computer use to default")}
+              ariaLabel={gt`Reset click-through during computer use to default`}
               onClick={() =>
                 updateSettings({
                   companionWindowClickThrough: DEFAULT_UNIFIED_SETTINGS.companionWindowClickThrough,
@@ -245,7 +245,7 @@ export function CompanionWindowSettings() {
             onCheckedChange={(checked) =>
               updateSettings({ companionWindowClickThrough: Boolean(checked) })
             }
-            aria-label={gt("Click through the companion window during computer use")}
+            aria-label={gt`Click through the companion window during computer use`}
           />
         }
       />

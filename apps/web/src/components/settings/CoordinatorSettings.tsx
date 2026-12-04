@@ -43,7 +43,7 @@ function CoordinatorInstructionsRow() {
       settingKeys={["coordinatorInstructions"]}
       id={setting.id}
       title={setting.title}
-      description={gt("Delivered only to this project's designated coordinator thread.")}
+      description={gt`Delivered only to this project's designated coordinator thread.`}
     >
       <div className="mt-3 max-w-2xl pb-3.5">
         <Textarea
@@ -55,7 +55,7 @@ function CoordinatorInstructionsRow() {
           rows={4}
           defaultValue={mixed ? "" : settings.coordinatorInstructions}
           placeholder={
-            mixed ? gt("Mixed. Enter instructions to apply to all selected targets.") : undefined
+            mixed ? gt`Mixed. Enter instructions to apply to all selected targets.` : undefined
           }
           onBlur={(event) => {
             const value = event.target.value.trim();
@@ -98,7 +98,7 @@ function CoordinatorThreadRow(props: {
   );
 
   const description =
-    coordinatorThreadId === null ? gt("None") : (thread?.title ?? gt("Thread not found"));
+    coordinatorThreadId === null ? gt`None` : (thread?.title ?? gt`Thread not found`);
 
   const handleClear = () => {
     if (!serverSettings || coordinatorThreadId === null || isClearing) return;
@@ -114,7 +114,7 @@ function CoordinatorThreadRow(props: {
   return (
     <SettingsRow
       id="coordinator-thread"
-      title={gt("Coordinator thread")}
+      title={gt`Coordinator thread`}
       description={description}
       control={
         coordinatorThreadId !== null ? (
@@ -125,7 +125,7 @@ function CoordinatorThreadRow(props: {
             disabled={!canWrite || isClearing}
             onClick={handleClear}
           >
-            {gt("Clear")}
+            {gt`Clear`}
           </Button>
         ) : undefined
       }

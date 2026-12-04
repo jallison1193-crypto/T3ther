@@ -56,13 +56,11 @@ const localComputerUseAtom = Atom.make((get) => {
 function computerUseNoticeText() {
   return {
     title: m(msg("Computer use in progress")),
-    action: m(
-      msg("Take back control", { $context: "button that stops an agent using the computer" }),
-    ),
+    action: m(msg({ context: "button that stops an agent using the computer" })`Take back control`),
     hint: m(
-      msg("or press Esc", {
-        $context: "follows the Take back control button; Esc is the Escape key",
-      }),
+      msg({
+        context: "follows the Take back control button; Esc is the Escape key",
+      })`or press Esc`,
     ),
   };
 }

@@ -280,7 +280,7 @@ function EnabledPluginPanelFrame(props: {
       <SandboxedAppFrame
         environmentId={props.environmentId}
         resource={resource}
-        title={gt("{title} plugin panel", { title: props.title })}
+        title={gt`${{ title: props.title }} plugin panel`}
         appearance={theme.appearance}
         className="block size-full border-0"
         createHost={createHost}

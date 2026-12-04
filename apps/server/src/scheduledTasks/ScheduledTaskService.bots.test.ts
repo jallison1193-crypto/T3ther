@@ -63,6 +63,7 @@ const makeLiveTestSettings = Effect.fn("ScheduledTaskServiceBotsTest.makeSetting
     updateSettings: update,
     setThreadSectionMembership: () => Effect.void,
     updateProviderInstance: () => Ref.get(ref),
+    updateProjectMcpServer: () => Ref.get(ref),
     withSettingsSnapshot: (use) => Ref.get(ref).pipe(Effect.flatMap(use)),
     streamChanges: Stream.fromPubSub(pubsub),
     subscribeChanges: Effect.succeed(Stream.fromPubSub(pubsub)),

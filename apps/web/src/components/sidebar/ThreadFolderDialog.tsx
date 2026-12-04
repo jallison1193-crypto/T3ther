@@ -85,7 +85,7 @@ function ThreadFolderDialog({ request }: { request: ThreadFolderDialogRequest })
   const home = homes.find((candidate) => candidate.id === homeId);
   const folders = home ? threadFolders(home.sections) : [];
   const folderOptions = [
-    { value: NO_FOLDER, label: gt("No folder") },
+    { value: NO_FOLDER, label: gt`No folder` },
     ...folders.map(({ id, name }) => ({
       value: id,
       label: folders.some((other) => other.id !== id && other.name === name)
@@ -100,8 +100,8 @@ function ThreadFolderDialog({ request }: { request: ThreadFolderDialogRequest })
   const name = draftName ?? folder?.name ?? ("name" in request ? request.name : "");
   const fixedHome = request.kind === "rename" || request.kind === "delete";
   const homeProblem = threadFolderHomeProblem(home, member !== null);
-  const connectionError = gt("Connect to the folder’s home server to make changes.");
-  const permissionError = gt("This connection cannot change thread folders.");
+  const connectionError = gt`Connect to the folder’s home server to make changes.`;
+  const permissionError = gt`This connection cannot change thread folders.`;
   const problem =
     !homeId && homes.length > 0
       ? null
@@ -110,7 +110,7 @@ function ThreadFolderDialog({ request }: { request: ThreadFolderDialogRequest })
         : homeProblem === "read-only"
           ? permissionError
           : fixedHome && !folder
-            ? gt("This folder no longer exists.")
+            ? gt`This folder no longer exists.`
             : null;
   const canSave =
     !busy &&
@@ -135,17 +135,17 @@ function ThreadFolderDialog({ request }: { request: ThreadFolderDialogRequest })
       return;
     }
     if (member !== null && destinationId !== null && !readThreadFolderSource(member)) {
-      setError(gt("Thread unavailable"));
+      setError(gt`Thread unavailable`);
       return;
     }
     if ("sectionId" in request && !latest.sections[request.sectionId]) {
-      setError(gt("This folder no longer exists."));
+      setError(gt`This folder no longer exists.`);
       return;
     }
     setBusy(true);
     setError(null);
     const describeFailure = (cause: unknown) =>
-      thrownErrorMessage(cause, m) ?? gt("An error occurred.");
+      thrownErrorMessage(cause, m) ?? gt`An error occurred.`;
     const submission = await settlePromise(async () => {
       if (request.kind === "membership") {
         const result = await setMembership(
@@ -166,7 +166,7 @@ function ThreadFolderDialog({ request }: { request: ThreadFolderDialogRequest })
       });
       if (result._tag === "Failure") return describeFailure(squashAtomCommandFailure(result));
       if (!threadFolderPatchApplied(result.value, sectionId, nextName)) {
-        return gt("The home server did not apply the folder change.");
+        return gt`The home server did not apply the folder change.`;
       }
       return null;
     });
@@ -180,10 +180,10 @@ function ThreadFolderDialog({ request }: { request: ThreadFolderDialogRequest })
   };
 
   const title = {
-    create: gt("New thread folder"),
-    rename: gt("Rename folder"),
-    delete: gt("Delete folder"),
-    membership: gt("Change thread folder"),
+    create: gt`New thread folder`,
+    rename: gt`Rename folder`,
+    delete: gt`Delete folder`,
+    membership: gt`Change thread folder`,
   }[request.kind];
   return (
     <Dialog
@@ -204,16 +204,14 @@ function ThreadFolderDialog({ request }: { request: ThreadFolderDialogRequest })
             <DialogTitle>{title}</DialogTitle>
             {request.kind === "delete" ? (
               <DialogDescription>
-                {gt('Delete "{name}"? Its threads will be kept.', {
-                  name: folder?.name ?? request.name,
-                })}
+                {gt`Delete "${{ name: folder?.name ?? request.name }}"? Its threads will be kept.`}
               </DialogDescription>
             ) : null}
           </DialogHeader>
           <DialogPanel>
             {fixedHome && home && homes.length > 1 ? (
               <p className="text-sm text-muted-foreground">
-                {gt("Home server: {name}", { name: home.label })}
+                {gt`Home server: ${{ name: home.label }}`}
               </p>
             ) : null}
             {!fixedHome && (homes.length > 1 || (homeId && !home)) ? (
@@ -232,7 +230,7 @@ function ThreadFolderDialog({ request }: { request: ThreadFolderDialogRequest })
                   }}
                 >
                   <SelectTrigger id={`${id}-home`}>
-                    <SelectValue placeholder={gt("Choose a server")} />
+                    <SelectValue placeholder={gt`Choose a server`} />
                   </SelectTrigger>
                   <SelectPopup>
                     {homes.map(({ id, label }) => (
@@ -323,7 +321,7 @@ function ThreadFolderDialog({ request }: { request: ThreadFolderDialogRequest })
               variant={request.kind === "delete" ? "destructive" : "default"}
               disabled={!canSave}
             >
-              {request.kind === "delete" ? gt("Delete folder") : gt("Save")}
+              {request.kind === "delete" ? gt`Delete folder` : gt`Save`}
             </Button>
           </DialogFooter>
         </form>

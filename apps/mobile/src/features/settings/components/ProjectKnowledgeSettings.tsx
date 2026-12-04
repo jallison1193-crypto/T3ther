@@ -72,27 +72,24 @@ function KnowledgeFilePreviewModalBody(props: {
             {props.file.name}
           </Text>
           <Text className="text-xs text-foreground-muted">
-            {gt("{size} · Updated {updated}", {
-              size: formatMemoryByteSize(detail?.sizeBytes ?? props.file.sizeBytes),
-              updated: formatUpdatedTimestamp(detail?.updatedAt ?? props.file.updatedAt),
-            })}
+            {gt`${{ size: formatMemoryByteSize(detail?.sizeBytes ?? props.file.sizeBytes) }} · Updated ${{ updated: formatUpdatedTimestamp(detail?.updatedAt ?? props.file.updatedAt) }}`}
           </Text>
         </View>
-        <Button label={gt("Close")} size="compact" tone="secondary" onPress={props.onClose} />
+        <Button label={gt`Close`} size="compact" tone="secondary" onPress={props.onClose} />
       </View>
       <ScrollView className="flex-1 p-4">
         {AsyncResult.isInitial(detailResult) ? (
           <View className="flex-row items-center gap-2 py-4">
             <AppActivityIndicator />
-            <Text className="text-sm text-foreground-muted">{gt("Loading file contents...")}</Text>
+            <Text className="text-sm text-foreground-muted">{gt`Loading file contents...`}</Text>
           </View>
         ) : failure !== null ? (
           <View className="gap-2">
             <Text className="text-sm text-danger">
-              {formatProjectMemoryError(failure, gt("Could not load knowledge file."))}
+              {formatProjectMemoryError(failure, gt`Could not load knowledge file.`)}
             </Text>
             <Button
-              label={gt("Retry")}
+              label={gt`Retry`}
               size="compact"
               tone="secondary"
               onPress={() => refreshDetail()}
@@ -161,7 +158,7 @@ function ProjectKnowledgeConnectedManager(props: {
       endHandoff();
       setUploadErrors({
         targetKey,
-        messages: [cause instanceof Error ? cause.message : gt("Could not open the file picker.")],
+        messages: [cause instanceof Error ? cause.message : gt`Could not open the file picker.`],
       });
       return;
     }
@@ -183,21 +180,15 @@ function ProjectKnowledgeConnectedManager(props: {
       if (classification.kind === "unsupported") {
         errors.push(
           classification.reason === "pdf-unsupported"
-            ? gt(
-                "{name}: PDF text extraction is only available on web. Upload Markdown or text files on mobile.",
-                { name: displayName },
-              )
-            : gt("{name} is not a supported text or code file.", { name: displayName }),
+            ? gt`${{ name: displayName }}: PDF text extraction is only available on web. Upload Markdown or text files on mobile.`
+            : gt`${{ name: displayName }} is not a supported text or code file.`,
         );
         continue;
       }
 
       if (typeof asset.size === "number" && asset.size > PROJECT_KNOWLEDGE_FILE_MAX_BYTES) {
         errors.push(
-          gt("{name} exceeds the {limit} file size limit.", {
-            name: displayName,
-            limit: formatMemoryByteSize(PROJECT_KNOWLEDGE_FILE_MAX_BYTES),
-          }),
+          gt`${{ name: displayName }} exceeds the ${{ limit: formatMemoryByteSize(PROJECT_KNOWLEDGE_FILE_MAX_BYTES) }} file size limit.`,
         );
         continue;
       }
@@ -207,17 +198,14 @@ function ProjectKnowledgeConnectedManager(props: {
         content = await readPickedAssetText(asset);
       } catch (cause) {
         errors.push(
-          `${displayName}: ${cause instanceof Error && cause.message ? cause.message : gt("Could not read file.")}`,
+          `${displayName}: ${cause instanceof Error && cause.message ? cause.message : gt`Could not read file.`}`,
         );
         continue;
       }
 
       if (utf8ByteLength(content) > PROJECT_KNOWLEDGE_FILE_MAX_BYTES) {
         errors.push(
-          gt("{name} exceeds the {limit} file size limit.", {
-            name: displayName,
-            limit: formatMemoryByteSize(PROJECT_KNOWLEDGE_FILE_MAX_BYTES),
-          }),
+          gt`${{ name: displayName }} exceeds the ${{ limit: formatMemoryByteSize(PROJECT_KNOWLEDGE_FILE_MAX_BYTES) }} file size limit.`,
         );
         continue;
       }
@@ -230,11 +218,8 @@ function ProjectKnowledgeConnectedManager(props: {
       if (!check.ok) {
         errors.push(
           check.reason === "max_files_exceeded"
-            ? gt("{name} was skipped because the {max} knowledge file limit was reached.", {
-                name: classification.targetName,
-                max: PROJECT_KNOWLEDGE_MAX_FILES,
-              })
-            : gt("{name} has an invalid filename.", { name: classification.targetName }),
+            ? gt`${{ name: classification.targetName }} was skipped because the ${{ max: PROJECT_KNOWLEDGE_MAX_FILES }} knowledge file limit was reached.`
+            : gt`${{ name: classification.targetName }} has an invalid filename.`,
         );
         continue;
       }
@@ -249,10 +234,7 @@ function ProjectKnowledgeConnectedManager(props: {
       });
       if (result._tag === "Failure") {
         errors.push(
-          formatProjectMemoryError(
-            result.cause,
-            gt("Failed to upload {name}.", { name: check.name }),
-          ),
+          formatProjectMemoryError(result.cause, gt`Failed to upload ${{ name: check.name }}.`),
         );
         continue;
       }
@@ -266,9 +248,9 @@ function ProjectKnowledgeConnectedManager(props: {
   const requestDelete = (fileName: string) => {
     if (!canDelete || deletingName !== null) return;
     Dialog.confirm({
-      title: gt("Delete knowledge file"),
-      message: gt("Remove {name} from this project's knowledge files?", { name: fileName }),
-      confirmText: gt("Delete"),
+      title: gt`Delete knowledge file`,
+      message: gt`Remove ${{ name: fileName }} from this project's knowledge files?`,
+      confirmText: gt`Delete`,
       destructive: true,
       onConfirm: () => {
         void (async () => {
@@ -281,10 +263,7 @@ function ProjectKnowledgeConnectedManager(props: {
           setDeletingName(null);
           if (result._tag === "Failure") {
             setDeleteError(
-              formatProjectMemoryError(
-                result.cause,
-                gt("Failed to delete {name}.", { name: fileName }),
-              ),
+              formatProjectMemoryError(result.cause, gt`Failed to delete ${{ name: fileName }}.`),
             );
             return;
           }
@@ -298,11 +277,11 @@ function ProjectKnowledgeConnectedManager(props: {
 
   return (
     <SettingsSection
-      title={gt("Knowledge files")}
-      footer={gt("Reference documents available to agents in this project.")}
+      title={gt`Knowledge files`}
+      footer={gt`Reference documents available to agents in this project.`}
       trailing={
         <Button
-          label={isUploading ? gt("Uploading...") : gt("Add files")}
+          label={isUploading ? gt`Uploading...` : gt`Add files`}
           icon="tray.and.arrow.up"
           size="compact"
           tone="secondary"
@@ -315,7 +294,7 @@ function ProjectKnowledgeConnectedManager(props: {
       <View className="gap-2 px-4 py-3">
         {!canAdd ? (
           <Text className="text-xs text-foreground-muted">
-            {gt("This connection does not have permission to upload knowledge files.")}
+            {gt`This connection does not have permission to upload knowledge files.`}
           </Text>
         ) : null}
 
@@ -327,7 +306,7 @@ function ProjectKnowledgeConnectedManager(props: {
               </Text>
             ))}
             <Button
-              label={gt("Dismiss")}
+              label={gt`Dismiss`}
               size="compact"
               tone="text"
               onPress={() => setUploadErrors(null)}
@@ -340,17 +319,15 @@ function ProjectKnowledgeConnectedManager(props: {
         {isInitialLoading ? (
           <View className="flex-row items-center gap-2 py-2">
             <AppActivityIndicator />
-            <Text className="text-sm text-foreground-muted">
-              {gt("Loading knowledge files...")}
-            </Text>
+            <Text className="text-sm text-foreground-muted">{gt`Loading knowledge files...`}</Text>
           </View>
         ) : listFailure !== null ? (
           <View className="gap-2">
             <Text className="text-sm text-danger">
-              {formatProjectMemoryError(listFailure, gt("Could not load knowledge files."))}
+              {formatProjectMemoryError(listFailure, gt`Could not load knowledge files.`)}
             </Text>
             <Button
-              label={gt("Retry")}
+              label={gt`Retry`}
               size="compact"
               tone="secondary"
               onPress={() => refreshList()}
@@ -358,7 +335,7 @@ function ProjectKnowledgeConnectedManager(props: {
           </View>
         ) : files.length === 0 ? (
           <Text className="text-sm text-foreground-muted">
-            {gt("No knowledge files yet. Tap Add files to upload Markdown, text, or code files.")}
+            {gt`No knowledge files yet. Tap Add files to upload Markdown, text, or code files.`}
           </Text>
         ) : (
           <View className="gap-1">
@@ -387,16 +364,13 @@ function ProjectKnowledgeConnectedManager(props: {
                       {file.name}
                     </Text>
                     <Text className="text-xs text-foreground-muted">
-                      {gt("{size} · Updated {updated}", {
-                        size: formatMemoryByteSize(file.sizeBytes),
-                        updated: formatUpdatedTimestamp(file.updatedAt),
-                      })}
+                      {gt`${{ size: formatMemoryByteSize(file.sizeBytes) }} · Updated ${{ updated: formatUpdatedTimestamp(file.updatedAt) }}`}
                     </Text>
                   </View>
                 </Pressable>
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel={gt("Delete {name}", { name: file.name })}
+                  accessibilityLabel={gt`Delete ${{ name: file.name }}`}
                   disabled={!canDelete || deletingName !== null}
                   className="p-2 active:opacity-70"
                   onPress={() => requestDelete(file.name)}
@@ -414,10 +388,7 @@ function ProjectKnowledgeConnectedManager(props: {
               </View>
             ))}
             <Text className="pt-1 text-xs text-foreground-muted">
-              {gt("{count} of {max} files", {
-                count: files.length,
-                max: PROJECT_KNOWLEDGE_MAX_FILES,
-              })}
+              {gt`${{ count: files.length }} of ${{ max: PROJECT_KNOWLEDGE_MAX_FILES }} files`}
             </Text>
           </View>
         )}
@@ -450,10 +421,10 @@ export function ProjectKnowledgeSettings(props: {
   const gt = useGT();
   if (!props.connected) {
     return (
-      <SettingsSection title={gt("Knowledge files")}>
+      <SettingsSection title={gt`Knowledge files`}>
         <View className="px-4 py-3">
           <Text className="text-sm text-foreground-muted">
-            {gt("Connect this machine to view and manage knowledge files.")}
+            {gt`Connect this machine to view and manage knowledge files.`}
           </Text>
         </View>
       </SettingsSection>

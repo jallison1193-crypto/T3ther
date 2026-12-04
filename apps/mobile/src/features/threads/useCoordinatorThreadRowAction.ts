@@ -63,8 +63,8 @@ export function useCoordinatorThreadRowAction(
     if (!coordinatorSupported || !thread.projectId) return [];
     return [
       isCoordinator
-        ? { id: "remove-coordinator", title: gt("Remove as coordinator"), image: "cpu" }
-        : { id: "make-coordinator", title: gt("Make project coordinator"), image: "cpu" },
+        ? { id: "remove-coordinator", title: gt`Remove as coordinator`, image: "cpu" }
+        : { id: "make-coordinator", title: gt`Make project coordinator`, image: "cpu" },
     ];
   }, [coordinatorSupported, gt, isCoordinator, thread.projectId]);
 
@@ -77,8 +77,8 @@ export function useCoordinatorThreadRowAction(
       )?.settings;
       if (!settings) {
         Dialog.alert(
-          gt("Could not update coordinator thread"),
-          gt("Server settings are not loaded yet."),
+          gt`Could not update coordinator thread`,
+          gt`Server settings are not loaded yet.`,
         );
         return true;
       }
@@ -92,8 +92,8 @@ export function useCoordinatorThreadRowAction(
           if (!isAtomCommandInterrupted(result)) {
             const error = squashAtomCommandFailure(result);
             Dialog.alert(
-              gt("Could not update coordinator thread"),
-              error instanceof Error ? error.message : gt("Try again."),
+              gt`Could not update coordinator thread`,
+              error instanceof Error ? error.message : gt`Try again.`,
             );
           }
           return;

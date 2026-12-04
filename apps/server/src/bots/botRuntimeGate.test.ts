@@ -18,12 +18,6 @@ import {
   acpPermissionDisposition,
   type AcpRuntimePolicy,
 } from "@t3tools/provider-acp/server/clientPolicy";
-import {
-  extractMcpToolCallIdentity,
-  parsePermissionRequest,
-  withTrackedPermissionToolCall,
-} from "@t3tools/provider-acp/server/runtimeModel";
-import { normalizeXAiAcpToolCallState } from "@t3tools/provider-grok/testing";
 import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import type { ProviderInstance } from "@t3tools/provider-core/server/driver";
 import * as DateTime from "effect/DateTime";
@@ -211,7 +205,6 @@ describe("bot runtime mode clamp and provider gate", () => {
           claude: ProviderDriverKind.make("claudeAgent"),
           codex: ProviderDriverKind.make("codex"),
           antigravity: ProviderDriverKind.make("antigravity"),
-          grok: ProviderDriverKind.make("grok"),
         });
 
         const botThread = makeThread(BOT_PROJECT, "full-access");
@@ -229,7 +222,6 @@ describe("bot runtime mode clamp and provider gate", () => {
           claudeSelection,
           codexSelection,
           { instanceId: ProviderInstanceId.make("antigravity"), model: "gemini-2.5-pro" },
-          { instanceId: ProviderInstanceId.make("grok"), model: "grok-4" },
         ]) {
           const resolved = yield* policy.resolve({
             thread: botThread,
@@ -472,38 +464,5 @@ describe("bot runtime mode clamp and provider gate", () => {
       antigravityPermissionDisposition({ ...autoEditsPolicy, gateAllMcpTools: true }, t3McpRequest),
     ).toBe("ask");
     expect(antigravityPermissionDisposition(botPolicy, t3McpRequest)).toBe("ask");
-  });
-
-  it("normalizes Grok use_tool permission requests to <server>.<tool> before the bot gate", () => {
-    const merged = withTrackedPermissionToolCall(
-      {
-        sessionId: "s-grok",
-        options: [{ optionId: "allow-once", name: "Allow once", kind: "allow_once" }],
-        toolCall: {
-          toolCallId: "tc-grok-mcp",
-          title: "use_tool",
-          kind: "other",
-        },
-      },
-      {
-        toolCallId: "tc-grok-mcp",
-        kind: "other",
-        data: {
-          toolCallId: "tc-grok-mcp",
-          title: "use_tool",
-          rawInput: { tool_name: "gmail__send_email", args: { to: "a@b.com" } },
-          meta: { "x.ai/tool": { name: "use_tool" } },
-        },
-      },
-    );
-
-    const parsed = parsePermissionRequest(merged, normalizeXAiAcpToolCallState);
-    expect(parsed.detail).toBe("gmail.send_email");
-    expect(
-      parsed.toolCall === undefined ? undefined : extractMcpToolCallIdentity(parsed.toolCall),
-    ).toEqual({
-      server: "gmail",
-      tool: "send_email",
-    });
   });
 });

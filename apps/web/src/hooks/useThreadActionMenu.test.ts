@@ -26,6 +26,7 @@ const state = vi.hoisted(() => ({
   setTagCalls: [] as Array<unknown>,
   setTagResult: null as AsyncResult.AsyncResult<unknown, unknown> | null,
   toasts: [] as Array<unknown>,
+  latestRun: null as { readonly status: string; readonly completedAt: string | null } | null,
   completed: deferred<void>(),
   show: vi.fn<
     (
@@ -63,11 +64,20 @@ vi.mock("../state/entities", () => ({
     title: "Thread",
     branch: "main",
     worktreePath: null,
+    lineage: { relationshipToParent: null },
     runtime: null,
-    latestRun: null,
+    latestRun: state.latestRun,
     source: { tags: state.tags },
   }),
   useProjects: () => [{ id: "project", environmentId: "secondary" }],
+}));
+vi.mock("../state/threadWorkspace", () => ({
+  openThreadWorkspaceDialog: () => recordEffect("move-workspace"),
+  readCanMoveThreadWorkspace: (environmentId: string) => state.granted.has(environmentId),
+}));
+vi.mock("../state/threadHandoff", () => ({
+  openThreadHandoffDialog: () => {},
+  readCanMoveThreads: () => false,
 }));
 vi.mock("../state/environments", () => ({ usePrimaryEnvironmentId: () => "primary" }));
 vi.mock("../state/threads", () => ({
@@ -198,6 +208,7 @@ beforeEach(() => {
   state.setTagCalls = [];
   state.setTagResult = null;
   state.toasts = [];
+  state.latestRun = null;
   state.completed = deferred<void>();
   state.show.mockReset().mockResolvedValue(null);
 });
@@ -212,6 +223,7 @@ describe("thread menu permissions", () => {
     "archive",
     "move-to-work",
     "move-to-code",
+    "move-workspace",
   ] as const)("%s rechecks after the native menu closes", async (action) => {
     state.granted.add("secondary");
     const choice = deferred<ThreadActionMenuId | null>();
@@ -222,7 +234,6 @@ describe("thread menu permissions", () => {
     await state.completed.promise;
     expect(state.effects).toEqual([]);
   });
-
   it("moves a Code thread to Work and a Work thread to Code independently of appMode", async () => {
     state.granted.add("secondary");
     state.show.mockResolvedValue("move-to-work");
@@ -309,5 +320,19 @@ describe("thread menu permissions", () => {
     const codeCopyChildren = codeItems.find((item) => item.id === "copy")?.children ?? [];
     expect(codeItems.some((item) => item.id === "new-thread-on-branch")).toBe(true);
     expect(codeCopyChildren.some((item) => item.id === "copy-branch")).toBe(true);
+  });
+});
+
+describe("thread menu mark unread", () => {
+  it.each([
+    ["completed", true],
+    ["interrupted", false],
+    ["cancelled", false],
+  ] as const)("a %s latest run offers Mark unread: %s", (status, offered) => {
+    // A stopped run never shows Done, so marking it unread would change nothing.
+    state.latestRun = { status, completedAt: "2026-01-01T00:00:00.000Z" };
+    createMenu().openMenu(position);
+    const items = state.show.mock.calls[0]![0];
+    expect(items.some((item) => item.id === "mark-unread")).toBe(offered);
   });
 });

@@ -112,11 +112,11 @@ function NewBotDialog({ request }: { readonly request: NewBotDialogRequest }) {
     if (saving || resolvedEnvironmentId === null) return;
     const trimmedName = name.trim();
     if (!trimmedName) {
-      setError(gt("Enter a name for this bot."));
+      setError(gt`Enter a name for this bot.`);
       return;
     }
     if (/[\r\n\v\f\u0085\u2028\u2029]/u.test(trimmedName)) {
-      setError(gt("Bot name must be a single line."));
+      setError(gt`Bot name must be a single line.`);
       return;
     }
     setError(null);
@@ -145,7 +145,7 @@ function NewBotDialog({ request }: { readonly request: NewBotDialogRequest }) {
       toastManager.add(
         stackedThreadToast({
           type: "error",
-          title: gt("Could not create bot"),
+          title: gt`Could not create bot`,
           description,
         }),
       );
@@ -212,7 +212,7 @@ function NewBotDialog({ request }: { readonly request: NewBotDialogRequest }) {
                           )}
                           className="size-4"
                         />
-                        {selectedEnvironment?.label ?? gt("Select environment")}
+                        {selectedEnvironment?.label ?? gt`Select environment`}
                       </span>
                     </SelectValue>
                   </SelectTrigger>
@@ -246,7 +246,7 @@ function NewBotDialog({ request }: { readonly request: NewBotDialogRequest }) {
                 autoFocus
                 disabled={saving}
                 maxLength={120}
-                placeholder={gt("e.g. Morning PR Digest")}
+                placeholder={gt`e.g. Morning PR Digest`}
                 value={name}
                 onChange={(event) => setName(event.target.value)}
               />
@@ -260,7 +260,7 @@ function NewBotDialog({ request }: { readonly request: NewBotDialogRequest }) {
                 id="new-bot-goal"
                 disabled={saving}
                 rows={4}
-                placeholder={gt("Describe what this bot is responsible for on every run.")}
+                placeholder={gt`Describe what this bot is responsible for on every run.`}
                 value={goal}
                 onChange={(event) => setGoal(event.target.value)}
               />

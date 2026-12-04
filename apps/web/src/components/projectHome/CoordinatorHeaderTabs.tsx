@@ -54,7 +54,7 @@ export function ProjectViewTabs({
   return (
     <div className="flex shrink-0 items-center gap-1 [-webkit-app-region:no-drag]">
       <ToggleGroup
-        aria-label={gt("Project view")}
+        aria-label={gt`Project view`}
         variant="segmented"
         size="segmented"
         value={[active]}
@@ -98,7 +98,7 @@ export function ProjectViewTabs({
             <Button
               variant="ghost"
               size="icon-sm"
-              aria-label={gt("Project settings")}
+              aria-label={gt`Project settings`}
               onClick={() =>
                 void navigate({
                   to: "/settings/projects",
@@ -110,7 +110,7 @@ export function ProjectViewTabs({
         >
           <SettingsIcon />
         </TooltipTrigger>
-        <TooltipPopup>{gt("Project settings")}</TooltipPopup>
+        <TooltipPopup>{gt`Project settings`}</TooltipPopup>
       </Tooltip>
     </div>
   );

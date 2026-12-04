@@ -48,18 +48,19 @@ function scoreSlashCommandItem(item: SlashSearchItem, query: string): number | n
       ? [item.command.toLowerCase()]
       : item.type === "plugin-slash-command"
         ? [
-            item.invocation.toLowerCase(),
-            item.commandName.toLowerCase(),
-            `${item.pluginId}:${item.commandName}`.toLowerCase(),
+            item.invocation.normalize("NFC").toLowerCase(),
+            item.commandName.normalize("NFC").toLowerCase(),
+            `${item.pluginId}:${item.commandName}`.normalize("NFC").toLowerCase(),
           ]
-        : [item.command.name.toLowerCase()];
-  const description = item.description.toLowerCase();
+        : [item.command.name.normalize("NFC").toLowerCase()];
+  const description = item.description.normalize("NFC").toLowerCase();
+  const commandQuery = query.normalize("NFC");
 
   const scores = [
     ...primaryValues.map((value) =>
       scoreQueryMatch({
         value,
-        query,
+        query: commandQuery,
         exactBase: 0,
         prefixBase: 2,
         boundaryBase: 4,
@@ -71,8 +72,8 @@ function scoreSlashCommandItem(item: SlashSearchItem, query: string): number | n
     ...(item.type === "plugin-slash-command"
       ? [
           scoreQueryMatch({
-            value: item.pluginName.toLowerCase(),
-            query,
+            value: item.pluginName.normalize("NFC").toLowerCase(),
+            query: commandQuery,
             exactBase: 16,
             prefixBase: 18,
             boundaryBase: 20,
@@ -82,7 +83,7 @@ function scoreSlashCommandItem(item: SlashSearchItem, query: string): number | n
       : []),
     scoreQueryMatch({
       value: description,
-      query,
+      query: commandQuery,
       exactBase: 20,
       prefixBase: 22,
       boundaryBase: 24,

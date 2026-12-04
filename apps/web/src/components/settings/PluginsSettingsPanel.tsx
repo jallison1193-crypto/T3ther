@@ -18,7 +18,7 @@ import {
 import { useAtomValue } from "@effect/atom-react";
 import { ChevronRightIcon, PlayIcon, RefreshCwIcon } from "lucide-react";
 import { useState } from "react";
-import { T, useGT, useMessages, Var } from "gt-react";
+import { part, plural, T, useGT, useMessages, Var } from "gt-react";
 
 import { useEnvironmentSettings } from "../../hooks/useSettings";
 import { useProjects } from "../../state/entities";
@@ -50,17 +50,17 @@ const REPO_DISALLOWED_PARTS = new Set(["css", "panels", "worker", "mcp", "hooks"
 function unsupportedPartLabel(part: string, gt: ReturnType<typeof useGT>): string {
   switch (part) {
     case "hooks":
-      return gt("hooks");
+      return gt`hooks`;
     case "mcp":
-      return gt("MCP servers");
+      return gt`MCP servers`;
     case "agents":
-      return gt("agents");
+      return gt`agents`;
     case "css":
-      return gt("CSS");
+      return gt`CSS`;
     case "panels":
-      return gt("panels");
+      return gt`panels`;
     case "worker":
-      return gt("worker");
+      return gt`worker`;
     default:
       return part;
   }
@@ -170,14 +170,20 @@ function McpServerStatusBadge({
 }) {
   const gt = useGT();
   switch (status) {
-    case "running":
+    case "running": {
+      const count = toolCount ?? 0;
       return (
         <Badge size="sm" variant="success">
-          {gt("{count, plural, one {Running ({count} tool)} other {Running ({count} tools)}}", {
-            count: toolCount ?? 0,
-          })}
+          {gt`${plural(
+            { count },
+            {
+              one: part`Running (${{ count }} tool)`,
+              other: part`Running (${{ count }} tools)`,
+            },
+          )}`}
         </Badge>
       );
+    }
     case "starting":
       return (
         <Badge size="sm" variant="outline">
@@ -364,10 +370,10 @@ function EnvironmentPluginsSection({
       const error = squashAtomCommandFailure(result);
       toastManager.add({
         type: "error",
-        title: gt("Plugins setting not updated"),
+        title: gt`Plugins setting not updated`,
         description:
           (error instanceof Error ? thrownErrorMessage(error, messages) : null) ??
-          gt("Could not update plugins setting."),
+          gt`Could not update plugins setting.`,
       });
     }
     setSavingPluginsEnabled(false);
@@ -384,10 +390,10 @@ function EnvironmentPluginsSection({
       const error = squashAtomCommandFailure(result);
       toastManager.add({
         type: "error",
-        title: gt("Plugin not updated"),
+        title: gt`Plugin not updated`,
         description:
           (error instanceof Error ? thrownErrorMessage(error, messages) : null) ??
-          gt("Could not update plugin state."),
+          gt`Could not update plugin state.`,
       });
     }
     setBusyPluginKey((current) => (current === key ? null : current));
@@ -411,10 +417,10 @@ function EnvironmentPluginsSection({
       const error = squashAtomCommandFailure(result);
       toastManager.add({
         type: "error",
-        title: gt("Plugin not updated"),
+        title: gt`Plugin not updated`,
         description:
           (error instanceof Error ? thrownErrorMessage(error, messages) : null) ??
-          gt("Could not update plugin state."),
+          gt`Could not update plugin state.`,
       });
     }
     setBusyPluginKey((current) => (current === key ? null : current));
@@ -432,10 +438,10 @@ function EnvironmentPluginsSection({
       const error = squashAtomCommandFailure(result);
       toastManager.add({
         type: "error",
-        title: gt("Plugin not uninstalled"),
+        title: gt`Plugin not uninstalled`,
         description:
           (error instanceof Error ? thrownErrorMessage(error, messages) : null) ??
-          gt("Could not uninstall plugin."),
+          gt`Could not uninstall plugin.`,
       });
     }
     setBusyPluginKey((current) => (current === key ? null : current));
@@ -480,13 +486,13 @@ function EnvironmentPluginsSection({
               checked={pluginsEnabled}
               disabled={!canUpdateSettings || savingPluginsEnabled}
               onCheckedChange={(checked) => void handleTogglePluginsEnabled(Boolean(checked))}
-              aria-label={gt("Run plugins")}
+              aria-label={gt`Run plugins`}
             />
           }
         />
         {pluginsQuery.error !== null && pluginsQuery.data === null ? (
           <SettingsRow
-            title={gt("Could not load plugins")}
+            title={gt`Could not load plugins`}
             description={pluginsQuery.error}
             control={
               <Button size="xs" variant="outline" onClick={() => pluginsQuery.refresh()}>
@@ -565,7 +571,7 @@ function EnvironmentPluginsSection({
                         checked={enabled}
                         disabled={!canSetEnabled || hasProblem || busy}
                         onCheckedChange={(checked) => void handleToggle(plugin, Boolean(checked))}
-                        aria-label={gt("Enable {name}", { name: label })}
+                        aria-label={gt`Enable ${{ name: label }}`}
                       />
                       <Button
                         size="xs"
@@ -616,7 +622,7 @@ function EnvironmentPluginsSection({
       </SettingsSection>
 
       {repoGroups.length > 0 ? (
-        <SettingsSection id="repo-plugins" title={gt("Repo plugins")}>
+        <SettingsSection id="repo-plugins" title={gt`Repo plugins`}>
           {repoGroups.map((group) => (
             <div key={group.projectId} className={pluginsEnabled ? undefined : "opacity-55"}>
               <div className="border-b border-border/60 bg-muted/20 px-4 py-1.5 text-xs font-medium text-muted-foreground">
@@ -703,7 +709,7 @@ function EnvironmentPluginsSection({
                             onCheckedChange={(checked) =>
                               void handleToggleRepo(plugin, Boolean(checked))
                             }
-                            aria-label={gt("Enable {name}", { name: label })}
+                            aria-label={gt`Enable ${{ name: label }}`}
                           />
                         )}
                       </div>
@@ -835,7 +841,7 @@ function PluginWorkerDetails({
     if (result._tag === "Success") {
       setLogState(result.value);
     } else {
-      reportError(result, gt("Could not load worker log"), gt("Could not read worker output."));
+      reportError(result, gt`Could not load worker log`, gt`Could not read worker output.`);
     }
     setLogLoading(false);
   };
@@ -846,7 +852,7 @@ function PluginWorkerDetails({
       environmentId,
       input: { id: pluginId, ...(revision !== undefined ? { revision } : {}) },
     });
-    reportError(result, gt("Worker not approved"), gt("Could not approve plugin worker."));
+    reportError(result, gt`Worker not approved`, gt`Could not approve plugin worker.`);
     setWorkerActionBusy(false);
   };
 
@@ -860,15 +866,15 @@ function PluginWorkerDetails({
       if (result.value.skipped) {
         toastManager.add({
           type: "info",
-          title: gt("Worker already running"),
-          description: gt("Wait for the current run to finish before starting another."),
+          title: gt`Worker already running`,
+          description: gt`Wait for the current run to finish before starting another.`,
         });
       }
       if (logOpen) {
         void loadLog();
       }
     } else {
-      reportError(result, gt("Worker run failed"), gt("Could not run plugin worker."));
+      reportError(result, gt`Worker run failed`, gt`Could not run plugin worker.`);
     }
     setWorkerActionBusy(false);
   };
@@ -888,7 +894,7 @@ function PluginWorkerDetails({
         return next;
       });
     } else {
-      reportError(result, gt("Folder not saved"), gt("Could not save worker folder path."));
+      reportError(result, gt`Folder not saved`, gt`Could not save worker folder path.`);
     }
     setSavingFolderId((current) => (current === folderId ? null : current));
   };
@@ -971,7 +977,7 @@ function PluginWorkerDetails({
                       font="mono"
                       value={value}
                       disabled={!canSetFolder || folderSaving || hasProblem}
-                      placeholder={gt("Server folder path")}
+                      placeholder={gt`Server folder path`}
                       spellCheck={false}
                       aria-label={folder.label}
                       onChange={(event) =>
@@ -1114,8 +1120,8 @@ function PluginExternalDetails({
     });
     reportError(
       result,
-      gt("Plugin not approved"),
-      gt("Could not approve plugin MCP servers and hooks."),
+      gt`Plugin not approved`,
+      gt`Could not approve plugin MCP servers and hooks.`,
     );
     setActionBusy(false);
   };
@@ -1132,11 +1138,7 @@ function PluginExternalDetails({
         },
       },
     });
-    reportError(
-      result,
-      gt("Approval not removed"),
-      gt("Could not remove plugin external approval."),
-    );
+    reportError(result, gt`Approval not removed`, gt`Could not remove plugin external approval.`);
     setActionBusy(false);
   };
 

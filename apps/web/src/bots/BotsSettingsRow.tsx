@@ -53,7 +53,7 @@ export function BotsSettingsRow() {
         toastManager.add(
           stackedThreadToast({
             type: "error",
-            title: gt("Could not update Bots setting"),
+            title: gt`Could not update Bots setting`,
             description: failure instanceof Error ? failure.message : String(failure),
           }),
         );
@@ -73,15 +73,15 @@ export function BotsSettingsRow() {
       }
       status={
         mixed
-          ? gt("Mixed across connected environments")
+          ? gt`Mixed across connected environments`
           : !anyEnabled
-            ? gt("Bots below will not run until Bots are turned on.")
+            ? gt`Bots below will not run until Bots are turned on.`
             : undefined
       }
       resetAction={
         !allEnabled && targetEnvironments.length > 0 ? (
           <SettingResetButton
-            ariaLabel={gt("Reset Bots to default")}
+            ariaLabel={gt`Reset Bots to default`}
             onClick={() => void setBotsEnabled(true)}
           />
         ) : null
@@ -91,7 +91,7 @@ export function BotsSettingsRow() {
           checked={anyEnabled}
           disabled={saving || targetEnvironments.length === 0}
           onCheckedChange={(checked) => void setBotsEnabled(Boolean(checked))}
-          aria-label={gt("Bots")}
+          aria-label={gt`Bots`}
         />
       }
     />

@@ -25,9 +25,9 @@ export function BotLimitModeSelect({
 }) {
   const gt = useGT();
   const limitModeLabels: Record<BotLimitMode, string> = {
-    runs_and_tokens: gt("Runs and tokens"),
-    runs_only: gt("Runs only"),
-    none: gt("No limits"),
+    runs_and_tokens: gt`Runs and tokens`,
+    runs_only: gt`Runs only`,
+    none: gt`No limits`,
   };
 
   return (

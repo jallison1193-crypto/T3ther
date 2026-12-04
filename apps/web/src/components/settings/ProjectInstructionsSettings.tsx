@@ -32,7 +32,7 @@ function ProjectInstructionsRow() {
       settingKeys={["projectInstructions"]}
       id={setting.id}
       title={setting.title}
-      description={gt("Shared with every thread in this project, whatever the provider.")}
+      description={gt`Shared with every thread in this project, whatever the provider.`}
     >
       <div className="mt-3 max-w-2xl pb-3.5">
         <Textarea
@@ -44,7 +44,7 @@ function ProjectInstructionsRow() {
           rows={4}
           defaultValue={mixed ? "" : settings.projectInstructions}
           placeholder={
-            mixed ? gt("Mixed. Enter instructions to apply to all selected targets.") : undefined
+            mixed ? gt`Mixed. Enter instructions to apply to all selected targets.` : undefined
           }
           onBlur={(event) => {
             const value = event.target.value.trim();

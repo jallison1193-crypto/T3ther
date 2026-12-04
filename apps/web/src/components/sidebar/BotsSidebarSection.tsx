@@ -91,8 +91,8 @@ export function BotsSidebarSection<
                     aria-expanded={isExpanded}
                     aria-label={
                       isExpanded
-                        ? gt("Collapse {name}", { name: bot.name })
-                        : gt("Expand {name}", { name: bot.name })
+                        ? gt`Collapse ${{ name: bot.name }}`
+                        : gt`Expand ${{ name: bot.name }}`
                     }
                     onClick={() => onToggleBot(bot.group.projectKey)}
                     className="flex h-8 shrink-0 cursor-pointer items-center rounded-(--control-radius) px-(--sidebar-row-content-inset) text-sidebar-muted-foreground outline-none hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"

@@ -27,7 +27,7 @@ export function ProjectViewHeader({
       {/* Matches ChatHeader's room for the panel controls, so the tabs stay put between views. */}
       <div className="flex min-w-0 flex-1 items-center gap-2 pr-24 sm:gap-3">
         <WorkspaceBreadcrumb
-          ariaLabel={gt("Project breadcrumb")}
+          ariaLabel={gt`Project breadcrumb`}
           className="flex-1 overflow-clip [overflow-clip-margin:2px]"
         >
           {group ? (

@@ -204,7 +204,7 @@ function RenameLibraryEntryDialog({
             event.preventDefault();
             if (busy) return;
             if (!isValidLibraryEntryTitle(draftTitle)) {
-              setValidationError(gt("Page title must be a single line."));
+              setValidationError(gt`Page title must be a single line.`);
               return;
             }
             onSave(draftTitle);
@@ -305,7 +305,7 @@ function LibraryRow({
               <Button
                 variant="ghost"
                 size="icon-sm"
-                aria-label={gt("Open source thread")}
+                aria-label={gt`Open source thread`}
                 render={
                   <Link
                     to="/$environmentId/$threadId"
@@ -317,7 +317,7 @@ function LibraryRow({
           >
             <ArrowUpRightIcon />
           </TooltipTrigger>
-          <TooltipPopup>{gt("Open source thread")}</TooltipPopup>
+          <TooltipPopup>{gt`Open source thread`}</TooltipPopup>
         </Tooltip>
         {actions}
       </div>
@@ -409,7 +409,7 @@ function LibraryEntryRow({
       actions={
         <Menu>
           <MenuTrigger
-            render={<Button variant="ghost" size="icon-sm" aria-label={gt("Page actions")} />}
+            render={<Button variant="ghost" size="icon-sm" aria-label={gt`Page actions`} />}
           >
             <EllipsisIcon />
           </MenuTrigger>
@@ -558,7 +558,7 @@ function LibraryResults({
       const nextOverride = htmlLibraryEntryOverrideChange(entry, stored, change);
       setMutating(true);
       const describeFailure = (cause: unknown) =>
-        thrownErrorMessage(cause, m) ?? gt("An error occurred.");
+        thrownErrorMessage(cause, m) ?? gt`An error occurred.`;
       const submission = await settlePromise(async () => {
         const result = await updateSettings({
           environmentId: entry.environmentId,
@@ -566,7 +566,7 @@ function LibraryResults({
         });
         if (result._tag === "Failure") return describeFailure(squashAtomCommandFailure(result));
         if (!htmlLibraryPatchApplied(result.value, entry.attachmentId, nextOverride)) {
-          return gt("This server did not apply the library change.");
+          return gt`This server did not apply the library change.`;
         }
         return null;
       });
@@ -988,7 +988,7 @@ function HtmlLibraryContent({
     hasWorkThread: hasAnyWorkThread(threadShells),
     mode,
   });
-  const modeLabel = mode === "code" ? gt("Code") : mode === "work" ? gt("Work") : gt("All");
+  const modeLabel = mode === "code" ? gt`Code` : mode === "work" ? gt`Work` : gt`All`;
   const showMode = (target: LibraryMode) =>
     void navigate({
       href: libraryUrlWithMode(location.pathname, location.searchStr, location.hash, target),
@@ -1025,7 +1025,7 @@ function HtmlLibraryContent({
           <WorkspacePageContainer width="wide" className="min-h-full gap-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <ToggleGroup
-                aria-label={gt("Library view")}
+                aria-label={gt`Library view`}
                 variant="segmented"
                 size="segmented"
                 value={[view]}
@@ -1061,7 +1061,7 @@ function HtmlLibraryContent({
                     }}
                   >
                     <SelectTrigger
-                      aria-label={gt("Library mode filter")}
+                      aria-label={gt`Library mode filter`}
                       size="compact"
                       variant="ghost"
                     >

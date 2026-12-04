@@ -77,7 +77,7 @@ function ProjectMemoryConnectedEditor(props: {
     if (result._tag === "Failure") {
       setSaveError({
         targetKey,
-        message: formatProjectMemoryError(result.cause, gt("Failed to save project memory.")),
+        message: formatProjectMemoryError(result.cause, gt`Failed to save project memory.`),
       });
       return;
     }
@@ -91,22 +91,22 @@ function ProjectMemoryConnectedEditor(props: {
 
   return (
     <SettingsSection
-      title={gt("Project memory")}
-      footer={gt("Agents in this project also read and update MEMORY.md.")}
+      title={gt`Project memory`}
+      footer={gt`Agents in this project also read and update MEMORY.md.`}
     >
       <View className="gap-2.5 px-4 py-3">
         {isInitialLoading ? (
           <View className="flex-row items-center gap-2 py-2">
             <AppActivityIndicator />
-            <Text className="text-sm text-foreground-muted">{gt("Loading MEMORY.md...")}</Text>
+            <Text className="text-sm text-foreground-muted">{gt`Loading MEMORY.md...`}</Text>
           </View>
         ) : loadFailure !== null ? (
           <View className="gap-2">
             <Text className="text-sm text-danger">
-              {formatProjectMemoryError(loadFailure, gt("Could not load project memory."))}
+              {formatProjectMemoryError(loadFailure, gt`Could not load project memory.`)}
             </Text>
             <Button
-              label={gt("Retry")}
+              label={gt`Retry`}
               size="compact"
               tone="secondary"
               onPress={() => refreshMemory()}
@@ -115,14 +115,14 @@ function ProjectMemoryConnectedEditor(props: {
         ) : (
           <>
             <AppTextInput
-              accessibilityLabel={gt("Project memory")}
+              accessibilityLabel={gt`Project memory`}
               value={currentText}
               onChangeText={(text) => {
                 setSaveError(null);
                 setOptimisticSaved(null);
                 setDraft({ targetKey, text });
               }}
-              placeholder={gt("Add Markdown notes for MEMORY.md in this project.")}
+              placeholder={gt`Add Markdown notes for MEMORY.md in this project.`}
               editable={canEdit && !isSaving}
               multiline
               autoCapitalize="sentences"
@@ -130,19 +130,17 @@ function ProjectMemoryConnectedEditor(props: {
             />
             {isEmpty ? (
               <Text className="text-xs text-foreground-muted">
-                {gt("MEMORY.md has not been created yet. Saving will create it.")}
+                {gt`MEMORY.md has not been created yet. Saving will create it.`}
               </Text>
             ) : null}
             {!canEdit ? (
               <Text className="text-xs text-foreground-muted">
-                {gt("This connection does not have permission to edit project memory.")}
+                {gt`This connection does not have permission to edit project memory.`}
               </Text>
             ) : null}
             {!withinLimit ? (
               <Text className="text-xs text-danger">
-                {gt("Project memory exceeds the {limit} UTF-8 byte limit.", {
-                  limit: formatMemoryByteSize(PROJECT_MEMORY_MAX_BYTES),
-                })}
+                {gt`Project memory exceeds the ${{ limit: formatMemoryByteSize(PROJECT_MEMORY_MAX_BYTES) }} UTF-8 byte limit.`}
               </Text>
             ) : null}
             {visibleSaveError !== null ? (
@@ -152,15 +150,12 @@ function ProjectMemoryConnectedEditor(props: {
               <Text
                 className={withinLimit ? "text-xs text-foreground-muted" : "text-xs text-danger"}
               >
-                {gt("{used} / {max} bytes", {
-                  used: byteLength.toLocaleString(),
-                  max: PROJECT_MEMORY_MAX_BYTES.toLocaleString(),
-                })}
+                {gt`${{ used: byteLength.toLocaleString() }} / ${{ max: PROJECT_MEMORY_MAX_BYTES.toLocaleString() }} bytes`}
               </Text>
               <View className="flex-row items-center gap-2">
                 {isDirty ? (
                   <Button
-                    label={gt("Discard")}
+                    label={gt`Discard`}
                     size="compact"
                     tone="text"
                     disabled={isSaving}
@@ -171,7 +166,7 @@ function ProjectMemoryConnectedEditor(props: {
                   />
                 ) : null}
                 <Button
-                  label={gt("Save memory")}
+                  label={gt`Save memory`}
                   size="compact"
                   tone="primary"
                   loading={isSaving}
@@ -195,10 +190,10 @@ export function ProjectMemorySettings(props: {
   const gt = useGT();
   if (!props.connected) {
     return (
-      <SettingsSection title={gt("Project memory")}>
+      <SettingsSection title={gt`Project memory`}>
         <View className="px-4 py-3">
           <Text className="text-sm text-foreground-muted">
-            {gt("Connect this machine to view and edit project memory.")}
+            {gt`Connect this machine to view and edit project memory.`}
           </Text>
         </View>
       </SettingsSection>

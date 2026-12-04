@@ -44,17 +44,17 @@ function StatusLabel({ status }: { readonly status: PluginChangeCardStatus }) {
 function unsupportedPartLabel(part: string, gt: ReturnType<typeof useGT>): string {
   switch (part) {
     case "hooks":
-      return gt("hooks");
+      return gt`hooks`;
     case "mcp":
-      return gt("MCP servers");
+      return gt`MCP servers`;
     case "agents":
-      return gt("agents");
+      return gt`agents`;
     case "css":
-      return gt("CSS");
+      return gt`CSS`;
     case "panels":
-      return gt("panels");
+      return gt`panels`;
     case "worker":
-      return gt("worker");
+      return gt`worker`;
     default:
       return part;
   }
@@ -250,7 +250,7 @@ export function PluginChangeCard({
             revision: change.after,
           },
         });
-        reportError(result, gt("Plugin not updated"), gt("Could not update plugin state."));
+        reportError(result, gt`Plugin not updated`, gt`Could not update plugin state.`);
         break;
       }
       case "turn-off": {
@@ -258,7 +258,7 @@ export function PluginChangeCard({
           environmentId,
           input: { id: change.pluginId, enabled: false },
         });
-        reportError(result, gt("Plugin not updated"), gt("Could not update plugin state."));
+        reportError(result, gt`Plugin not updated`, gt`Could not update plugin state.`);
         break;
       }
       case "cancel": {
@@ -266,7 +266,7 @@ export function PluginChangeCard({
           environmentId,
           input: { id: change.pluginId },
         });
-        reportError(result, gt("Plugin not uninstalled"), gt("Could not uninstall plugin."));
+        reportError(result, gt`Plugin not uninstalled`, gt`Could not uninstall plugin.`);
         break;
       }
       case "install-anyway": {
@@ -280,7 +280,7 @@ export function PluginChangeCard({
             approveExternal: true,
           },
         });
-        reportError(result, gt("Plugin not restored"), gt("Could not restore plugin revision."));
+        reportError(result, gt`Plugin not restored`, gt`Could not restore plugin revision.`);
         break;
       }
       case "approve": {
@@ -289,7 +289,7 @@ export function PluginChangeCard({
             environmentId,
             input: { id: change.pluginId, revision: change.after },
           });
-          reportError(result, gt("Worker not approved"), gt("Could not approve plugin worker."));
+          reportError(result, gt`Worker not approved`, gt`Could not approve plugin worker.`);
         }
         if (needsExternalApproval) {
           const result = await setPluginEnabled({
@@ -303,8 +303,8 @@ export function PluginChangeCard({
           });
           reportError(
             result,
-            gt("Plugin not approved"),
-            gt("Could not approve plugin MCP servers and hooks."),
+            gt`Plugin not approved`,
+            gt`Could not approve plugin MCP servers and hooks.`,
           );
         }
         break;
@@ -315,7 +315,7 @@ export function PluginChangeCard({
           environmentId,
           input: { id: change.pluginId, revision: change.before },
         });
-        reportError(result, gt("Plugin not restored"), gt("Could not restore plugin revision."));
+        reportError(result, gt`Plugin not restored`, gt`Could not restore plugin revision.`);
         break;
       }
       case "restore": {
@@ -323,7 +323,7 @@ export function PluginChangeCard({
           environmentId,
           input: { id: change.pluginId, revision: change.after },
         });
-        reportError(result, gt("Plugin not restored"), gt("Could not restore plugin revision."));
+        reportError(result, gt`Plugin not restored`, gt`Could not restore plugin revision.`);
         break;
       }
     }
