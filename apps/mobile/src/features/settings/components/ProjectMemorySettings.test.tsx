@@ -58,10 +58,11 @@ const canEditAtom = Atom.make(() => state.canEdit);
 vi.mock("react-native", () => ({
   View: ({ children }: { children: ReactNode }) => <div>{children}</div>,
 }));
-vi.mock("gt-react-native", () => ({
-  useGT: () => (text: string, vars?: Record<string, unknown>) =>
-    vars ? text.replace(/\{(\w+)\}/g, (_, k: string) => String(vars[k] ?? "")) : text,
-}));
+vi.mock("gt-react-native", async (importOriginal) => {
+  const gt = await importOriginal<typeof import("gt-react-native")>();
+  const sourceGT = await gt.getGT();
+  return { ...gt, useGT: () => sourceGT, useMessages: () => gt.mFallback };
+});
 vi.mock("../../../components/ui/AppActivityIndicator", () => ({
   AppActivityIndicator: () => <span>loading</span>,
 }));

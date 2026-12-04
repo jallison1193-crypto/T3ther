@@ -1476,8 +1476,7 @@
       "count",
       "plural",
       {
-        "one": ["Checked plugins ", ["count"], " time"],
-        "other": ["Checked plugins ", ["count"], " times"]
+        "other": ["已检查插件 ", ["count"], " 次"]
       }
     ]
   ],
@@ -1486,8 +1485,7 @@
       "count",
       "plural",
       {
-        "one": ["Tried to check plugins ", ["count"], " time"],
-        "other": ["Tried to check plugins ", ["count"], " times"]
+        "other": ["尝试检查插件 ", ["count"], " 次"]
       }
     ]
   ],
@@ -1496,8 +1494,7 @@
       "count",
       "plural",
       {
-        "one": ["Wrote a plugin ", ["count"], " time"],
-        "other": ["Wrote a plugin ", ["count"], " times"]
+        "other": ["已写入插件 ", ["count"], " 次"]
       }
     ]
   ],
@@ -1506,8 +1503,7 @@
       "count",
       "plural",
       {
-        "one": ["Tried to write a plugin ", ["count"], " time"],
-        "other": ["Tried to write a plugin ", ["count"], " times"]
+        "other": ["尝试写入插件 ", ["count"], " 次"]
       }
     ]
   ],
@@ -1516,8 +1512,7 @@
       "count",
       "plural",
       {
-        "one": ["Checked bots ", ["count"], " time"],
-        "other": ["Checked bots ", ["count"], " times"]
+        "other": ["已检查机器人 ", ["count"], " 次"]
       }
     ]
   ],
@@ -1526,8 +1521,7 @@
       "count",
       "plural",
       {
-        "one": ["Tried to check bots ", ["count"], " time"],
-        "other": ["Tried to check bots ", ["count"], " times"]
+        "other": ["已尝试检查机器人 ", ["count"], " 次"]
       }
     ]
   ],
@@ -1536,8 +1530,7 @@
       "count",
       "plural",
       {
-        "one": ["Updated a bot ", ["count"], " time"],
-        "other": ["Updated a bot ", ["count"], " times"]
+        "other": ["已更新机器人 ", ["count"], " 次"]
       }
     ]
   ],
@@ -1546,8 +1539,7 @@
       "count",
       "plural",
       {
-        "one": ["Tried to update a bot ", ["count"], " time"],
-        "other": ["Tried to update a bot ", ["count"], " times"]
+        "other": ["已尝试更新机器人 ", ["count"], " 次"]
       }
     ]
   ],
@@ -4786,12 +4778,12 @@
       "status",
       "select",
       {
-        "completed": "Read plugins",
-        "declined": "Declined to read plugins",
-        "failed": "Failed to read plugins",
-        "inProgress": "Reading plugins",
-        "other": "Reading plugins",
-        "stopped": "Stopped reading plugins"
+        "inProgress": "正在读取插件",
+        "completed": "已读取插件",
+        "failed": "读取插件失败",
+        "declined": "已拒绝读取插件",
+        "stopped": "已停止读取插件",
+        "other": "正在读取插件"
       }
     ]
   ],
@@ -4800,12 +4792,12 @@
       "status",
       "select",
       {
-        "completed": "Wrote a plugin",
-        "declined": "Declined to write a plugin",
-        "failed": "Failed to write a plugin",
-        "inProgress": "Writing a plugin",
-        "other": "Writing a plugin",
-        "stopped": "Stopped writing a plugin"
+        "inProgress": "正在写入插件",
+        "completed": "已写入插件",
+        "failed": "写入插件失败",
+        "declined": "已拒绝写入插件",
+        "stopped": "已停止写入插件",
+        "other": "正在写入插件"
       }
     ]
   ],
@@ -5340,7 +5332,7 @@
   "5d4dcc8a1fbee6bf": "预览版",
   "11d80d67a8861a8c": "测试版",
   "72204cfcf2944f48": "实时编码环境的移动控制界面",
-  "d6f8e92a3e4417b6": "T3ther, Threads",
+  "d6f8e92a3e4417b6": "T3ther，会话",
   "fef8fba3d31d6e90": ["重试上传 ", ["name"]],
   "c487d01b5d9e8bf4": ["正在上传 ", ["name"], "，", ["percent"], "%"],
   "6958c12e7c5bf16f": "重试",
@@ -7135,11 +7127,11 @@
   "d9923c1b9b9b32f5": "移动",
   "ecda9fcf706022e0": "添加项目并移动",
   "b32c7529737314e1": "克隆项目",
-  "e6a5bc95a3a456dc": "Project not found",
-  "62f731a6aa16c5cd": "This project could not be found in your connected environments.",
-  "c9afa67628a4bde1": "Threads started in this project show up here by status.",
-  "d1def024f139f121": "Ready for review",
-  "26ea1bc60a71e117": "Waiting on you",
+  "e6a5bc95a3a456dc": "未找到项目",
+  "62f731a6aa16c5cd": "在已连接的环境中找不到此项目。",
+  "c9afa67628a4bde1": "此项目中启动的线程将按状态显示在这里。",
+  "d1def024f139f121": "待审阅",
+  "26ea1bc60a71e117": "等待你的回复",
   "7fbd7ddab3647afc": ["让 ", ["app"], " 访问 ", ["owner"]],
   "2705d52ee06ccf36": [
     "该处尚未安装此应用，因此对 ",
@@ -8838,12 +8830,12 @@
   "ce60d0ef054940d7": "webhook",
   "820956969bef9b61": "项目",
   "e893a8622cbc024f": "概览",
-  "dd9c2f6d86913b7e": "project instructions",
-  "677fca10dcd41a96": "instructions",
-  "e2e81c75d9270baa": "project memory",
-  "9e09d40ef2078af9": "memory",
-  "4f91038aabfc9534": "knowledge files",
-  "36cdafb199722c2b": "knowledge",
+  "dd9c2f6d86913b7e": "项目说明",
+  "677fca10dcd41a96": "说明",
+  "e2e81c75d9270baa": "项目记忆",
+  "9e09d40ef2078af9": "记忆",
+  "4f91038aabfc9534": "知识文件",
+  "36cdafb199722c2b": "知识",
   "92163b55f329fb76": "工作副本",
   "f415917ac79f4005": "删除项目",
   "14667782b208ab22": "置顶",
@@ -9097,8 +9089,8 @@
       }
     ]
   ],
-  "4d0540d4693f0d14": "Browse project threads by status",
-  "7080158a5308bbb1": "Open coordinator",
+  "4d0540d4693f0d14": "按状态浏览项目线程",
+  "7080158a5308bbb1": "打开协调器",
   "8ba15fd303692673": "保存项目名称",
   "5e8486b4fd70d886": "整理",
   "afe1ac560807e2bf": "置顶",
@@ -10634,8 +10626,8 @@
   "f174b5d3c91658f9": "会话会连同对话和代码一起移动，包括尚未推送的提交和未提交的更改。此副本将变为只读。",
   "a87c05459518cd4a": "此设备上还有一条消息等待发送。请先发送或丢弃它。",
   "7fa8a4d836b4d075": "这台机器没有已关联的机器。请在桌面端或网页端的设置中关联一台。",
-  "22e18a62399d020f": "Coordinator",
-  "2de68bff8fcb9184": "Project threads",
+  "22e18a62399d020f": "协调器",
+  "2de68bff8fcb9184": "项目线程",
   "195408eb265c7db4": "关闭文件",
   "5f0a36b3db7db055": "打开文件",
   "e24e37b097fc521a": ["在 ", ["editor"], " 中打开"],
@@ -10864,10 +10856,10 @@
   "fc03ea4f0b8998b7": "与 /side 相同",
   "1569c234ac53787a": "以全新上下文重新开始",
   "1dababaacd5f2de7": "此项目无法使用 pull request。",
-  "ff06b80a54cba2f7": "Remove as coordinator",
-  "7910d099fc2d65c2": "Make project coordinator",
-  "d2a1ef04cedca634": "Could not update coordinator thread",
-  "4b311a8f0dcb8f6c": "Server settings are not loaded yet.",
+  "ff06b80a54cba2f7": "取消设为协调器",
+  "7910d099fc2d65c2": "设为项目协调器",
+  "d2a1ef04cedca634": "无法更新协调器对话",
+  "4b311a8f0dcb8f6c": "服务器设置尚未加载。",
   "4c363d865e9f082e": "选择项目",
   "3b9a568cd929340c": [
     [
@@ -11527,15 +11519,15 @@
   "b8a24f3edd6bceda": "不一致。请为所有选中的目标输入说明。",
   "44ee1be42114cad0": ["使用 ", ["prefix"], "，后接 issue ID 和简短描述。"],
   "2bc57a197d6e6d26": "将说明附加到命名提示词中。",
-  "ba30007427030d21": "None",
-  "5bde0b0935d97526": "Could not clear coordinator thread",
-  "b256a6555bca76fd": "Coordinator thread",
-  "236ac35642707b44": "Remove the designated coordinator thread",
-  "3a48182fd949a527": "Coordinator instructions",
-  "cb0143468ec4af43": "Overridden",
-  "1a19ad56b9cf1d78": "Delivered only to this project's designated coordinator thread.",
-  "fbda18083a6279a9": "Mixed. Enter instructions to apply to all selected targets.",
-  "0b7a117a7634b719": "Use inherited coordinator instructions",
+  "ba30007427030d21": "无",
+  "5bde0b0935d97526": "无法清除协调对话",
+  "b256a6555bca76fd": "协调对话",
+  "236ac35642707b44": "移除指定的协调对话",
+  "3a48182fd949a527": "协调器指令",
+  "cb0143468ec4af43": "已覆盖",
+  "1a19ad56b9cf1d78": "仅传递给此项目指定的协调对话。",
+  "fbda18083a6279a9": "存在差异。输入要应用于所有所选目标的指令。",
+  "0b7a117a7634b719": "使用继承的协调器指令",
   "e476c7992bc7bd3e": "回收数据库空间",
   "60edca873aeab5aa": "这些数据库仍占用历史清理后腾出的空间。在各机器上运行此命令即可回收。命令会重启后台服务。如果此环境由桌面应用托管，请先退出桌面应用。",
   "4bc26e3e2f357d11": [["size"], " GiB"],
@@ -11549,49 +11541,49 @@
   "ff4857d648aecb3d": "连接",
   "15c195c21d74e854": [["project"], " 的 ", ["tracker"], " ", ["scope"]],
   "08cbda46f4044edb": "未绑定",
-  "a471e52012f00986": "Project instructions",
-  "a62fdaf7d9637753": "Shared with every thread in this project, whatever the provider.",
-  "21402e4247a638a4": "Use inherited project instructions",
+  "a471e52012f00986": "项目指令",
+  "a62fdaf7d9637753": "无论使用哪个提供商，都会与此项目中的每个对话共享。",
+  "21402e4247a638a4": "使用继承的项目指令",
   "585b5bb4350c6fbc": [["size"], " · 更新于 ", ["updated"]],
-  "7d24a0d4e4cd0e34": "Loading file contents...",
-  "ca9af4c721bb715b": "Could not load knowledge file.",
+  "7d24a0d4e4cd0e34": "正在加载文件内容...",
+  "ca9af4c721bb715b": "无法加载知识文件。",
   "c92c65c89f402e26": [
     ["name"],
     "：PDF 文本提取仅在网页端可用。在移动端请上传 Markdown 或文本文件。"
   ],
   "715364995eacd3a4": [["name"], " 不是受支持的文本或代码文件。"],
   "8cc2dc4067584bf8": [["name"], " 超过了 ", ["limit"], " 的文件大小限制。"],
-  "b0c4c0579527fc66": "Could not read file.",
+  "b0c4c0579527fc66": "无法读取文件。",
   "ac6df4936dfeaf01": ["已达到 ", ["max"], " 个知识文件的上限，已跳过 ", ["name"], "。"],
   "5b0493bfb9665310": [["name"], " 的文件名无效。"],
   "3a543b7c04cf8466": ["上传 ", ["name"], " 失败。"],
-  "e376c0573de3e5d6": "Delete knowledge file",
+  "e376c0573de3e5d6": "删除知识文件",
   "1d711bbf077e8f8c": ["确定要从此项目的知识文件中移除 ", ["name"], " 吗？"],
   "ac7e3aad050cf9a4": ["删除 ", ["name"], " 失败。"],
-  "d30cd84b7a50c357": "Knowledge files",
-  "fdba797d0e1e72c3": "Reference documents available to agents in this project.",
-  "e74e5a1a5efe339c": "Uploading...",
-  "0e70b238665d35f3": "Add files",
-  "ae0c80547371dcea": "This connection does not have permission to upload knowledge files.",
-  "2a47c6cf8886ea05": "Loading knowledge files...",
-  "c85bdba0ad1976d3": "Could not load knowledge files.",
-  "813975f820d7a156": "No knowledge files yet. Tap Add files to upload Markdown, text, or code files.",
+  "d30cd84b7a50c357": "知识文件",
+  "fdba797d0e1e72c3": "可供此项目中代理参考的文档。",
+  "e74e5a1a5efe339c": "正在上传...",
+  "0e70b238665d35f3": "添加文件",
+  "ae0c80547371dcea": "此连接无权上传知识文件。",
+  "2a47c6cf8886ea05": "正在加载知识文件...",
+  "c85bdba0ad1976d3": "无法加载知识文件。",
+  "813975f820d7a156": "暂无知识文件。轻点“添加文件”上传 Markdown、文本或代码文件。",
   "d810ec7c6078968a": ["删除 ", ["name"]],
   "ae88b94f6ec872c9": [["count"], " / ", ["max"], " 个文件"],
-  "4a3be6b9dbf0f157": "Connect this machine to view and manage knowledge files.",
-  "e49dbc56e39b2cc1": "Failed to save project memory.",
-  "41c78e5f7adb11e2": "Project memory",
-  "9e5b7c3ea6669a34": "Agents in this project also read and update MEMORY.md.",
-  "90e7830a66f55298": "Loading MEMORY.md...",
-  "9fb6d0bc5d923f05": "Could not load project memory.",
-  "b2efe95749cfd852": "Add Markdown notes for MEMORY.md in this project.",
-  "7d1b07d86219196d": "MEMORY.md has not been created yet. Saving will create it.",
-  "cf467b8c04c06177": "This connection does not have permission to edit project memory.",
+  "4a3be6b9dbf0f157": "连接此设备以查看和管理知识文件。",
+  "e49dbc56e39b2cc1": "无法保存项目记忆。",
+  "41c78e5f7adb11e2": "项目记忆",
+  "9e5b7c3ea6669a34": "此项目中的代理也会读取和更新 MEMORY.md。",
+  "90e7830a66f55298": "正在加载 MEMORY.md...",
+  "9fb6d0bc5d923f05": "无法加载项目记忆。",
+  "b2efe95749cfd852": "为此项目的 MEMORY.md 添加 Markdown 笔记。",
+  "7d1b07d86219196d": "MEMORY.md 尚未创建。保存后将创建该文件。",
+  "cf467b8c04c06177": "此连接无权编辑项目记忆。",
   "9b937d84df95d715": ["项目记忆超过了 ", ["limit"], " 的 UTF-8 字节限制。"],
   "0030adab6dcab5b3": [["used"], " / ", ["max"], " 字节"],
-  "8da2cb2319c96a81": "Discard",
-  "5b60a5794e7d70d3": "Save memory",
-  "309292ef7e06ebd6": "Connect this machine to view and edit project memory.",
+  "8da2cb2319c96a81": "放弃",
+  "5b60a5794e7d70d3": "保存记忆",
+  "309292ef7e06ebd6": "连接此设备以查看和编辑项目记忆。",
   "86d681e02962bb29": "提示词",
   "386970de589b9a12": "每次运行时智能体应该做什么？",
   "3c6e7b02cb4c62de": "提示词",

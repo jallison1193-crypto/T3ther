@@ -1519,8 +1519,7 @@
       "count",
       "plural",
       {
-        "one": ["Checked plugins ", ["count"], " time"],
-        "other": ["Checked plugins ", ["count"], " times"]
+        "other": ["플러그인 ", ["count"], "회 확인함"]
       }
     ]
   ],
@@ -1529,8 +1528,7 @@
       "count",
       "plural",
       {
-        "one": ["Tried to check plugins ", ["count"], " time"],
-        "other": ["Tried to check plugins ", ["count"], " times"]
+        "other": ["플러그인 확인 ", ["count"], "회 시도함"]
       }
     ]
   ],
@@ -1539,8 +1537,7 @@
       "count",
       "plural",
       {
-        "one": ["Wrote a plugin ", ["count"], " time"],
-        "other": ["Wrote a plugin ", ["count"], " times"]
+        "other": ["플러그인 ", ["count"], "회 작성함"]
       }
     ]
   ],
@@ -1549,8 +1546,7 @@
       "count",
       "plural",
       {
-        "one": ["Tried to write a plugin ", ["count"], " time"],
-        "other": ["Tried to write a plugin ", ["count"], " times"]
+        "other": ["플러그인 작성 ", ["count"], "회 시도함"]
       }
     ]
   ],
@@ -1559,8 +1555,7 @@
       "count",
       "plural",
       {
-        "one": ["Checked bots ", ["count"], " time"],
-        "other": ["Checked bots ", ["count"], " times"]
+        "other": ["봇 ", ["count"], "회 확인함"]
       }
     ]
   ],
@@ -1569,8 +1564,7 @@
       "count",
       "plural",
       {
-        "one": ["Tried to check bots ", ["count"], " time"],
-        "other": ["Tried to check bots ", ["count"], " times"]
+        "other": ["봇 확인 ", ["count"], "회 시도함"]
       }
     ]
   ],
@@ -1579,8 +1573,7 @@
       "count",
       "plural",
       {
-        "one": ["Updated a bot ", ["count"], " time"],
-        "other": ["Updated a bot ", ["count"], " times"]
+        "other": ["봇 ", ["count"], "회 업데이트함"]
       }
     ]
   ],
@@ -1589,8 +1582,7 @@
       "count",
       "plural",
       {
-        "one": ["Tried to update a bot ", ["count"], " time"],
-        "other": ["Tried to update a bot ", ["count"], " times"]
+        "other": ["봇 업데이트 ", ["count"], "회 시도함"]
       }
     ]
   ],
@@ -4917,12 +4909,12 @@
       "status",
       "select",
       {
-        "completed": "Read plugins",
-        "declined": "Declined to read plugins",
-        "failed": "Failed to read plugins",
-        "inProgress": "Reading plugins",
-        "other": "Reading plugins",
-        "stopped": "Stopped reading plugins"
+        "inProgress": "플러그인 읽기 중",
+        "completed": "플러그인 읽기 완료",
+        "failed": "플러그인 읽기 실패",
+        "declined": "플러그인 읽기 거부됨",
+        "stopped": "플러그인 읽기 중지됨",
+        "other": "플러그인 읽기 중"
       }
     ]
   ],
@@ -4931,12 +4923,12 @@
       "status",
       "select",
       {
-        "completed": "Wrote a plugin",
-        "declined": "Declined to write a plugin",
-        "failed": "Failed to write a plugin",
-        "inProgress": "Writing a plugin",
-        "other": "Writing a plugin",
-        "stopped": "Stopped writing a plugin"
+        "inProgress": "플러그인 작성 중",
+        "completed": "플러그인 작성 완료",
+        "failed": "플러그인 작성 실패",
+        "declined": "플러그인 작성 거부됨",
+        "stopped": "플러그인 작성 중지됨",
+        "other": "플러그인 작성 중"
       }
     ]
   ],
@@ -5482,7 +5474,7 @@
   "5d4dcc8a1fbee6bf": "Preview",
   "11d80d67a8861a8c": "Beta",
   "72204cfcf2944f48": "실행 중인 코딩 환경을 위한 모바일 제어 화면",
-  "d6f8e92a3e4417b6": "T3ther, Threads",
+  "d6f8e92a3e4417b6": "T3ther, 스레드",
   "fef8fba3d31d6e90": [["name"], " 다시 업로드"],
   "c487d01b5d9e8bf4": [["name"], " 업로드 중, ", ["percent"], "%"],
   "6958c12e7c5bf16f": "다시 시도",
@@ -7337,11 +7329,11 @@
   "d9923c1b9b9b32f5": "이동",
   "ecda9fcf706022e0": "프로젝트를 추가하고 이동",
   "b32c7529737314e1": "프로젝트 복제",
-  "e6a5bc95a3a456dc": "Project not found",
-  "62f731a6aa16c5cd": "This project could not be found in your connected environments.",
-  "c9afa67628a4bde1": "Threads started in this project show up here by status.",
-  "d1def024f139f121": "Ready for review",
-  "26ea1bc60a71e117": "Waiting on you",
+  "e6a5bc95a3a456dc": "프로젝트를 찾을 수 없음",
+  "62f731a6aa16c5cd": "연결된 환경에서 이 프로젝트를 찾을 수 없습니다.",
+  "c9afa67628a4bde1": "이 프로젝트에서 시작된 스레드가 상태별로 여기에 표시됩니다.",
+  "d1def024f139f121": "검토 준비 완료",
+  "26ea1bc60a71e117": "사용자 응답 대기 중",
   "7fbd7ddab3647afc": [["app"], "에 ", ["owner"], " 액세스 권한 부여"],
   "2705d52ee06ccf36": [
     "그곳에 설치되어 있지 않아 ",
@@ -9059,12 +9051,12 @@
   "ce60d0ef054940d7": "웹후크",
   "820956969bef9b61": "프로젝트",
   "e893a8622cbc024f": "개요",
-  "dd9c2f6d86913b7e": "project instructions",
-  "677fca10dcd41a96": "instructions",
-  "e2e81c75d9270baa": "project memory",
-  "9e09d40ef2078af9": "memory",
-  "4f91038aabfc9534": "knowledge files",
-  "36cdafb199722c2b": "knowledge",
+  "dd9c2f6d86913b7e": "프로젝트 지침",
+  "677fca10dcd41a96": "지침",
+  "e2e81c75d9270baa": "프로젝트 메모리",
+  "9e09d40ef2078af9": "메모리",
+  "4f91038aabfc9534": "지식 파일",
+  "36cdafb199722c2b": "지식",
   "92163b55f329fb76": "체크아웃",
   "f415917ac79f4005": "프로젝트 삭제",
   "14667782b208ab22": "고정",
@@ -9337,8 +9329,8 @@
       }
     ]
   ],
-  "4d0540d4693f0d14": "Browse project threads by status",
-  "7080158a5308bbb1": "Open coordinator",
+  "4d0540d4693f0d14": "상태별로 프로젝트 스레드 보기",
+  "7080158a5308bbb1": "코디네이터 열기",
   "8ba15fd303692673": "프로젝트 이름 저장",
   "5e8486b4fd70d886": "분류",
   "afe1ac560807e2bf": "고정",
@@ -10909,8 +10901,8 @@
   "f174b5d3c91658f9": "스레드는 대화와 코드와 함께 이동하며, 푸시하지 않은 커밋과 커밋하지 않은 변경 사항도 포함됩니다. 이 사본은 읽기 전용이 됩니다.",
   "a87c05459518cd4a": "이 기기에 전송 대기 중인 메시지가 있습니다. 먼저 보내거나 삭제하세요.",
   "7fa8a4d836b4d075": "이 머신에는 연결된 머신이 없습니다. 데스크톱 또는 웹의 설정에서 연결하세요.",
-  "22e18a62399d020f": "Coordinator",
-  "2de68bff8fcb9184": "Project threads",
+  "22e18a62399d020f": "코디네이터",
+  "2de68bff8fcb9184": "프로젝트 스레드",
   "195408eb265c7db4": "파일 닫기",
   "5f0a36b3db7db055": "파일 열기",
   "e24e37b097fc521a": [["editor"], "에서 열기"],
@@ -11143,10 +11135,10 @@
   "fc03ea4f0b8998b7": "/side와 같음",
   "1569c234ac53787a": "새 세션 시작",
   "1dababaacd5f2de7": "이 프로젝트에서는 풀 리퀘스트를 사용할 수 없습니다.",
-  "ff06b80a54cba2f7": "Remove as coordinator",
-  "7910d099fc2d65c2": "Make project coordinator",
-  "d2a1ef04cedca634": "Could not update coordinator thread",
-  "4b311a8f0dcb8f6c": "Server settings are not loaded yet.",
+  "ff06b80a54cba2f7": "코디네이터 해제",
+  "7910d099fc2d65c2": "프로젝트 코디네이터로 지정",
+  "d2a1ef04cedca634": "코디네이터 스레드를 업데이트하지 못했습니다",
+  "4b311a8f0dcb8f6c": "서버 설정이 아직 로드되지 않았습니다.",
   "4c363d865e9f082e": "프로젝트 선택",
   "3b9a568cd929340c": [
     [
@@ -11811,15 +11803,15 @@
   "b8a24f3edd6bceda": "혼합. 선택한 모든 대상에 대한 지침을 입력하세요.",
   "44ee1be42114cad0": [["prefix"], " 다음에 이슈 ID와 짧은 설명을 사용하세요."],
   "2bc57a197d6e6d26": "이름 지정 프롬프트에 지침을 추가합니다.",
-  "ba30007427030d21": "None",
-  "5bde0b0935d97526": "Could not clear coordinator thread",
-  "b256a6555bca76fd": "Coordinator thread",
-  "236ac35642707b44": "Remove the designated coordinator thread",
-  "3a48182fd949a527": "Coordinator instructions",
-  "cb0143468ec4af43": "Overridden",
-  "1a19ad56b9cf1d78": "Delivered only to this project's designated coordinator thread.",
-  "fbda18083a6279a9": "Mixed. Enter instructions to apply to all selected targets.",
-  "0b7a117a7634b719": "Use inherited coordinator instructions",
+  "ba30007427030d21": "없음",
+  "5bde0b0935d97526": "코디네이터 스레드를 해제할 수 없습니다",
+  "b256a6555bca76fd": "코디네이터 스레드",
+  "236ac35642707b44": "지정된 코디네이터 스레드 해제",
+  "3a48182fd949a527": "코디네이터 지침",
+  "cb0143468ec4af43": "재정의됨",
+  "1a19ad56b9cf1d78": "이 프로젝트의 지정된 코디네이터 스레드에만 전달됩니다.",
+  "fbda18083a6279a9": "혼합됨. 선택한 모든 대상에 적용할 지침을 입력하세요.",
+  "0b7a117a7634b719": "상속된 코디네이터 지침 사용",
   "e476c7992bc7bd3e": "데이터베이스 공간 회수",
   "60edca873aeab5aa": "이 데이터베이스에는 기록 정리로 확보된 공간이 아직 남아 있습니다. 각 머신에서 명령을 실행해 공간을 회수하세요. 백그라운드 서비스가 다시 시작됩니다. 데스크톱 앱이 환경을 호스팅한다면 먼저 앱을 종료하세요.",
   "4bc26e3e2f357d11": [["size"], "GiB"],
@@ -11833,19 +11825,19 @@
   "ff4857d648aecb3d": "연결",
   "15c195c21d74e854": [["project"], "의 ", ["tracker"], " ", ["scope"]],
   "08cbda46f4044edb": "바인딩되지 않음",
-  "a471e52012f00986": "Project instructions",
-  "a62fdaf7d9637753": "Shared with every thread in this project, whatever the provider.",
-  "21402e4247a638a4": "Use inherited project instructions",
+  "a471e52012f00986": "프로젝트 지침",
+  "a62fdaf7d9637753": "제공자에 관계없이 이 프로젝트의 모든 스레드와 공유됩니다.",
+  "21402e4247a638a4": "상속된 프로젝트 지침 사용",
   "585b5bb4350c6fbc": [["size"], " · 업데이트 ", ["updated"]],
-  "7d24a0d4e4cd0e34": "Loading file contents...",
-  "ca9af4c721bb715b": "Could not load knowledge file.",
+  "7d24a0d4e4cd0e34": "파일 내용을 불러오는 중...",
+  "ca9af4c721bb715b": "지식 파일을 불러올 수 없습니다.",
   "c92c65c89f402e26": [
     ["name"],
     ": PDF 텍스트 추출은 웹에서만 사용할 수 있습니다. 모바일에서는 Markdown 또는 텍스트 파일을 업로드하세요."
   ],
   "715364995eacd3a4": [["name"], "은(는) 지원되는 텍스트 또는 코드 파일이 아닙니다."],
   "8cc2dc4067584bf8": [["name"], " 파일이 ", ["limit"], " 크기 제한을 초과합니다."],
-  "b0c4c0579527fc66": "Could not read file.",
+  "b0c4c0579527fc66": "파일을 읽을 수 없습니다.",
   "ac6df4936dfeaf01": [
     "지식 파일 최대 개수(",
     ["max"],
@@ -11855,33 +11847,33 @@
   ],
   "5b0493bfb9665310": [["name"], " 파일 이름이 올바르지 않습니다."],
   "3a543b7c04cf8466": [["name"], " 업로드에 실패했습니다."],
-  "e376c0573de3e5d6": "Delete knowledge file",
+  "e376c0573de3e5d6": "지식 파일 삭제",
   "1d711bbf077e8f8c": ["이 프로젝트의 지식 파일에서 ", ["name"], "을(를) 제거할까요?"],
   "ac7e3aad050cf9a4": [["name"], " 삭제에 실패했습니다."],
-  "d30cd84b7a50c357": "Knowledge files",
-  "fdba797d0e1e72c3": "Reference documents available to agents in this project.",
-  "e74e5a1a5efe339c": "Uploading...",
-  "0e70b238665d35f3": "Add files",
-  "ae0c80547371dcea": "This connection does not have permission to upload knowledge files.",
-  "2a47c6cf8886ea05": "Loading knowledge files...",
-  "c85bdba0ad1976d3": "Could not load knowledge files.",
-  "813975f820d7a156": "No knowledge files yet. Tap Add files to upload Markdown, text, or code files.",
+  "d30cd84b7a50c357": "지식 파일",
+  "fdba797d0e1e72c3": "이 프로젝트의 에이전트가 참조할 수 있는 문서입니다.",
+  "e74e5a1a5efe339c": "업로드 중...",
+  "0e70b238665d35f3": "파일 추가",
+  "ae0c80547371dcea": "이 연결에는 지식 파일을 업로드할 권한이 없습니다.",
+  "2a47c6cf8886ea05": "지식 파일을 불러오는 중...",
+  "c85bdba0ad1976d3": "지식 파일을 불러올 수 없습니다.",
+  "813975f820d7a156": "아직 지식 파일이 없습니다. 파일 추가를 탭하여 Markdown, 텍스트 또는 코드 파일을 업로드하세요.",
   "d810ec7c6078968a": [["name"], " 삭제"],
   "ae88b94f6ec872c9": [["count"], " / ", ["max"], "개 파일"],
-  "4a3be6b9dbf0f157": "Connect this machine to view and manage knowledge files.",
-  "e49dbc56e39b2cc1": "Failed to save project memory.",
-  "41c78e5f7adb11e2": "Project memory",
-  "9e5b7c3ea6669a34": "Agents in this project also read and update MEMORY.md.",
-  "90e7830a66f55298": "Loading MEMORY.md...",
-  "9fb6d0bc5d923f05": "Could not load project memory.",
-  "b2efe95749cfd852": "Add Markdown notes for MEMORY.md in this project.",
-  "7d1b07d86219196d": "MEMORY.md has not been created yet. Saving will create it.",
-  "cf467b8c04c06177": "This connection does not have permission to edit project memory.",
+  "4a3be6b9dbf0f157": "지식 파일을 보고 관리하려면 이 컴퓨터에 연결하세요.",
+  "e49dbc56e39b2cc1": "프로젝트 메모리를 저장하지 못했습니다.",
+  "41c78e5f7adb11e2": "프로젝트 메모리",
+  "9e5b7c3ea6669a34": "이 프로젝트의 에이전트도 MEMORY.md를 읽고 업데이트합니다.",
+  "90e7830a66f55298": "MEMORY.md 불러오는 중...",
+  "9fb6d0bc5d923f05": "프로젝트 메모리를 불러올 수 없습니다.",
+  "b2efe95749cfd852": "이 프로젝트의 MEMORY.md에 Markdown 메모를 추가하세요.",
+  "7d1b07d86219196d": "MEMORY.md가 아직 생성되지 않았습니다. 저장하면 생성됩니다.",
+  "cf467b8c04c06177": "이 연결에는 프로젝트 메모리를 편집할 권한이 없습니다.",
   "9b937d84df95d715": ["프로젝트 메모리가 ", ["limit"], " UTF-8 바이트 제한을 초과합니다."],
   "0030adab6dcab5b3": [["used"], " / ", ["max"], " 바이트"],
-  "8da2cb2319c96a81": "Discard",
-  "5b60a5794e7d70d3": "Save memory",
-  "309292ef7e06ebd6": "Connect this machine to view and edit project memory.",
+  "8da2cb2319c96a81": "변경 취소",
+  "5b60a5794e7d70d3": "메모리 저장",
+  "309292ef7e06ebd6": "프로젝트 메모리를 보고 편집하려면 이 컴퓨터에 연결하세요.",
   "86d681e02962bb29": "프롬프트",
   "386970de589b9a12": "매번 에이전트가 무엇을 해야 하나요?",
   "3c6e7b02cb4c62de": "프롬프트",

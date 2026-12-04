@@ -1698,8 +1698,8 @@
       "count",
       "plural",
       {
-        "one": ["Checked plugins ", ["count"], " time"],
-        "other": ["Checked plugins ", ["count"], " times"]
+        "one": ["Plugins vérifiés ", ["count"], " fois"],
+        "other": ["Plugins vérifiés ", ["count"], " fois"]
       }
     ]
   ],
@@ -1708,8 +1708,8 @@
       "count",
       "plural",
       {
-        "one": ["Tried to check plugins ", ["count"], " time"],
-        "other": ["Tried to check plugins ", ["count"], " times"]
+        "one": ["Tentative de vérifier les plugins ", ["count"], " fois"],
+        "other": ["Tentative de vérifier les plugins ", ["count"], " fois"]
       }
     ]
   ],
@@ -1718,8 +1718,8 @@
       "count",
       "plural",
       {
-        "one": ["Wrote a plugin ", ["count"], " time"],
-        "other": ["Wrote a plugin ", ["count"], " times"]
+        "one": ["Plugin écrit ", ["count"], " fois"],
+        "other": ["Plugin écrit ", ["count"], " fois"]
       }
     ]
   ],
@@ -1728,8 +1728,8 @@
       "count",
       "plural",
       {
-        "one": ["Tried to write a plugin ", ["count"], " time"],
-        "other": ["Tried to write a plugin ", ["count"], " times"]
+        "one": ["Tentative d'écrire un plugin ", ["count"], " fois"],
+        "other": ["Tentative d'écrire un plugin ", ["count"], " fois"]
       }
     ]
   ],
@@ -1738,8 +1738,8 @@
       "count",
       "plural",
       {
-        "one": ["Checked bots ", ["count"], " time"],
-        "other": ["Checked bots ", ["count"], " times"]
+        "one": ["Bots vérifiés ", ["count"], " fois"],
+        "other": ["Bots vérifiés ", ["count"], " fois"]
       }
     ]
   ],
@@ -1748,8 +1748,8 @@
       "count",
       "plural",
       {
-        "one": ["Tried to check bots ", ["count"], " time"],
-        "other": ["Tried to check bots ", ["count"], " times"]
+        "one": ["Tentative de vérification des bots ", ["count"], " fois"],
+        "other": ["Tentative de vérification des bots ", ["count"], " fois"]
       }
     ]
   ],
@@ -1758,8 +1758,8 @@
       "count",
       "plural",
       {
-        "one": ["Updated a bot ", ["count"], " time"],
-        "other": ["Updated a bot ", ["count"], " times"]
+        "one": ["Bot mis à jour ", ["count"], " fois"],
+        "other": ["Bot mis à jour ", ["count"], " fois"]
       }
     ]
   ],
@@ -1768,8 +1768,8 @@
       "count",
       "plural",
       {
-        "one": ["Tried to update a bot ", ["count"], " time"],
-        "other": ["Tried to update a bot ", ["count"], " times"]
+        "one": ["Tentative de mise à jour d’un bot ", ["count"], " fois"],
+        "other": ["Tentative de mise à jour d’un bot ", ["count"], " fois"]
       }
     ]
   ],
@@ -5350,12 +5350,12 @@
       "status",
       "select",
       {
-        "completed": "Read plugins",
-        "declined": "Declined to read plugins",
-        "failed": "Failed to read plugins",
-        "inProgress": "Reading plugins",
-        "other": "Reading plugins",
-        "stopped": "Stopped reading plugins"
+        "inProgress": "Lecture des plugins",
+        "completed": "Plugins lus",
+        "failed": "Impossible de lire les plugins",
+        "declined": "Refus de lire les plugins",
+        "stopped": "Arrêt de la lecture des plugins",
+        "other": "Lecture des plugins"
       }
     ]
   ],
@@ -5364,12 +5364,12 @@
       "status",
       "select",
       {
-        "completed": "Wrote a plugin",
-        "declined": "Declined to write a plugin",
-        "failed": "Failed to write a plugin",
-        "inProgress": "Writing a plugin",
-        "other": "Writing a plugin",
-        "stopped": "Stopped writing a plugin"
+        "inProgress": "Écriture d'un plugin",
+        "completed": "Plugin écrit",
+        "failed": "Impossible d'écrire le plugin",
+        "declined": "Refus d'écrire le plugin",
+        "stopped": "Arrêt de l'écriture du plugin",
+        "other": "Écriture d'un plugin"
       }
     ]
   ],
@@ -5935,7 +5935,7 @@
   "5d4dcc8a1fbee6bf": "Preview",
   "11d80d67a8861a8c": "Bêta",
   "72204cfcf2944f48": "Surface de contrôle mobile pour vos environnements de développement actifs",
-  "d6f8e92a3e4417b6": "T3ther, Threads",
+  "d6f8e92a3e4417b6": "T3ther, Conversations",
   "fef8fba3d31d6e90": ["Relancer l’envoi de ", ["name"]],
   "c487d01b5d9e8bf4": ["Envoi de ", ["name"], ", ", ["percent"], " %"],
   "6958c12e7c5bf16f": "Réessayer",
@@ -7970,11 +7970,11 @@
   "d9923c1b9b9b32f5": "Déplacer",
   "ecda9fcf706022e0": "Ajouter le projet et déplacer",
   "b32c7529737314e1": "Cloner le projet",
-  "e6a5bc95a3a456dc": "Project not found",
-  "62f731a6aa16c5cd": "This project could not be found in your connected environments.",
-  "c9afa67628a4bde1": "Threads started in this project show up here by status.",
-  "d1def024f139f121": "Ready for review",
-  "26ea1bc60a71e117": "Waiting on you",
+  "e6a5bc95a3a456dc": "Projet introuvable",
+  "62f731a6aa16c5cd": "Ce projet est introuvable dans vos environnements connectés.",
+  "c9afa67628a4bde1": "Les fils lancés dans ce projet apparaissent ici par statut.",
+  "d1def024f139f121": "Prêt pour révision",
+  "26ea1bc60a71e117": "En attente de votre réponse",
   "7fbd7ddab3647afc": ["Donner à ", ["app"], " l’accès à ", ["owner"]],
   "2705d52ee06ccf36": [
     "L’app n’y est pas installée, les requêtes GitHub pour ",
@@ -9786,12 +9786,12 @@
   "ce60d0ef054940d7": "webhook",
   "820956969bef9b61": "projet",
   "e893a8622cbc024f": "vue d’ensemble",
-  "dd9c2f6d86913b7e": "project instructions",
+  "dd9c2f6d86913b7e": "instructions du projet",
   "677fca10dcd41a96": "instructions",
-  "e2e81c75d9270baa": "project memory",
-  "9e09d40ef2078af9": "memory",
-  "4f91038aabfc9534": "knowledge files",
-  "36cdafb199722c2b": "knowledge",
+  "e2e81c75d9270baa": "mémoire du projet",
+  "9e09d40ef2078af9": "mémoire",
+  "4f91038aabfc9534": "fichiers de connaissances",
+  "36cdafb199722c2b": "connaissances",
   "92163b55f329fb76": "checkouts",
   "f415917ac79f4005": "supprimer le projet",
   "14667782b208ab22": "épingler",
@@ -10075,8 +10075,8 @@
       }
     ]
   ],
-  "4d0540d4693f0d14": "Browse project threads by status",
-  "7080158a5308bbb1": "Open coordinator",
+  "4d0540d4693f0d14": "Parcourir les fils du projet par statut",
+  "7080158a5308bbb1": "Ouvrir le coordinateur",
   "8ba15fd303692673": "Enregistrer le nom du projet",
   "5e8486b4fd70d886": "Organiser",
   "afe1ac560807e2bf": "Épingler",
@@ -11698,8 +11698,8 @@
   "f174b5d3c91658f9": "Le fil est déplacé avec sa conversation et son code, y compris les commits non poussés et les modifications non commitées. Cette copie passe en lecture seule.",
   "a87c05459518cd4a": "Un message attend encore d’être envoyé depuis cet appareil. Envoyez-le ou supprimez-le d’abord.",
   "7fa8a4d836b4d075": "Cette machine n’a aucune machine associée. Associez-en une dans les Paramètres de l’app de bureau ou du web.",
-  "22e18a62399d020f": "Coordinator",
-  "2de68bff8fcb9184": "Project threads",
+  "22e18a62399d020f": "Coordinateur",
+  "2de68bff8fcb9184": "Fils du projet",
   "195408eb265c7db4": "Fermer les fichiers",
   "5f0a36b3db7db055": "Ouvrir les fichiers",
   "e24e37b097fc521a": ["Ouvrir dans ", ["editor"]],
@@ -11936,10 +11936,10 @@
   "fc03ea4f0b8998b7": "Identique à /side",
   "1569c234ac53787a": "Démarrer une nouvelle session",
   "1dababaacd5f2de7": "Les pull requests ne sont pas disponibles pour ce projet.",
-  "ff06b80a54cba2f7": "Remove as coordinator",
-  "7910d099fc2d65c2": "Make project coordinator",
-  "d2a1ef04cedca634": "Could not update coordinator thread",
-  "4b311a8f0dcb8f6c": "Server settings are not loaded yet.",
+  "ff06b80a54cba2f7": "Retirer en tant que coordinateur",
+  "7910d099fc2d65c2": "Définir comme coordinateur du projet",
+  "d2a1ef04cedca634": "Impossible de mettre à jour le fil coordinateur",
+  "4b311a8f0dcb8f6c": "Les paramètres du serveur ne sont pas encore chargés.",
   "4c363d865e9f082e": "Choisir un projet",
   "3b9a568cd929340c": [
     [
@@ -12654,15 +12654,15 @@
     " suivi de l’ID de l’issue et d’une courte description."
   ],
   "2bc57a197d6e6d26": "Ajoute des instructions au prompt de nommage.",
-  "ba30007427030d21": "None",
-  "5bde0b0935d97526": "Could not clear coordinator thread",
-  "b256a6555bca76fd": "Coordinator thread",
-  "236ac35642707b44": "Remove the designated coordinator thread",
-  "3a48182fd949a527": "Coordinator instructions",
-  "cb0143468ec4af43": "Overridden",
-  "1a19ad56b9cf1d78": "Delivered only to this project's designated coordinator thread.",
-  "fbda18083a6279a9": "Mixed. Enter instructions to apply to all selected targets.",
-  "0b7a117a7634b719": "Use inherited coordinator instructions",
+  "ba30007427030d21": "Aucun",
+  "5bde0b0935d97526": "Impossible de retirer le fil de discussion coordinateur",
+  "b256a6555bca76fd": "Fil coordinateur",
+  "236ac35642707b44": "Retirer le fil de discussion coordinateur désigné",
+  "3a48182fd949a527": "Instructions du coordinateur",
+  "cb0143468ec4af43": "Remplacé",
+  "1a19ad56b9cf1d78": "Transmises uniquement au fil de discussion coordinateur désigné de ce projet.",
+  "fbda18083a6279a9": "Mixte. Saisissez les instructions à appliquer à toutes les cibles sélectionnées.",
+  "0b7a117a7634b719": "Utiliser les instructions héritées du coordinateur",
   "e476c7992bc7bd3e": "Récupérer l’espace de la base de données",
   "60edca873aeab5aa": "Ces bases de données occupent encore l’espace libéré par le nettoyage de l’historique. Lancez la commande sur chaque machine pour le récupérer. Elle redémarre le service en arrière-plan. Quittez d’abord l’app de bureau si elle héberge l’environnement.",
   "4bc26e3e2f357d11": [["size"], " Gio"],
@@ -12676,19 +12676,19 @@
   "ff4857d648aecb3d": "Connecter",
   "15c195c21d74e854": [["scope"], " ", ["tracker"], " pour ", ["project"]],
   "08cbda46f4044edb": "Non lié",
-  "a471e52012f00986": "Project instructions",
-  "a62fdaf7d9637753": "Shared with every thread in this project, whatever the provider.",
-  "21402e4247a638a4": "Use inherited project instructions",
+  "a471e52012f00986": "Instructions du projet",
+  "a62fdaf7d9637753": "Partagées avec chaque fil de discussion de ce projet, quel que soit le fournisseur.",
+  "21402e4247a638a4": "Utiliser les instructions héritées du projet",
   "585b5bb4350c6fbc": [["size"], " · Mis à jour ", ["updated"]],
-  "7d24a0d4e4cd0e34": "Loading file contents...",
-  "ca9af4c721bb715b": "Could not load knowledge file.",
+  "7d24a0d4e4cd0e34": "Chargement du contenu du fichier...",
+  "ca9af4c721bb715b": "Impossible de charger le fichier de connaissances.",
   "c92c65c89f402e26": [
     ["name"],
     " : L'extraction de texte PDF est uniquement disponible sur le web. Téléversez des fichiers Markdown ou texte sur mobile."
   ],
   "715364995eacd3a4": [["name"], " n'est pas un fichier texte ou code pris en charge."],
   "8cc2dc4067584bf8": [["name"], " dépasse la limite de taille de fichier de ", ["limit"], "."],
-  "b0c4c0579527fc66": "Could not read file.",
+  "b0c4c0579527fc66": "Impossible de lire le fichier.",
   "ac6df4936dfeaf01": [
     ["name"],
     " a été ignoré car la limite de ",
@@ -12697,37 +12697,37 @@
   ],
   "5b0493bfb9665310": [["name"], " a un nom de fichier invalide."],
   "3a543b7c04cf8466": ["Échec du téléversement de ", ["name"], "."],
-  "e376c0573de3e5d6": "Delete knowledge file",
+  "e376c0573de3e5d6": "Supprimer le fichier de connaissances",
   "1d711bbf077e8f8c": ["Supprimer ", ["name"], " des fichiers de connaissances de ce projet ?"],
   "ac7e3aad050cf9a4": ["Échec de la suppression de ", ["name"], "."],
-  "d30cd84b7a50c357": "Knowledge files",
-  "fdba797d0e1e72c3": "Reference documents available to agents in this project.",
-  "e74e5a1a5efe339c": "Uploading...",
-  "0e70b238665d35f3": "Add files",
-  "ae0c80547371dcea": "This connection does not have permission to upload knowledge files.",
-  "2a47c6cf8886ea05": "Loading knowledge files...",
-  "c85bdba0ad1976d3": "Could not load knowledge files.",
-  "813975f820d7a156": "No knowledge files yet. Tap Add files to upload Markdown, text, or code files.",
+  "d30cd84b7a50c357": "Fichiers de connaissances",
+  "fdba797d0e1e72c3": "Documents de référence disponibles pour les agents de ce projet.",
+  "e74e5a1a5efe339c": "Téléversement...",
+  "0e70b238665d35f3": "Ajouter des fichiers",
+  "ae0c80547371dcea": "Cette connexion n'a pas l'autorisation de téléverser des fichiers de connaissances.",
+  "2a47c6cf8886ea05": "Chargement des fichiers de connaissances...",
+  "c85bdba0ad1976d3": "Impossible de charger les fichiers de connaissances.",
+  "813975f820d7a156": "Aucun fichier de connaissances pour le moment. Appuyez sur Ajouter des fichiers pour téléverser des fichiers Markdown, texte ou code.",
   "d810ec7c6078968a": ["Supprimer ", ["name"]],
   "ae88b94f6ec872c9": [["count"], " sur ", ["max"], " fichiers"],
-  "4a3be6b9dbf0f157": "Connect this machine to view and manage knowledge files.",
-  "e49dbc56e39b2cc1": "Failed to save project memory.",
-  "41c78e5f7adb11e2": "Project memory",
-  "9e5b7c3ea6669a34": "Agents in this project also read and update MEMORY.md.",
-  "90e7830a66f55298": "Loading MEMORY.md...",
-  "9fb6d0bc5d923f05": "Could not load project memory.",
-  "b2efe95749cfd852": "Add Markdown notes for MEMORY.md in this project.",
-  "7d1b07d86219196d": "MEMORY.md has not been created yet. Saving will create it.",
-  "cf467b8c04c06177": "This connection does not have permission to edit project memory.",
+  "4a3be6b9dbf0f157": "Connectez cette machine pour afficher et gérer les fichiers de connaissances.",
+  "e49dbc56e39b2cc1": "Impossible d'enregistrer la mémoire du projet.",
+  "41c78e5f7adb11e2": "Mémoire du projet",
+  "9e5b7c3ea6669a34": "Les agents de ce projet lisent et mettent également à jour MEMORY.md.",
+  "90e7830a66f55298": "Chargement de MEMORY.md...",
+  "9fb6d0bc5d923f05": "Impossible de charger la mémoire du projet.",
+  "b2efe95749cfd852": "Ajoutez des notes Markdown pour MEMORY.md dans ce projet.",
+  "7d1b07d86219196d": "MEMORY.md n'a pas encore été créé. L'enregistrement le créera.",
+  "cf467b8c04c06177": "Cette connexion n'a pas l'autorisation de modifier la mémoire du projet.",
   "9b937d84df95d715": [
     "La mémoire du projet dépasse la limite de ",
     ["limit"],
     " en octets UTF-8."
   ],
   "0030adab6dcab5b3": [["used"], " / ", ["max"], " octets"],
-  "8da2cb2319c96a81": "Discard",
-  "5b60a5794e7d70d3": "Save memory",
-  "309292ef7e06ebd6": "Connect this machine to view and edit project memory.",
+  "8da2cb2319c96a81": "Ignorer",
+  "5b60a5794e7d70d3": "Enregistrer la mémoire",
+  "309292ef7e06ebd6": "Connectez cette machine pour afficher et modifier la mémoire du projet.",
   "86d681e02962bb29": "Prompt",
   "386970de589b9a12": "Que doit faire l’agent à chaque fois ?",
   "3c6e7b02cb4c62de": "Prompt",

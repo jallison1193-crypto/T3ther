@@ -1927,8 +1927,10 @@
       "count",
       "plural",
       {
-        "one": ["Checked plugins ", ["count"], " time"],
-        "other": ["Checked plugins ", ["count"], " times"]
+        "one": ["Плагины проверены ", ["count"], " раз"],
+        "few": ["Плагины проверены ", ["count"], " раза"],
+        "many": ["Плагины проверены ", ["count"], " раз"],
+        "other": ["Плагины проверены ", ["count"], " раза"]
       }
     ]
   ],
@@ -1937,8 +1939,10 @@
       "count",
       "plural",
       {
-        "one": ["Tried to check plugins ", ["count"], " time"],
-        "other": ["Tried to check plugins ", ["count"], " times"]
+        "one": ["Попытка проверить плагины: ", ["count"], " раз"],
+        "few": ["Попытка проверить плагины: ", ["count"], " раза"],
+        "many": ["Попытка проверить плагины: ", ["count"], " раз"],
+        "other": ["Попытка проверить плагины: ", ["count"], " раза"]
       }
     ]
   ],
@@ -1947,8 +1951,10 @@
       "count",
       "plural",
       {
-        "one": ["Wrote a plugin ", ["count"], " time"],
-        "other": ["Wrote a plugin ", ["count"], " times"]
+        "one": ["Плагин записан ", ["count"], " раз"],
+        "few": ["Плагин записан ", ["count"], " раза"],
+        "many": ["Плагин записан ", ["count"], " раз"],
+        "other": ["Плагин записан ", ["count"], " раза"]
       }
     ]
   ],
@@ -1957,8 +1963,10 @@
       "count",
       "plural",
       {
-        "one": ["Tried to write a plugin ", ["count"], " time"],
-        "other": ["Tried to write a plugin ", ["count"], " times"]
+        "one": ["Попытка записать плагин: ", ["count"], " раз"],
+        "few": ["Попытка записать плагин: ", ["count"], " раза"],
+        "many": ["Попытка записать плагин: ", ["count"], " раз"],
+        "other": ["Попытка записать плагин: ", ["count"], " раза"]
       }
     ]
   ],
@@ -1967,8 +1975,10 @@
       "count",
       "plural",
       {
-        "one": ["Checked bots ", ["count"], " time"],
-        "other": ["Checked bots ", ["count"], " times"]
+        "one": ["Боты проверены ", ["count"], " раз"],
+        "few": ["Боты проверены ", ["count"], " раза"],
+        "many": ["Боты проверены ", ["count"], " раз"],
+        "other": ["Боты проверены ", ["count"], " раза"]
       }
     ]
   ],
@@ -1977,8 +1987,10 @@
       "count",
       "plural",
       {
-        "one": ["Tried to check bots ", ["count"], " time"],
-        "other": ["Tried to check bots ", ["count"], " times"]
+        "one": ["Попытка проверить ботов ", ["count"], " раз"],
+        "few": ["Попытка проверить ботов ", ["count"], " раза"],
+        "many": ["Попытка проверить ботов ", ["count"], " раз"],
+        "other": ["Попытка проверить ботов ", ["count"], " раза"]
       }
     ]
   ],
@@ -1987,8 +1999,10 @@
       "count",
       "plural",
       {
-        "one": ["Updated a bot ", ["count"], " time"],
-        "other": ["Updated a bot ", ["count"], " times"]
+        "one": ["Бот обновлён ", ["count"], " раз"],
+        "few": ["Бот обновлён ", ["count"], " раза"],
+        "many": ["Бот обновлён ", ["count"], " раз"],
+        "other": ["Бот обновлён ", ["count"], " раза"]
       }
     ]
   ],
@@ -1997,8 +2011,10 @@
       "count",
       "plural",
       {
-        "one": ["Tried to update a bot ", ["count"], " time"],
-        "other": ["Tried to update a bot ", ["count"], " times"]
+        "one": ["Попытка обновить бота ", ["count"], " раз"],
+        "few": ["Попытка обновить бота ", ["count"], " раза"],
+        "many": ["Попытка обновить бота ", ["count"], " раз"],
+        "other": ["Попытка обновить бота ", ["count"], " раза"]
       }
     ]
   ],
@@ -5942,12 +5958,12 @@
       "status",
       "select",
       {
-        "completed": "Read plugins",
-        "declined": "Declined to read plugins",
-        "failed": "Failed to read plugins",
-        "inProgress": "Reading plugins",
-        "other": "Reading plugins",
-        "stopped": "Stopped reading plugins"
+        "inProgress": "Чтение плагинов",
+        "completed": "Плагины прочитаны",
+        "failed": "Не удалось прочитать плагины",
+        "declined": "Отклонено: чтение плагинов",
+        "stopped": "Остановлено: чтение плагинов",
+        "other": "Чтение плагинов"
       }
     ]
   ],
@@ -5956,12 +5972,12 @@
       "status",
       "select",
       {
-        "completed": "Wrote a plugin",
-        "declined": "Declined to write a plugin",
-        "failed": "Failed to write a plugin",
-        "inProgress": "Writing a plugin",
-        "other": "Writing a plugin",
-        "stopped": "Stopped writing a plugin"
+        "inProgress": "Запись плагина",
+        "completed": "Плагин записан",
+        "failed": "Не удалось записать плагин",
+        "declined": "Отклонено: запись плагина",
+        "stopped": "Остановлено: запись плагина",
+        "other": "Запись плагина"
       }
     ]
   ],
@@ -6547,7 +6563,7 @@
   "5d4dcc8a1fbee6bf": "Предварительная версия",
   "11d80d67a8861a8c": "Бета",
   "72204cfcf2944f48": "Мобильный пульт для ваших рабочих окружений",
-  "d6f8e92a3e4417b6": "T3ther, Threads",
+  "d6f8e92a3e4417b6": "T3ther, Треды",
   "fef8fba3d31d6e90": ["Повторить загрузку ", ["name"]],
   "c487d01b5d9e8bf4": ["Загрузка ", ["name"], ", ", ["percent"], "%"],
   "6958c12e7c5bf16f": "Повторить",
@@ -8668,11 +8684,11 @@
   "d9923c1b9b9b32f5": "Переместить",
   "ecda9fcf706022e0": "Добавить проект и перенести",
   "b32c7529737314e1": "Клонировать проект",
-  "e6a5bc95a3a456dc": "Project not found",
-  "62f731a6aa16c5cd": "This project could not be found in your connected environments.",
-  "c9afa67628a4bde1": "Threads started in this project show up here by status.",
-  "d1def024f139f121": "Ready for review",
-  "26ea1bc60a71e117": "Waiting on you",
+  "e6a5bc95a3a456dc": "Проект не найден",
+  "62f731a6aa16c5cd": "Не удалось найти этот проект в подключённых окружениях.",
+  "c9afa67628a4bde1": "Треды, запущенные в этом проекте, отображаются здесь по статусу.",
+  "d1def024f139f121": "Готово к проверке",
+  "26ea1bc60a71e117": "Ожидает вашего ответа",
   "7fbd7ddab3647afc": ["Дать ", ["app"], " доступ к ", ["owner"]],
   "2705d52ee06ccf36": [
     "Оно там не установлено, поэтому запросы к GitHub для ",
@@ -10452,12 +10468,12 @@
   "ce60d0ef054940d7": "вебхук",
   "820956969bef9b61": "проект",
   "e893a8622cbc024f": "обзор",
-  "dd9c2f6d86913b7e": "project instructions",
-  "677fca10dcd41a96": "instructions",
-  "e2e81c75d9270baa": "project memory",
-  "9e09d40ef2078af9": "memory",
-  "4f91038aabfc9534": "knowledge files",
-  "36cdafb199722c2b": "knowledge",
+  "dd9c2f6d86913b7e": "инструкции проекта",
+  "677fca10dcd41a96": "инструкции",
+  "e2e81c75d9270baa": "память проекта",
+  "9e09d40ef2078af9": "память",
+  "4f91038aabfc9534": "файлы знаний",
+  "36cdafb199722c2b": "знания",
   "92163b55f329fb76": "копии",
   "f415917ac79f4005": "удалить проект",
   "14667782b208ab22": "закрепить",
@@ -10739,8 +10755,8 @@
       }
     ]
   ],
-  "4d0540d4693f0d14": "Browse project threads by status",
-  "7080158a5308bbb1": "Open coordinator",
+  "4d0540d4693f0d14": "Просмотр тредов проекта по статусу",
+  "7080158a5308bbb1": "Открыть координатор",
   "8ba15fd303692673": "Сохранить название проекта",
   "5e8486b4fd70d886": "Упорядочить",
   "afe1ac560807e2bf": "Закрепить",
@@ -12443,8 +12459,8 @@
   "f174b5d3c91658f9": "Тред переносится вместе с перепиской и кодом, включая неотправленные коммиты и незакоммиченные изменения. Эта копия станет доступной только для чтения.",
   "a87c05459518cd4a": "На этом устройстве ещё ждёт отправки сообщение. Сначала отправьте или удалите его.",
   "7fa8a4d836b4d075": "У этой машины нет привязанных машин. Привяжите машину в Настройках на компьютере или в веб-версии.",
-  "22e18a62399d020f": "Coordinator",
-  "2de68bff8fcb9184": "Project threads",
+  "22e18a62399d020f": "Координатор",
+  "2de68bff8fcb9184": "Треды проекта",
   "195408eb265c7db4": "Закрыть файлы",
   "5f0a36b3db7db055": "Открыть файлы",
   "e24e37b097fc521a": ["Открыть в ", ["editor"]],
@@ -12684,10 +12700,10 @@
   "fc03ea4f0b8998b7": "То же, что /side",
   "1569c234ac53787a": "Начать новый сеанс",
   "1dababaacd5f2de7": "Пул-реквесты недоступны для этого проекта.",
-  "ff06b80a54cba2f7": "Remove as coordinator",
-  "7910d099fc2d65c2": "Make project coordinator",
-  "d2a1ef04cedca634": "Could not update coordinator thread",
-  "4b311a8f0dcb8f6c": "Server settings are not loaded yet.",
+  "ff06b80a54cba2f7": "Убрать из координаторов",
+  "7910d099fc2d65c2": "Сделать координатором проекта",
+  "d2a1ef04cedca634": "Не удалось обновить ветку координатора",
+  "4b311a8f0dcb8f6c": "Настройки сервера ещё не загружены.",
   "4c363d865e9f082e": "Выберите проект",
   "3b9a568cd929340c": [
     [
@@ -13406,15 +13422,15 @@
   "b8a24f3edd6bceda": "По-разному. Введите инструкции для всех выбранных целей.",
   "44ee1be42114cad0": ["Используй ", ["prefix"], ", затем ID задачи и короткое описание."],
   "2bc57a197d6e6d26": "Добавить инструкции к промпту именования.",
-  "ba30007427030d21": "None",
-  "5bde0b0935d97526": "Could not clear coordinator thread",
-  "b256a6555bca76fd": "Coordinator thread",
-  "236ac35642707b44": "Remove the designated coordinator thread",
-  "3a48182fd949a527": "Coordinator instructions",
-  "cb0143468ec4af43": "Overridden",
-  "1a19ad56b9cf1d78": "Delivered only to this project's designated coordinator thread.",
-  "fbda18083a6279a9": "Mixed. Enter instructions to apply to all selected targets.",
-  "0b7a117a7634b719": "Use inherited coordinator instructions",
+  "ba30007427030d21": "Нет",
+  "5bde0b0935d97526": "Не удалось сбросить координирующий тред",
+  "b256a6555bca76fd": "Координирующий тред",
+  "236ac35642707b44": "Снять назначение координирующего треда",
+  "3a48182fd949a527": "Инструкции координатора",
+  "cb0143468ec4af43": "Переопределено",
+  "1a19ad56b9cf1d78": "Передаются только назначенному координирующему треду этого проекта.",
+  "fbda18083a6279a9": "Смешано. Введите инструкции, чтобы применить их ко всем выбранным целям.",
+  "0b7a117a7634b719": "Использовать унаследованные инструкции координатора",
   "e476c7992bc7bd3e": "Освободить место в базе данных",
   "60edca873aeab5aa": "В этих базах данных ещё занято место, освобождённое очисткой истории. Чтобы вернуть его, выполните команду на каждой машине. Она перезапускает фоновую службу. Если окружение размещено в десктопном приложении, сначала закройте его.",
   "4bc26e3e2f357d11": [["size"], " ГиБ"],
@@ -13428,19 +13444,19 @@
   "ff4857d648aecb3d": "Подключить",
   "15c195c21d74e854": [["tracker"], " ", ["scope"], " для ", ["project"]],
   "08cbda46f4044edb": "Не привязано",
-  "a471e52012f00986": "Project instructions",
-  "a62fdaf7d9637753": "Shared with every thread in this project, whatever the provider.",
-  "21402e4247a638a4": "Use inherited project instructions",
+  "a471e52012f00986": "Инструкции проекта",
+  "a62fdaf7d9637753": "Передаются в каждый тред этого проекта независимо от провайдера.",
+  "21402e4247a638a4": "Использовать унаследованные инструкции проекта",
   "585b5bb4350c6fbc": [["size"], " · Обновлено ", ["updated"]],
-  "7d24a0d4e4cd0e34": "Loading file contents...",
-  "ca9af4c721bb715b": "Could not load knowledge file.",
+  "7d24a0d4e4cd0e34": "Загрузка содержимого файла...",
+  "ca9af4c721bb715b": "Не удалось загрузить файл знаний.",
   "c92c65c89f402e26": [
     ["name"],
     ": Извлечение текста из PDF доступно только в веб-версии. На мобильных устройствах загружайте файлы Markdown или текстовые файлы."
   ],
   "715364995eacd3a4": [["name"], " не является поддерживаемым текстовым файлом или файлом кода."],
   "8cc2dc4067584bf8": [["name"], " превышает ограничение размера файла (", ["limit"], ")."],
-  "b0c4c0579527fc66": "Could not read file.",
+  "b0c4c0579527fc66": "Не удалось прочитать файл.",
   "ac6df4936dfeaf01": [
     "Файл ",
     ["name"],
@@ -13450,33 +13466,33 @@
   ],
   "5b0493bfb9665310": ["Недопустимое имя файла: ", ["name"], "."],
   "3a543b7c04cf8466": ["Не удалось загрузить ", ["name"], "."],
-  "e376c0573de3e5d6": "Delete knowledge file",
+  "e376c0573de3e5d6": "Удалить файл знаний",
   "1d711bbf077e8f8c": ["Удалить ", ["name"], " из файлов знаний этого проекта?"],
   "ac7e3aad050cf9a4": ["Не удалось удалить ", ["name"], "."],
-  "d30cd84b7a50c357": "Knowledge files",
-  "fdba797d0e1e72c3": "Reference documents available to agents in this project.",
-  "e74e5a1a5efe339c": "Uploading...",
-  "0e70b238665d35f3": "Add files",
-  "ae0c80547371dcea": "This connection does not have permission to upload knowledge files.",
-  "2a47c6cf8886ea05": "Loading knowledge files...",
-  "c85bdba0ad1976d3": "Could not load knowledge files.",
-  "813975f820d7a156": "No knowledge files yet. Tap Add files to upload Markdown, text, or code files.",
+  "d30cd84b7a50c357": "Файлы знаний",
+  "fdba797d0e1e72c3": "Справочные документы, доступные агентам в этом проекте.",
+  "e74e5a1a5efe339c": "Загрузка...",
+  "0e70b238665d35f3": "Добавить файлы",
+  "ae0c80547371dcea": "У этого подключения нет прав на загрузку файлов знаний.",
+  "2a47c6cf8886ea05": "Загрузка файлов знаний...",
+  "c85bdba0ad1976d3": "Не удалось загрузить файлы знаний.",
+  "813975f820d7a156": "Файлов знаний пока нет. Нажмите «Добавить файлы», чтобы загрузить Markdown, текстовые файлы или файлы кода.",
   "d810ec7c6078968a": ["Удалить ", ["name"]],
   "ae88b94f6ec872c9": [["count"], " из ", ["max"], " файлов"],
-  "4a3be6b9dbf0f157": "Connect this machine to view and manage knowledge files.",
-  "e49dbc56e39b2cc1": "Failed to save project memory.",
-  "41c78e5f7adb11e2": "Project memory",
-  "9e5b7c3ea6669a34": "Agents in this project also read and update MEMORY.md.",
-  "90e7830a66f55298": "Loading MEMORY.md...",
-  "9fb6d0bc5d923f05": "Could not load project memory.",
-  "b2efe95749cfd852": "Add Markdown notes for MEMORY.md in this project.",
-  "7d1b07d86219196d": "MEMORY.md has not been created yet. Saving will create it.",
-  "cf467b8c04c06177": "This connection does not have permission to edit project memory.",
+  "4a3be6b9dbf0f157": "Подключите эту машину для просмотра и управления файлами знаний.",
+  "e49dbc56e39b2cc1": "Не удалось сохранить память проекта.",
+  "41c78e5f7adb11e2": "Память проекта",
+  "9e5b7c3ea6669a34": "Агенты в этом проекте также читают и обновляют MEMORY.md.",
+  "90e7830a66f55298": "Загрузка MEMORY.md...",
+  "9fb6d0bc5d923f05": "Не удалось загрузить память проекта.",
+  "b2efe95749cfd852": "Добавьте заметки Markdown для MEMORY.md в этом проекте.",
+  "7d1b07d86219196d": "Файл MEMORY.md еще не создан. Он будет создан при сохранении.",
+  "cf467b8c04c06177": "У этого подключения нет прав на редактирование памяти проекта.",
   "9b937d84df95d715": ["Память проекта превышает ограничение в ", ["limit"], " (UTF-8)."],
   "0030adab6dcab5b3": [["used"], " / ", ["max"], " байт"],
-  "8da2cb2319c96a81": "Discard",
-  "5b60a5794e7d70d3": "Save memory",
-  "309292ef7e06ebd6": "Connect this machine to view and edit project memory.",
+  "8da2cb2319c96a81": "Отменить",
+  "5b60a5794e7d70d3": "Сохранить память",
+  "309292ef7e06ebd6": "Подключите эту машину для просмотра и редактирования памяти проекта.",
   "86d681e02962bb29": "Промпт",
   "386970de589b9a12": "Что агент должен делать каждый раз?",
   "3c6e7b02cb4c62de": "Промпт",

@@ -1094,7 +1094,7 @@ it.effect("does not launch a bot sign-in page when browser setup returns after e
         Stream.runHead,
       );
       yield* Effect.promise(() => vi.advanceTimersByTimeAsync(0));
-      expect(yield* status()).toMatchObject({ available: false });
+      expect(yield* status()).toMatchObject({ available: true, tabId: null });
       expect(contexts[1]!.page.goto).toHaveBeenCalledTimes(0);
       expect((yield* manager.list({ threadId: scope.thread.threadId })).sessions).toEqual([]);
     }),

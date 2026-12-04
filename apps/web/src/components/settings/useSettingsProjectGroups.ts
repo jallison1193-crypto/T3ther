@@ -16,12 +16,12 @@ export function useSettingsProjectGroups(options?: { readonly includeBots?: bool
     (settings) => settings.sidebarProjectGroupingOverrides,
   );
   const primaryEnvironmentId = usePrimaryEnvironmentId();
-  const { environments, presentationById } = useEnvironments();
+  const { environments } = useEnvironments();
+  const environmentsById = new Map(environments.map((entry) => [entry.environmentId, entry]));
   const getServerSettings = (environmentId: EnvironmentId) =>
-    presentationById.get(environmentId)?.serverConfig?.settings;
+    environmentsById.get(environmentId)?.serverConfig?.settings;
   const includeBots = options?.includeBots === true;
   const projects = includeBots ? allProjects : filterNonBotProjects(allProjects, getServerSettings);
-  const labels = new Map(environments.map((entry) => [entry.environmentId, entry.label]));
   return buildSidebarProjectSnapshots({
     projects,
     settings: {
@@ -31,6 +31,6 @@ export function useSettingsProjectGroups(options?: { readonly includeBots?: bool
         : sidebarProjectGroupingOverrides,
     },
     primaryEnvironmentId,
-    resolveEnvironmentLabel: (id) => labels.get(id) ?? null,
+    resolveEnvironmentLabel: (id) => environmentsById.get(id)?.label ?? null,
   }).sort((a, b) => a.displayName.localeCompare(b.displayName));
 }

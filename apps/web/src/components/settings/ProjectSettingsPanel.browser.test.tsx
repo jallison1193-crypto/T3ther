@@ -934,6 +934,7 @@ it("returns focus to Add folder after submitting a tracked folder with Enter", a
     .mockReturnValue(emptyBrowseAtom as never);
 
   await using screen = await mountPanel();
+  await openEnvironmentTab();
   const addFolder = screen.getByRole("button", { name: "Add folder", exact: true });
   await expect.element(addFolder).toBeEnabled();
   await act(() => addFolder.element().focus());

@@ -1680,8 +1680,8 @@
       "count",
       "plural",
       {
-        "one": ["Checked plugins ", ["count"], " time"],
-        "other": ["Checked plugins ", ["count"], " times"]
+        "one": ["Kontrollerade pluginer ", ["count"], " gång"],
+        "other": ["Kontrollerade pluginer ", ["count"], " gånger"]
       }
     ]
   ],
@@ -1690,8 +1690,8 @@
       "count",
       "plural",
       {
-        "one": ["Tried to check plugins ", ["count"], " time"],
-        "other": ["Tried to check plugins ", ["count"], " times"]
+        "one": ["Försökte kontrollera pluginer ", ["count"], " gång"],
+        "other": ["Försökte kontrollera pluginer ", ["count"], " gånger"]
       }
     ]
   ],
@@ -1700,8 +1700,8 @@
       "count",
       "plural",
       {
-        "one": ["Wrote a plugin ", ["count"], " time"],
-        "other": ["Wrote a plugin ", ["count"], " times"]
+        "one": ["Skrev en plugin ", ["count"], " gång"],
+        "other": ["Skrev en plugin ", ["count"], " gånger"]
       }
     ]
   ],
@@ -1710,8 +1710,8 @@
       "count",
       "plural",
       {
-        "one": ["Tried to write a plugin ", ["count"], " time"],
-        "other": ["Tried to write a plugin ", ["count"], " times"]
+        "one": ["Försökte skriva en plugin ", ["count"], " gång"],
+        "other": ["Försökte skriva en plugin ", ["count"], " gånger"]
       }
     ]
   ],
@@ -1720,8 +1720,8 @@
       "count",
       "plural",
       {
-        "one": ["Checked bots ", ["count"], " time"],
-        "other": ["Checked bots ", ["count"], " times"]
+        "one": ["Kontrollerade botar ", ["count"], " gång"],
+        "other": ["Kontrollerade botar ", ["count"], " gånger"]
       }
     ]
   ],
@@ -1730,8 +1730,8 @@
       "count",
       "plural",
       {
-        "one": ["Tried to check bots ", ["count"], " time"],
-        "other": ["Tried to check bots ", ["count"], " times"]
+        "one": ["Försökte kontrollera botar ", ["count"], " gång"],
+        "other": ["Försökte kontrollera botar ", ["count"], " gånger"]
       }
     ]
   ],
@@ -1740,8 +1740,8 @@
       "count",
       "plural",
       {
-        "one": ["Updated a bot ", ["count"], " time"],
-        "other": ["Updated a bot ", ["count"], " times"]
+        "one": ["Uppdaterade en bot ", ["count"], " gång"],
+        "other": ["Uppdaterade en bot ", ["count"], " gånger"]
       }
     ]
   ],
@@ -1750,8 +1750,8 @@
       "count",
       "plural",
       {
-        "one": ["Tried to update a bot ", ["count"], " time"],
-        "other": ["Tried to update a bot ", ["count"], " times"]
+        "one": ["Försökte uppdatera en bot ", ["count"], " gång"],
+        "other": ["Försökte uppdatera en bot ", ["count"], " gånger"]
       }
     ]
   ],
@@ -5292,12 +5292,12 @@
       "status",
       "select",
       {
-        "completed": "Read plugins",
-        "declined": "Declined to read plugins",
-        "failed": "Failed to read plugins",
-        "inProgress": "Reading plugins",
-        "other": "Reading plugins",
-        "stopped": "Stopped reading plugins"
+        "inProgress": "Läser pluginer",
+        "completed": "Läste pluginer",
+        "failed": "Kunde inte läsa pluginer",
+        "declined": "Avböjde att läsa pluginer",
+        "stopped": "Slutade läsa pluginer",
+        "other": "Läser pluginer"
       }
     ]
   ],
@@ -5306,12 +5306,12 @@
       "status",
       "select",
       {
-        "completed": "Wrote a plugin",
-        "declined": "Declined to write a plugin",
-        "failed": "Failed to write a plugin",
-        "inProgress": "Writing a plugin",
-        "other": "Writing a plugin",
-        "stopped": "Stopped writing a plugin"
+        "inProgress": "Skriver en plugin",
+        "completed": "Skrev en plugin",
+        "failed": "Kunde inte skriva pluginen",
+        "declined": "Avböjde att skriva pluginen",
+        "stopped": "Slutade skriva pluginen",
+        "other": "Skriver en plugin"
       }
     ]
   ],
@@ -5869,7 +5869,7 @@
   "5d4dcc8a1fbee6bf": "Förhandsversion",
   "11d80d67a8861a8c": "Beta",
   "72204cfcf2944f48": "Mobil kontrollyta för dina aktiva kodmiljöer",
-  "d6f8e92a3e4417b6": "T3ther, Threads",
+  "d6f8e92a3e4417b6": "T3ther, trådar",
   "fef8fba3d31d6e90": ["Försök ladda upp ", ["name"], " igen"],
   "c487d01b5d9e8bf4": ["Laddar upp ", ["name"], ", ", ["percent"], " %"],
   "6958c12e7c5bf16f": "Försök igen",
@@ -7867,11 +7867,11 @@
   "d9923c1b9b9b32f5": "Flytta",
   "ecda9fcf706022e0": "Lägg till projekt och flytta",
   "b32c7529737314e1": "Klona projekt",
-  "e6a5bc95a3a456dc": "Project not found",
-  "62f731a6aa16c5cd": "This project could not be found in your connected environments.",
-  "c9afa67628a4bde1": "Threads started in this project show up here by status.",
-  "d1def024f139f121": "Ready for review",
-  "26ea1bc60a71e117": "Waiting on you",
+  "e6a5bc95a3a456dc": "Projektet hittades inte",
+  "62f731a6aa16c5cd": "Det här projektet hittades inte i dina anslutna miljöer.",
+  "c9afa67628a4bde1": "Trådar som startas i det här projektet visas här efter status.",
+  "d1def024f139f121": "Redo för granskning",
+  "26ea1bc60a71e117": "Väntar på dig",
   "7fbd7ddab3647afc": ["Ge ", ["app"], " åtkomst till ", ["owner"]],
   "2705d52ee06ccf36": [
     "Den är inte installerad där, så GitHub-begäranden för ",
@@ -9655,12 +9655,12 @@
   "ce60d0ef054940d7": "webhook",
   "820956969bef9b61": "projekt",
   "e893a8622cbc024f": "översikt",
-  "dd9c2f6d86913b7e": "project instructions",
-  "677fca10dcd41a96": "instructions",
-  "e2e81c75d9270baa": "project memory",
-  "9e09d40ef2078af9": "memory",
-  "4f91038aabfc9534": "knowledge files",
-  "36cdafb199722c2b": "knowledge",
+  "dd9c2f6d86913b7e": "projektinstruktioner",
+  "677fca10dcd41a96": "instruktioner",
+  "e2e81c75d9270baa": "projektminne",
+  "9e09d40ef2078af9": "minne",
+  "4f91038aabfc9534": "kunskapsfiler",
+  "36cdafb199722c2b": "kunskap",
   "92163b55f329fb76": "utcheckningar",
   "f415917ac79f4005": "ta bort projekt",
   "14667782b208ab22": "fäst",
@@ -9940,8 +9940,8 @@
       }
     ]
   ],
-  "4d0540d4693f0d14": "Browse project threads by status",
-  "7080158a5308bbb1": "Open coordinator",
+  "4d0540d4693f0d14": "Bläddra bland projekttrådar efter status",
+  "7080158a5308bbb1": "Öppna koordinator",
   "8ba15fd303692673": "Spara projektnamn",
   "5e8486b4fd70d886": "Organisera",
   "afe1ac560807e2bf": "Fäst",
@@ -11551,8 +11551,8 @@
   "f174b5d3c91658f9": "Tråden flyttas med sin konversation och sin kod, inklusive commits som du inte har pushat och ändringar som inte är committade. Den här kopian blir skrivskyddad.",
   "a87c05459518cd4a": "Ett meddelande väntar fortfarande på att skickas från den här enheten. Skicka eller ta bort det först.",
   "7fa8a4d836b4d075": "Den här datorn har inga länkade datorer. Länka en i Inställningar på datorn eller webben.",
-  "22e18a62399d020f": "Coordinator",
-  "2de68bff8fcb9184": "Project threads",
+  "22e18a62399d020f": "Koordinator",
+  "2de68bff8fcb9184": "Projekttrådar",
   "195408eb265c7db4": "Stäng filer",
   "5f0a36b3db7db055": "Öppna filer",
   "e24e37b097fc521a": ["Öppna i ", ["editor"]],
@@ -11789,10 +11789,10 @@
   "fc03ea4f0b8998b7": "Samma som /side",
   "1569c234ac53787a": "Starta en ny session",
   "1dababaacd5f2de7": "Pull requests är inte tillgängliga för det här projektet.",
-  "ff06b80a54cba2f7": "Remove as coordinator",
-  "7910d099fc2d65c2": "Make project coordinator",
-  "d2a1ef04cedca634": "Could not update coordinator thread",
-  "4b311a8f0dcb8f6c": "Server settings are not loaded yet.",
+  "ff06b80a54cba2f7": "Ta bort som koordinator",
+  "7910d099fc2d65c2": "Gör till projektkoordinator",
+  "d2a1ef04cedca634": "Det gick inte att uppdatera koordinatortråden",
+  "4b311a8f0dcb8f6c": "Serverinställningarna har inte lästs in än.",
   "4c363d865e9f082e": "Välj ett projekt",
   "3b9a568cd929340c": [
     [
@@ -12478,15 +12478,15 @@
   "b8a24f3edd6bceda": "Blandat. Ange instruktioner för alla valda mål.",
   "44ee1be42114cad0": ["Använd ", ["prefix"], " följt av ärendets id och en kort beskrivning."],
   "2bc57a197d6e6d26": "Lägg till instruktioner i namngivningsprompten.",
-  "ba30007427030d21": "None",
-  "5bde0b0935d97526": "Could not clear coordinator thread",
-  "b256a6555bca76fd": "Coordinator thread",
-  "236ac35642707b44": "Remove the designated coordinator thread",
-  "3a48182fd949a527": "Coordinator instructions",
-  "cb0143468ec4af43": "Overridden",
-  "1a19ad56b9cf1d78": "Delivered only to this project's designated coordinator thread.",
-  "fbda18083a6279a9": "Mixed. Enter instructions to apply to all selected targets.",
-  "0b7a117a7634b719": "Use inherited coordinator instructions",
+  "ba30007427030d21": "Ingen",
+  "5bde0b0935d97526": "Det gick inte att rensa koordinatortråden",
+  "b256a6555bca76fd": "Koordinatortråd",
+  "236ac35642707b44": "Ta bort den utsedda koordinatortråden",
+  "3a48182fd949a527": "Koordinatorinstruktioner",
+  "cb0143468ec4af43": "Åsidosatt",
+  "1a19ad56b9cf1d78": "Levereras bara till projektets utsedda koordinatortråd.",
+  "fbda18083a6279a9": "Blandat. Ange instruktioner som ska gälla för alla valda mål.",
+  "0b7a117a7634b719": "Använd ärvda koordinatorinstruktioner",
   "e476c7992bc7bd3e": "Återta databasutrymme",
   "60edca873aeab5aa": "Databaserna håller fortfarande utrymme som frigjorts av historikrensning. Kör kommandot på varje dator för att återta det. Det startar om bakgrundstjänsten. Avsluta skrivbordsappen först om den är värd för miljön.",
   "4bc26e3e2f357d11": [["size"], " GiB"],
@@ -12500,19 +12500,19 @@
   "ff4857d648aecb3d": "Anslut",
   "15c195c21d74e854": [["scope"], " i ", ["tracker"], " för ", ["project"]],
   "08cbda46f4044edb": "Inte kopplad",
-  "a471e52012f00986": "Project instructions",
-  "a62fdaf7d9637753": "Shared with every thread in this project, whatever the provider.",
-  "21402e4247a638a4": "Use inherited project instructions",
+  "a471e52012f00986": "Projektinstruktioner",
+  "a62fdaf7d9637753": "Delas med varje tråd i det här projektet, oavsett leverantör.",
+  "21402e4247a638a4": "Använd ärvda projektinstruktioner",
   "585b5bb4350c6fbc": [["size"], " · Uppdaterad ", ["updated"]],
-  "7d24a0d4e4cd0e34": "Loading file contents...",
-  "ca9af4c721bb715b": "Could not load knowledge file.",
+  "7d24a0d4e4cd0e34": "Läser in filinnehåll...",
+  "ca9af4c721bb715b": "Det gick inte att läsa in kunskapsfilen.",
   "c92c65c89f402e26": [
     ["name"],
     ": PDF-textextrahering är bara tillgänglig på webben. Ladda upp Markdown- eller textfiler på mobilen."
   ],
   "715364995eacd3a4": [["name"], " är inte en text- eller kodfil som stöds."],
   "8cc2dc4067584bf8": [["name"], " överskrider filstorleksgränsen på ", ["limit"], "."],
-  "b0c4c0579527fc66": "Could not read file.",
+  "b0c4c0579527fc66": "Det gick inte att läsa filen.",
   "ac6df4936dfeaf01": [
     ["name"],
     " hoppades över eftersom gränsen på ",
@@ -12521,33 +12521,33 @@
   ],
   "5b0493bfb9665310": [["name"], " har ett ogiltigt filnamn."],
   "3a543b7c04cf8466": ["Det gick inte att ladda upp ", ["name"], "."],
-  "e376c0573de3e5d6": "Delete knowledge file",
+  "e376c0573de3e5d6": "Ta bort kunskapsfil",
   "1d711bbf077e8f8c": ["Ta bort ", ["name"], " från projektets kunskapsfiler?"],
   "ac7e3aad050cf9a4": ["Det gick inte att ta bort ", ["name"], "."],
-  "d30cd84b7a50c357": "Knowledge files",
-  "fdba797d0e1e72c3": "Reference documents available to agents in this project.",
-  "e74e5a1a5efe339c": "Uploading...",
-  "0e70b238665d35f3": "Add files",
-  "ae0c80547371dcea": "This connection does not have permission to upload knowledge files.",
-  "2a47c6cf8886ea05": "Loading knowledge files...",
-  "c85bdba0ad1976d3": "Could not load knowledge files.",
-  "813975f820d7a156": "No knowledge files yet. Tap Add files to upload Markdown, text, or code files.",
+  "d30cd84b7a50c357": "Kunskapsfiler",
+  "fdba797d0e1e72c3": "Referensdokument tillgängliga för agenter i det här projektet.",
+  "e74e5a1a5efe339c": "Laddar upp...",
+  "0e70b238665d35f3": "Lägg till filer",
+  "ae0c80547371dcea": "Den här anslutningen har inte behörighet att ladda upp kunskapsfiler.",
+  "2a47c6cf8886ea05": "Läser in kunskapsfiler...",
+  "c85bdba0ad1976d3": "Det gick inte att läsa in kunskapsfiler.",
+  "813975f820d7a156": "Inga kunskapsfiler än. Tryck på Lägg till filer för att ladda upp Markdown-, text- eller kodfiler.",
   "d810ec7c6078968a": ["Ta bort ", ["name"]],
   "ae88b94f6ec872c9": [["count"], " av ", ["max"], " filer"],
-  "4a3be6b9dbf0f157": "Connect this machine to view and manage knowledge files.",
-  "e49dbc56e39b2cc1": "Failed to save project memory.",
-  "41c78e5f7adb11e2": "Project memory",
-  "9e5b7c3ea6669a34": "Agents in this project also read and update MEMORY.md.",
-  "90e7830a66f55298": "Loading MEMORY.md...",
-  "9fb6d0bc5d923f05": "Could not load project memory.",
-  "b2efe95749cfd852": "Add Markdown notes for MEMORY.md in this project.",
-  "7d1b07d86219196d": "MEMORY.md has not been created yet. Saving will create it.",
-  "cf467b8c04c06177": "This connection does not have permission to edit project memory.",
+  "4a3be6b9dbf0f157": "Anslut den här datorn för att visa och hantera kunskapsfiler.",
+  "e49dbc56e39b2cc1": "Det gick inte att spara projektminnet.",
+  "41c78e5f7adb11e2": "Projektminne",
+  "9e5b7c3ea6669a34": "Agenter i det här projektet läser och uppdaterar också MEMORY.md.",
+  "90e7830a66f55298": "Läser in MEMORY.md...",
+  "9fb6d0bc5d923f05": "Det gick inte att läsa in projektminnet.",
+  "b2efe95749cfd852": "Lägg till Markdown-anteckningar för MEMORY.md i det här projektet.",
+  "7d1b07d86219196d": "MEMORY.md har inte skapats än. När du sparar skapas den.",
+  "cf467b8c04c06177": "Den här anslutningen har inte behörighet att redigera projektminnet.",
   "9b937d84df95d715": ["Projektminnet överskrider UTF-8-bytegränsen på ", ["limit"], "."],
   "0030adab6dcab5b3": [["used"], " / ", ["max"], " byte"],
-  "8da2cb2319c96a81": "Discard",
-  "5b60a5794e7d70d3": "Save memory",
-  "309292ef7e06ebd6": "Connect this machine to view and edit project memory.",
+  "8da2cb2319c96a81": "Kassera",
+  "5b60a5794e7d70d3": "Spara minne",
+  "309292ef7e06ebd6": "Anslut den här datorn för att visa och redigera projektminnet.",
   "86d681e02962bb29": "Prompt",
   "386970de589b9a12": "Vad ska agenten göra varje gång?",
   "3c6e7b02cb4c62de": "Prompt",

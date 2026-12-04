@@ -1555,8 +1555,7 @@
       "count",
       "plural",
       {
-        "one": ["Checked plugins ", ["count"], " time"],
-        "other": ["Checked plugins ", ["count"], " times"]
+        "other": ["プラグインを ", ["count"], " 回確認しました"]
       }
     ]
   ],
@@ -1565,8 +1564,7 @@
       "count",
       "plural",
       {
-        "one": ["Tried to check plugins ", ["count"], " time"],
-        "other": ["Tried to check plugins ", ["count"], " times"]
+        "other": ["プラグインを ", ["count"], " 回確認しようとしました"]
       }
     ]
   ],
@@ -1575,8 +1573,7 @@
       "count",
       "plural",
       {
-        "one": ["Wrote a plugin ", ["count"], " time"],
-        "other": ["Wrote a plugin ", ["count"], " times"]
+        "other": ["プラグインを ", ["count"], " 回書き込みました"]
       }
     ]
   ],
@@ -1585,8 +1582,7 @@
       "count",
       "plural",
       {
-        "one": ["Tried to write a plugin ", ["count"], " time"],
-        "other": ["Tried to write a plugin ", ["count"], " times"]
+        "other": ["プラグインを ", ["count"], " 回書き込もうとしました"]
       }
     ]
   ],
@@ -1595,8 +1591,7 @@
       "count",
       "plural",
       {
-        "one": ["Checked bots ", ["count"], " time"],
-        "other": ["Checked bots ", ["count"], " times"]
+        "other": ["ボットを ", ["count"], " 回確認しました"]
       }
     ]
   ],
@@ -1605,8 +1600,7 @@
       "count",
       "plural",
       {
-        "one": ["Tried to check bots ", ["count"], " time"],
-        "other": ["Tried to check bots ", ["count"], " times"]
+        "other": ["ボットの確認を ", ["count"], " 回試みました"]
       }
     ]
   ],
@@ -1615,8 +1609,7 @@
       "count",
       "plural",
       {
-        "one": ["Updated a bot ", ["count"], " time"],
-        "other": ["Updated a bot ", ["count"], " times"]
+        "other": ["ボットを ", ["count"], " 回更新しました"]
       }
     ]
   ],
@@ -1625,8 +1618,7 @@
       "count",
       "plural",
       {
-        "one": ["Tried to update a bot ", ["count"], " time"],
-        "other": ["Tried to update a bot ", ["count"], " times"]
+        "other": ["ボットの更新を ", ["count"], " 回試みました"]
       }
     ]
   ],
@@ -5017,12 +5009,12 @@
       "status",
       "select",
       {
-        "completed": "Read plugins",
-        "declined": "Declined to read plugins",
-        "failed": "Failed to read plugins",
-        "inProgress": "Reading plugins",
-        "other": "Reading plugins",
-        "stopped": "Stopped reading plugins"
+        "inProgress": "プラグインを読み取っています",
+        "completed": "プラグインを読み取りました",
+        "failed": "プラグインを読み取れませんでした",
+        "declined": "プラグインの読み取りは拒否されました",
+        "stopped": "プラグインの読み取りを中止しました",
+        "other": "プラグインを読み取っています"
       }
     ]
   ],
@@ -5031,12 +5023,12 @@
       "status",
       "select",
       {
-        "completed": "Wrote a plugin",
-        "declined": "Declined to write a plugin",
-        "failed": "Failed to write a plugin",
-        "inProgress": "Writing a plugin",
-        "other": "Writing a plugin",
-        "stopped": "Stopped writing a plugin"
+        "inProgress": "プラグインを書き込んでいます",
+        "completed": "プラグインを書き込みました",
+        "failed": "プラグインを書き込めませんでした",
+        "declined": "プラグインの書き込みは拒否されました",
+        "stopped": "プラグインの書き込みを中止しました",
+        "other": "プラグインを書き込んでいます"
       }
     ]
   ],
@@ -5589,7 +5581,7 @@
   "5d4dcc8a1fbee6bf": "プレビュー",
   "11d80d67a8861a8c": "ベータ",
   "72204cfcf2944f48": "稼働中のコーディング環境を操作するモバイルコントロール",
-  "d6f8e92a3e4417b6": "T3ther, Threads",
+  "d6f8e92a3e4417b6": "T3ther、スレッド",
   "fef8fba3d31d6e90": [["name"], " のアップロードを再試行"],
   "c487d01b5d9e8bf4": [["name"], " をアップロード中、", ["percent"], "%"],
   "6958c12e7c5bf16f": "再試行",
@@ -7459,11 +7451,11 @@
   "d9923c1b9b9b32f5": "移動",
   "ecda9fcf706022e0": "プロジェクトを追加して移動",
   "b32c7529737314e1": "プロジェクトをクローン",
-  "e6a5bc95a3a456dc": "Project not found",
-  "62f731a6aa16c5cd": "This project could not be found in your connected environments.",
-  "c9afa67628a4bde1": "Threads started in this project show up here by status.",
-  "d1def024f139f121": "Ready for review",
-  "26ea1bc60a71e117": "Waiting on you",
+  "e6a5bc95a3a456dc": "プロジェクトが見つかりません",
+  "62f731a6aa16c5cd": "接続されている環境でこのプロジェクトが見つかりませんでした。",
+  "c9afa67628a4bde1": "このプロジェクトで開始されたスレッドがステータス別に表示されます。",
+  "d1def024f139f121": "レビュー準備完了",
+  "26ea1bc60a71e117": "確認待ち",
   "7fbd7ddab3647afc": [["app"], " に ", ["owner"], " へのアクセスを許可"],
   "2705d52ee06ccf36": [
     "そこにはインストールされていないため、",
@@ -9136,12 +9128,12 @@
   "ce60d0ef054940d7": "webhook",
   "820956969bef9b61": "プロジェクト",
   "e893a8622cbc024f": "概要",
-  "dd9c2f6d86913b7e": "project instructions",
-  "677fca10dcd41a96": "instructions",
-  "e2e81c75d9270baa": "project memory",
-  "9e09d40ef2078af9": "memory",
-  "4f91038aabfc9534": "knowledge files",
-  "36cdafb199722c2b": "knowledge",
+  "dd9c2f6d86913b7e": "プロジェクト指示",
+  "677fca10dcd41a96": "指示",
+  "e2e81c75d9270baa": "プロジェクトメモリ",
+  "9e09d40ef2078af9": "メモリ",
+  "4f91038aabfc9534": "ナレッジファイル",
+  "36cdafb199722c2b": "ナレッジ",
   "92163b55f329fb76": "チェックアウト",
   "f415917ac79f4005": "プロジェクトを削除",
   "14667782b208ab22": "ピン留め",
@@ -9409,8 +9401,8 @@
       }
     ]
   ],
-  "4d0540d4693f0d14": "Browse project threads by status",
-  "7080158a5308bbb1": "Open coordinator",
+  "4d0540d4693f0d14": "プロジェクトのスレッドをステータス別に表示",
+  "7080158a5308bbb1": "コーディネーターを開く",
   "8ba15fd303692673": "プロジェクト名を保存",
   "5e8486b4fd70d886": "整理",
   "afe1ac560807e2bf": "ピン留め",
@@ -10992,8 +10984,8 @@
   "f174b5d3c91658f9": "スレッドは会話とコードごと移動します。プッシュしていないコミットや未コミットの変更も含まれます。このコピーは読み取り専用になります。",
   "a87c05459518cd4a": "このデバイスに送信待ちのメッセージがあります。先に送信するか破棄してください。",
   "7fa8a4d836b4d075": "このマシンにはリンクされたマシンがありません。デスクトップまたは Web の設定でリンクしてください。",
-  "22e18a62399d020f": "Coordinator",
-  "2de68bff8fcb9184": "Project threads",
+  "22e18a62399d020f": "コーディネーター",
+  "2de68bff8fcb9184": "プロジェクトスレッド",
   "195408eb265c7db4": "ファイルを閉じる",
   "5f0a36b3db7db055": "ファイルを開く",
   "e24e37b097fc521a": [["editor"], " で開く"],
@@ -11226,10 +11218,10 @@
   "fc03ea4f0b8998b7": "/side と同じ",
   "1569c234ac53787a": "新しいセッションを開始",
   "1dababaacd5f2de7": "このプロジェクトではプルリクエストを利用できません。",
-  "ff06b80a54cba2f7": "Remove as coordinator",
-  "7910d099fc2d65c2": "Make project coordinator",
-  "d2a1ef04cedca634": "Could not update coordinator thread",
-  "4b311a8f0dcb8f6c": "Server settings are not loaded yet.",
+  "ff06b80a54cba2f7": "コーディネーターを解除",
+  "7910d099fc2d65c2": "プロジェクトコーディネーターにする",
+  "d2a1ef04cedca634": "コーディネータースレッドを更新できませんでした",
+  "4b311a8f0dcb8f6c": "サーバー設定はまだ読み込まれていません。",
   "4c363d865e9f082e": "プロジェクトを選択",
   "3b9a568cd929340c": [
     [
@@ -11897,15 +11889,15 @@
   "b8a24f3edd6bceda": "混在しています。選択したすべての対象に向けた指示を入力してください。",
   "44ee1be42114cad0": [["prefix"], " の後に Issue ID と短い説明を続けてください。"],
   "2bc57a197d6e6d26": "命名用のプロンプトに指示を追加します。",
-  "ba30007427030d21": "None",
-  "5bde0b0935d97526": "Could not clear coordinator thread",
-  "b256a6555bca76fd": "Coordinator thread",
-  "236ac35642707b44": "Remove the designated coordinator thread",
-  "3a48182fd949a527": "Coordinator instructions",
-  "cb0143468ec4af43": "Overridden",
-  "1a19ad56b9cf1d78": "Delivered only to this project's designated coordinator thread.",
-  "fbda18083a6279a9": "Mixed. Enter instructions to apply to all selected targets.",
-  "0b7a117a7634b719": "Use inherited coordinator instructions",
+  "ba30007427030d21": "なし",
+  "5bde0b0935d97526": "コーディネータースレッドを解除できませんでした",
+  "b256a6555bca76fd": "コーディネータースレッド",
+  "236ac35642707b44": "指定されたコーディネータースレッドを解除",
+  "3a48182fd949a527": "コーディネーターの指示",
+  "cb0143468ec4af43": "上書き済み",
+  "1a19ad56b9cf1d78": "このプロジェクトの指定されたコーディネータースレッドにのみ渡されます。",
+  "fbda18083a6279a9": "混在しています。選択したすべての対象に適用する指示を入力してください。",
+  "0b7a117a7634b719": "継承されたコーディネーターの指示を使用",
   "e476c7992bc7bd3e": "データベースの領域を回収",
   "60edca873aeab5aa": "これらのデータベースには、履歴のクリーンアップで解放された領域がまだ残っています。各マシンでコマンドを実行して回収してください。バックグラウンドサービスが再起動します。デスクトップアプリが環境をホストしている場合は、先にアプリを終了してください。",
   "4bc26e3e2f357d11": [["size"], " GiB"],
@@ -11919,19 +11911,19 @@
   "ff4857d648aecb3d": "接続",
   "15c195c21d74e854": [["project"], " の ", ["tracker"], " ", ["scope"]],
   "08cbda46f4044edb": "未バインド",
-  "a471e52012f00986": "Project instructions",
-  "a62fdaf7d9637753": "Shared with every thread in this project, whatever the provider.",
-  "21402e4247a638a4": "Use inherited project instructions",
+  "a471e52012f00986": "プロジェクトの指示",
+  "a62fdaf7d9637753": "プロバイダーに関係なく、このプロジェクトのすべてのスレッドで共有されます。",
+  "21402e4247a638a4": "継承されたプロジェクトの指示を使用",
   "585b5bb4350c6fbc": [["size"], " · 更新日時 ", ["updated"]],
-  "7d24a0d4e4cd0e34": "Loading file contents...",
-  "ca9af4c721bb715b": "Could not load knowledge file.",
+  "7d24a0d4e4cd0e34": "ファイルの内容を読み込み中...",
+  "ca9af4c721bb715b": "ナレッジファイルを読み込めませんでした。",
   "c92c65c89f402e26": [
     ["name"],
     ": PDF テキスト抽出は Web 版でのみ利用できます。モバイルでは Markdown またはテキストファイルをアップロードしてください。"
   ],
   "715364995eacd3a4": [["name"], " は対応しているテキストまたはコードファイルではありません。"],
   "8cc2dc4067584bf8": [["name"], " はファイルサイズの上限（", ["limit"], "）を超えています。"],
-  "b0c4c0579527fc66": "Could not read file.",
+  "b0c4c0579527fc66": "ファイルを読み取れませんでした。",
   "ac6df4936dfeaf01": [
     "ナレッジファイルの上限（",
     ["max"],
@@ -11941,33 +11933,33 @@
   ],
   "5b0493bfb9665310": [["name"], " のファイル名が無効です。"],
   "3a543b7c04cf8466": [["name"], " のアップロードに失敗しました。"],
-  "e376c0573de3e5d6": "Delete knowledge file",
+  "e376c0573de3e5d6": "ナレッジファイルを削除",
   "1d711bbf077e8f8c": [["name"], " をこのプロジェクトのナレッジファイルから削除しますか？"],
   "ac7e3aad050cf9a4": [["name"], " の削除に失敗しました。"],
-  "d30cd84b7a50c357": "Knowledge files",
-  "fdba797d0e1e72c3": "Reference documents available to agents in this project.",
-  "e74e5a1a5efe339c": "Uploading...",
-  "0e70b238665d35f3": "Add files",
-  "ae0c80547371dcea": "This connection does not have permission to upload knowledge files.",
-  "2a47c6cf8886ea05": "Loading knowledge files...",
-  "c85bdba0ad1976d3": "Could not load knowledge files.",
-  "813975f820d7a156": "No knowledge files yet. Tap Add files to upload Markdown, text, or code files.",
+  "d30cd84b7a50c357": "ナレッジファイル",
+  "fdba797d0e1e72c3": "このプロジェクトのエージェントが参照できるドキュメントです。",
+  "e74e5a1a5efe339c": "アップロード中...",
+  "0e70b238665d35f3": "ファイルを追加",
+  "ae0c80547371dcea": "この接続にはナレッジファイルをアップロードする権限がありません。",
+  "2a47c6cf8886ea05": "ナレッジファイルを読み込み中...",
+  "c85bdba0ad1976d3": "ナレッジファイルを読み込めませんでした。",
+  "813975f820d7a156": "まだナレッジファイルがありません。「ファイルを追加」をタップして Markdown、テキスト、またはコードファイルをアップロードしてください。",
   "d810ec7c6078968a": [["name"], " を削除"],
   "ae88b94f6ec872c9": [["count"], " / ", ["max"], " ファイル"],
-  "4a3be6b9dbf0f157": "Connect this machine to view and manage knowledge files.",
-  "e49dbc56e39b2cc1": "Failed to save project memory.",
-  "41c78e5f7adb11e2": "Project memory",
-  "9e5b7c3ea6669a34": "Agents in this project also read and update MEMORY.md.",
-  "90e7830a66f55298": "Loading MEMORY.md...",
-  "9fb6d0bc5d923f05": "Could not load project memory.",
-  "b2efe95749cfd852": "Add Markdown notes for MEMORY.md in this project.",
-  "7d1b07d86219196d": "MEMORY.md has not been created yet. Saving will create it.",
-  "cf467b8c04c06177": "This connection does not have permission to edit project memory.",
+  "4a3be6b9dbf0f157": "ナレッジファイルを表示・管理するにはこのマシンに接続してください。",
+  "e49dbc56e39b2cc1": "プロジェクトメモリを保存できませんでした。",
+  "41c78e5f7adb11e2": "プロジェクトメモリ",
+  "9e5b7c3ea6669a34": "このプロジェクトのエージェントも MEMORY.md を読み書きします。",
+  "90e7830a66f55298": "MEMORY.md を読み込み中...",
+  "9fb6d0bc5d923f05": "プロジェクトメモリを読み込めませんでした。",
+  "b2efe95749cfd852": "このプロジェクトの MEMORY.md に Markdown メモを追加してください。",
+  "7d1b07d86219196d": "MEMORY.md はまだ作成されていません。保存すると作成されます。",
+  "cf467b8c04c06177": "この接続にはプロジェクトメモリを編集する権限がありません。",
   "9b937d84df95d715": ["プロジェクトメモリが UTF-8 バイト上限（", ["limit"], "）を超えています。"],
   "0030adab6dcab5b3": [["used"], " / ", ["max"], " バイト"],
-  "8da2cb2319c96a81": "Discard",
-  "5b60a5794e7d70d3": "Save memory",
-  "309292ef7e06ebd6": "Connect this machine to view and edit project memory.",
+  "8da2cb2319c96a81": "破棄",
+  "5b60a5794e7d70d3": "メモリを保存",
+  "309292ef7e06ebd6": "プロジェクトメモリを表示・編集するにはこのマシンに接続してください。",
   "86d681e02962bb29": "プロンプト",
   "386970de589b9a12": "実行のたびにエージェントに何をさせますか？",
   "3c6e7b02cb4c62de": "プロンプト",
