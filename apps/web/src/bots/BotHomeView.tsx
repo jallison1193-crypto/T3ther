@@ -208,7 +208,7 @@ export function BotHomeView({
             environmentId,
             input: {
               projectId,
-              prompt: gt("Do your goal now."),
+              prompt: gt("Start a run: do the task in your instructions."),
               ...(effectiveModel.selection === null
                 ? {}
                 : { fallbackModelSelection: effectiveModel.selection }),

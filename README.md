@@ -1,20 +1,13 @@
-<!--
-  DRAFT for the first alpha. Not published. Screenshot and GIF slots are marked SHOT-n;
-  the shot list is in docs/fork/PLAN.md, "Going public".
--->
-
-<!-- SHOT-0: T3ther banner (name and its own icon; no T3 logo or wordmark). Suggested path: .github/readme/banner.png -->
-
 <h1 align="center">T3ther</h1>
 
-<p align="center">Run all your coding agents from one place, then let them handle projects, everyday work and scheduled jobs.</p>
+<p align="center">Projects like Claude Code, orchestration like T3 Code, agents that work as a team, and bots like Grok's. One app, any agent.</p>
 
 > [!WARNING]
 > **Alpha.** One person has tested this, on Windows only. The fork's own features have not been checked on macOS, Linux or iOS. Expect rough edges, and keep backups of anything a bot or agent can touch.
 
 T3ther is an independent fork of [T3 Code](https://github.com/pingdotgg/t3code). It is not affiliated with, endorsed by or maintained by T3 Tools, Inc. Please don't ask the T3 Code team for help with T3ther.
 
-<!-- SHOT-1 (hero): project home with the coordinator on the left and a launched thread open beside it. Suggested path: .github/readme/hero.png -->
+<p align="center"><img src="./.github/readme/t3ther-coordinator.webp" width="900" alt="A project coordinator in T3ther saving a plan and launching two threads" /></p>
 
 ## What T3ther adds
 
@@ -29,14 +22,14 @@ Everything in T3 Code still works: your own agent subscriptions, every provider 
 - **Suggested threads.** An agent can propose follow-up threads; you start one with a click.
 - An optional **projects-first sidebar** with a **Needs you** section for anything waiting on you, across every project.
 
+<p align="center"><img src="./.github/readme/t3ther-threads-board.webp" width="900" alt="The Threads board grouping a project's threads by state" /></p>
+
 ### Work mode
 
 - Switch to **Work** for writing, research and planning. It hides diffs, terminals and branch controls. Your threads and projects stay the same in both modes.
 - **All / Code / Work / Bots** tabs in the sidebar.
 - **Thread folders** you name yourself, such as "Taxes" or "Client work".
 - A **Library** of the pages and files your threads made, for everything or one project at a time. Pin, rename, or ask the source thread for changes.
-
-<!-- SHOT-2: Work mode sidebar with the All / Code / Work / Bots tabs, a thread folder and the Library open. -->
 
 ### Plugins
 
@@ -48,7 +41,7 @@ Ask any agent for a change, such as "make the sidebar denser" or "add a Pomodoro
 - Repo plugins in a project's `.t3/plugins/` stay off until you turn them on.
 - Settings > Plugins has a switch that turns all plugins off.
 
-<!-- SHOT-3 (GIF): ask an agent for a Pomodoro panel, approve the install card, the panel opens in the right sidebar. -->
+<p align="center"><img src="./.github/readme/t3ther-plugin-panel.webp" width="900" alt="A Pomodoro timer plugin open in the right panel beside a thread" /></p>
 
 [Plugins guide](./docs/user/plugins.md)
 
@@ -63,7 +56,7 @@ A bot is a named agent with a goal, a model, memory and triggers (a schedule or 
 - Bots run on **Claude, Codex, Antigravity and Grok**. Other providers are blocked unless you pick the clearly marked "Provider's own approvals (less safe)" option for that bot.
 - Turn all bots off in **Settings > Bots**.
 
-<!-- SHOT-4: a bot page with its runs list, and an approval card waiting in Needs you. -->
+<p align="center"><img src="./.github/readme/t3ther-bot.webp" width="900" alt="A bot run waiting in Needs you while the safety gate holds a web fetch for approval" /></p>
 
 [Bots guide](./docs/user/bots.md)
 
@@ -74,8 +67,6 @@ A bot is a named agent with a goal, a model, memory and triggers (a schedule or 
 - An opt-in **Windows Desktop plugin** lets bots see open windows. Each click or keystroke needs your approval.
 
 These are desktop only, and only checked on Windows so far.
-
-<!-- SHOT-5: companion window (medium) beside another app, with the take-back notice at the top of the screen. -->
 
 ### Languages
 
