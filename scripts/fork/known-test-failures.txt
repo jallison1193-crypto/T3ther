@@ -74,3 +74,6 @@ renderCliShim > runs an installed app's server directly
 renderCliShim > tells the CLI it runs from the mounted AppImage
 selects the native adapter without needing a portal or GNOME extension
 waits for the restored T3 window to map instead of polling
+
+# Browser test that fails on plain upstream eddb1474e9f on this machine too (expected 301 to be <= 201; checked 2026-12-05).
+keeps an upward drag whose anchor unmounts on a window shift
