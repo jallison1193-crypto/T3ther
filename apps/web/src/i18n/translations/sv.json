@@ -6076,7 +6076,7 @@
   "897448fff5f2b568": "Kunde inte ta bort boten",
   "e6461a9179f9980a": "Botar är avstängda",
   "5c1cdc388a37aed1": "Boten är pausad",
-  "75765670439b1d3b": "Uppfyll ditt mål nu.",
+  "671b6c7c8cab717b": "Starta en körning: gör uppgiften i dina instruktioner.",
   "de2a343687a03c7b": "Kunde inte starta körningen",
   "18cbbfcdac8c0c40": "Botinställningar",
   "8e922e5211799412": ["Åtgärder för ", ["title"]],
@@ -6293,8 +6293,8 @@
   "71ef516a6e88d519": "Kunde inte läsa in DPoP-bevisnyckeln.",
   "3f9563182b529c14": "Kunde inte signera DPoP-beviset.",
   "ff1dd4ea3170126c": "Kunde inte kontrollera om reläklienten är tillgänglig.",
-  "a70625f38285bc8f": [
-    "T3 Code kan inte installera reläklienten automatiskt på ",
+  "b88e59a40ca59b4b": [
+    "T3ther kan inte installera reläklienten automatiskt på ",
     ["platform"],
     "-",
     ["arch"],
@@ -6662,7 +6662,7 @@
   "571ffaa4bc0b1432": "Ny tråd utan projekt",
   "22bce906cfb793b2": "Ny bot",
   "9a9813c9ac981d18": "Triagera ett ärende",
-  "e11e974339bb75ad": "En agent undersöker ett problem i T3 Code och hjälper till att skapa ett ärende",
+  "acd90bce2ac42308": "En agent undersöker ett problem i T3ther och hjälper till att skapa ett ärende",
   "f6386ab1adfc0f0a": "Sök i aktuell tråd",
   "0a11016604287688": "Sök på sidan i webbläsaren",
   "1e4799a24780496c": "Kopiera promptlänk",
@@ -6686,7 +6686,7 @@
   "5e80a98bcdfca4b7": "Öppna WSL-mapp",
   "62b66356b58cb841": "Öppna pull requests",
   "6e63446be265174c": "Öppna ärenden",
-  "c239ef746faef305": "Använd T3 Code i en annan app (MCP)",
+  "68f3240bd548fb8b": "Använd T3ther i en annan app (MCP)",
   "c4a57796810f295b": "Öppna arbetsflöden",
   "cb786d50180baabf": "Öppna användning",
   "f39279aa556e7041": "Öppna Bibliotek",
@@ -6920,9 +6920,9 @@
   "a91dd8bf0432d8e7": "Redigera snooze-alternativ",
   "8637f52504a3e1d3": "Snooza",
   "37f1cbba3275d771": "Den här installationen använder rätt arkitektur.",
-  "0a9ab095e055f9f1": "Den här Macen har Apple Silicon, men T3 Code kör fortfarande Intel-versionen under Rosetta. Ladda ned den tillgängliga uppdateringen för att byta till den inbyggda Apple Silicon-versionen.",
-  "f7fa423b8e364a86": "Den här Macen har Apple Silicon, men T3 Code kör fortfarande Intel-versionen under Rosetta. Starta om för att installera den nedladdade Apple Silicon-versionen.",
-  "8f474b265b1c1c18": "Den här Macen har Apple Silicon, men T3 Code kör fortfarande Intel-versionen under Rosetta. Nästa appuppdatering ersätter den med den inbyggda Apple Silicon-versionen.",
+  "d11316bd09099119": "Den här Macen har Apple Silicon, men T3ther kör fortfarande Intel-versionen under Rosetta. Ladda ned den tillgängliga uppdateringen för att byta till den inbyggda Apple Silicon-versionen.",
+  "f5e2c6887d2bc738": "Den här Macen har Apple Silicon, men T3ther kör fortfarande Intel-versionen under Rosetta. Starta om för att installera den nedladdade Apple Silicon-versionen.",
+  "33c0d1bff73e86ac": "Den här Macen har Apple Silicon, men T3ther kör fortfarande Intel-versionen under Rosetta. Nästa appuppdatering ersätter den med den inbyggda Apple Silicon-versionen.",
   "58403ab5a809153d": [
     "Uppdateringen ",
     ["version"],
@@ -6959,12 +6959,12 @@
   "da7dbb06eb0521bc": "Uppdaterad",
   "1d45e88138b4a837": "Uppdatering redo att laddas ned",
   "f44a122983fb1952": "Uppdatering redo att installeras",
-  "3ac5c5f3a546423a": [
+  "c7f040eaf2a62c62": [
     "Installera uppdateringen ",
     ["version"],
-    " och starta om T3 Code?\n\nPågående uppgifter avbryts. Se till att du är redo innan du fortsätter."
+    " och starta om T3ther?\n\nPågående uppgifter avbryts. Se till att du är redo innan du fortsätter."
   ],
-  "3675d866837f3ca0": "Installera uppdateringen och starta om T3 Code?\n\nPågående uppgifter avbryts. Se till att du är redo innan du fortsätter.",
+  "a9cefba5cb8794df": "Installera uppdateringen och starta om T3ther?\n\nPågående uppgifter avbryts. Se till att du är redo innan du fortsätter.",
   "592fa6b64e637926": "Automatiska uppdateringar är inte tillgängliga i den här versionen.",
   "21f3082feec7a4a3": "Uppdateringar är inte tillgängliga",
   "785d723afe13e35d": "Sök efter uppdateringar",
@@ -7837,7 +7837,7 @@
   "d71dae2d1974f886": ["Tryck på ", ["shortcut"], " igen för att avsluta"],
   "95edd468c7119d8f": "Kunde inte öppna vyn igen",
   "158a785cabe10dda": "Arbetsytepanel",
-  "bd64f274f3a7c225": "Webbläsarförhandsvisningar finns bara i skrivbordsappen T3 Code.",
+  "0e08217437f7e5e2": "Webbläsarförhandsvisningar finns bara i skrivbordsappen T3ther.",
   "0391227db64b87f9": "Terminalytor finns bara i en projekttråd.",
   "102c7f0fb471514a": "Filer är bara tillgängliga när ett projekt är öppet.",
   "f50dec606ae09c8d": "Diff är bara tillgänglig för servertrådar i Git-repon.",
@@ -8841,7 +8841,7 @@
   "d13cfe60eca8e859": ["Skapade ", ["name"], " utan en första commit"],
   "9415847bb6dca558": [["error"], " Projektet finns i ", ["path"], "."],
   "6d9a543832f6486a": [["error"], " Det visas i sidofältet när den här klienten har kommit ikapp."],
-  "d2c9a067a5175e4c": "T3 Code kunde inte lägga till projektet.",
+  "00d720892deb4c8c": "T3ther kunde inte lägga till projektet.",
   "fb68ae7ea4686b5e": "Anslut den valda miljön och försök igen.",
   "12c17fc60b42a941": ["Anslut ", ["environment"], " och försök igen."],
   "03a98c96b3759e56": [["title"], " i den aktuella miljön"],
@@ -8880,7 +8880,7 @@
     ["command"],
     " i en terminal på den datorn i stället."
   ],
-  "540d71acaee1e158": "T3 Code kunde inte öppna en ny tråd.",
+  "fb58a222fc5f7cdc": "T3ther kunde inte öppna en ny tråd.",
   "6e01e12de3f3f856": "Den här datorn kan inte starta trådar utan ett projekt.",
   "2154e532c4f5d9e7": "Startar felsökning…",
   "73a5d7d37a9886ae": "Trådåtgärder är inte tillgängliga",
@@ -9109,7 +9109,7 @@
   "32f0bf2767460473": "Läs in appen igen",
   "e1ee7933d7e81c9e": "Felrapport",
   "886648d451e3a22e": "Förhandsvisning finns bara i skrivbordsappen",
-  "5941315e5a7107f4": "Öppna T3 Code i skrivbordsappen för att använda förhandsvisningen i appen.",
+  "f46e574aa021f360": "Öppna T3ther i skrivbordsappen för att använda förhandsvisningen i appen.",
   "ea57f4b5a0a6b25f": [
     [
       "mode",
@@ -9282,8 +9282,8 @@
   ],
   "c54cc9c75db9dc58": "Godkänn bara en inloggning som du själv precis har startat.",
   "e9f4b93c4ec30453": "Inloggningskod",
-  "33194f3e1b80f838": [
-    "Hämta en från Använd T3 Code i en annan app (MCP), Inställningar → Delning och åtkomst eller",
+  "5bbdc55493b12931": [
+    "Hämta en från Använd T3ther i en annan app (MCP), Inställningar → Delning och åtkomst eller",
     " ",
     {
       "t": "code",
@@ -10556,7 +10556,7 @@
   "0a390286be34ef82": "Sparar",
   "aa48b4d278b7fae5": "Redigeras i inmatningsfältet",
   "49414ffb9aed57ab": "Ta bort från kön",
-  "de5c52c3f47ff209": "Skickat av T3 Code",
+  "792119107f4171c8": "Skickat av T3ther",
   "ded43a280aed9f20": "Öppna tråd",
   "7635dd64bbbe10ec": "Öppna automatisering",
   "6f0e108a57a89d78": "Pull requests är inte tillgängliga",
@@ -11311,7 +11311,7 @@
   "75cdbffdefbbae3a": "Ultrasnabbt läge på",
   "79c3a186139f8c86": "Snabbläge på",
   "a772b49a38a3db40": "Vad gick fel?",
-  "0cb5a221e9e13a4e": "Agenten läser T3 Codes loggar och källkod här och frågar innan den tillämpar en åtgärd eller publicerar något.",
+  "4c08a282c53a5117": "Agenten läser T3thers loggar och källkod här och frågar innan den tillämpar en åtgärd eller publicerar något.",
   "b29e1856c4aab31f": "Den här datorn",
   "275a97b4af3c6482": "Kopiera kommando, för en terminal",
   "e7588632064e0364": "Kopierat",
@@ -12000,14 +12000,14 @@
   "cc1b93a186ef9ecd": "Validerar den körbara filen",
   "3d8d39f959fa89d0": "Aktiverar installationen",
   "3b60fb128c3c1e17": "Installera reläklienten?",
-  "cf6558acffa20924": "T3 Code förbereder den här miljön för säker åtkomst via T3 Connect.",
-  "c9916e8ceda11dc2": "T3 Code behöver reläklienten för att göra den här miljön tillgänglig via T3 Connect.",
+  "96e3f95a28295519": "T3ther förbereder den här miljön för säker åtkomst via T3 Connect.",
+  "03d143f4422378bf": "T3ther behöver reläklienten för att göra den här miljön tillgänglig via T3 Connect.",
   "6ea64dac7a097177": [["step"], " av ", ["total"]],
   "8ad71d41ce8a808e": "Förlopp för installationen av reläklienten",
-  "2eadb8e0944eeee6": "Håll T3 Code öppet medan reläklienten installeras.",
+  "93f5fe488cd88547": "Håll T3ther öppet medan reläklienten installeras.",
   "0932e0330e2f409d": "Hanterad reläklient",
-  "09e245b0d699fee4": [
-    "T3 Code laddar ned och installerar version",
+  "8442c8aa37b58df7": [
+    "T3ther laddar ned och installerar version",
     " ",
     {
       "i": 1,
@@ -12070,7 +12070,7 @@
   "be40f211fbbc30c2": "SSH-verifieringsfrågan misslyckades.",
   "525b4957642458df": "Den här SSH-verifieringsfrågan har gått ut. Försök ansluta igen.",
   "f76ea65218a25f9f": "SSH-verifiering krävs",
-  "cfbb06329c48922a": [
+  "8c9a1da794c74e04": [
     "Ange lösenordet eller verifieringskoden som krävs av",
     " ",
     {
@@ -12081,7 +12081,7 @@
         "v": "v"
       }
     },
-    ". T3 Code skickar ditt svar till den lokala SSH-processen och behåller det i minnet för att återanvända det för den här värden. T3 Code skriver det inte till disk."
+    ". T3ther skickar ditt svar till den lokala SSH-processen och behåller det i minnet för att återanvända det för den här värden. T3ther skriver det inte till disk."
   ],
   "1c26f62937f27d39": "SSH-nycklar kan ersätta ett lösenord, men servern kan fortfarande kräva en verifieringskod.",
   "542ef10ed251b050": "Vikkommandot fick timeout.",
@@ -13193,7 +13193,7 @@
   "4c55f95d7bf70897": "Kunde inte läsa inställningarna",
   "a88b5d1676f9a308": "Ansluter fortfarande",
   "a57764994115b134": "Dina sparade inställningar kunde inte läsas in.",
-  "ea18b97c64846a15": "T3 Code kunde inte bekräfta den här arbetsytan.",
+  "daa519abf396cc28": "T3ther kunde inte bekräfta den här arbetsytan.",
   "cc423ba542c74378": "Läs in igen",
   "d3552539c76d387a": "Sökgränsen nåddes. Vissa projekt eller konversationer kan saknas.",
   "27e2c59b9e59f246": "Den här anslutningen kan inte importera projekt eller trådhistorik.",
@@ -13327,7 +13327,7 @@
     ]
   ],
   "e91952ce5869d80c": "nu",
-  "edf393ff951b533a": "Välkommen till T3 Code",
+  "f99ed9c899297ae4": "Välkommen till T3ther",
   "85e54785ad23f0a9": [
     "Konfigurerar",
     " ",
@@ -13522,7 +13522,7 @@
   ],
   "ea8745cfdf25286d": "Rensa cookies",
   "2f7b5572591cd41e": "Rensa cache",
-  "08f60905277199d4": "Förhandsvisning finns bara i skrivbordsappen T3 Code.",
+  "5e54f0cafebc12b7": "Förhandsvisning finns bara i skrivbordsappen T3ther.",
   "4c3c081c81a78125": "Parkoppla den här klienten igen med förhandsvisningsåtkomst för att styra webbläsarförhandsvisningar.",
   "62b5ae473fdf126c": ["Ta bort ", ["url"], " från historiken"],
   "88520f583bd9918c": "Dölj detaljer",
@@ -13591,7 +13591,7 @@
   "b0a1af4e89b4e8f3": "Kunde inte fånga det valda elementet",
   "41ac21fdaa637d6d": "Anteckningen behölls utan skärmbilden.",
   "9549a160004549ab": "Sidan lästes inte in. Välj är inte tillgängligt förrän sidan har renderats",
-  "770d6036de8dbcb7": "Den här fliken är öppen i skrivbordsappen T3 Code.",
+  "cb44450d78faba48": "Den här fliken är öppen i skrivbordsappen T3ther.",
   "f106196e1bc1a00a": "Det gick inte att bryta ut förhandsvisningen",
   "0e3e43dd1a4b9723": "Svävande webbläsarförhandsvisning",
   "8e68e7854bab1b9f": "Stäng utbruten förhandsvisning",
@@ -13679,6 +13679,20 @@
   "5765f408ae142259": "Skaffa T3 Code",
   "d2e48075c05360e5": "Kom ihåg mitt val",
   "c677c4eeee78cf78": "Den här prompten hade dolda tecken och kan vara skadlig",
+  "21797dc6640b7c62": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["T3ther tog bort ", ["count"], " dolt tecken. Läs prompten innan du skickar den."],
+        "other": [
+          "T3ther tog bort ",
+          ["count"],
+          " dolda tecken. Läs prompten innan du skickar den."
+        ]
+      }
+    ]
+  ],
   "19abc2b1ac4dbf6e": "Prompt tillagd från en länk",
   "eaf174bab9eb655f": "Läs den innan du skickar.",
   "41fe38af8bdc565f": "Den länkade prompten är redo",
@@ -16141,8 +16155,8 @@
   "cd5e05a529847cb4": "Kunde inte öppna Systeminställningar. Försök med Tillåt igen.",
   "47fc369e9a4a7dd4": "Full skivåtkomst",
   "a7d90441942c4c42": ["Läs cookies från ", ["browser"], " för den här importen."],
-  "77251d338cdf52b3": "Åtkomst krävs fortfarande. Avsluta och öppna T3 Code igen om du precis tillät det, och försök sedan importera igen.",
-  "21e392c4f60f319d": "Om åtkomsten inte uppdateras efter att du har tillåtit den, avsluta och öppna T3 Code igen och försök sedan importera igen.",
+  "706b5aa4528783d9": "Åtkomst krävs fortfarande. Avsluta och öppna T3ther igen om du precis tillät det, och försök sedan importera igen.",
+  "40f796a42ac29f3e": "Om åtkomsten inte uppdateras efter att du har tillåtit den, avsluta och öppna T3ther igen och försök sedan importera igen.",
   "e4955b221bd7c8ed": "Du har nått gränsen för profiler. Välj en befintlig profil att importera till.",
   "85ad4f28189b521f": "Från",
   "d61bde17529b8cf1": "Till",
@@ -16219,20 +16233,20 @@
     " är öppen, så dess cookies kan inte läsas än. Avsluta den och fortsätt sedan."
   ],
   "33e46d95a6e43975": "Jag har avslutat den",
-  "9623c035979e93f8": [
-    "Låt T3 Code läsa cookies från ",
+  "5a86e4d60aa4adbb": [
+    "Låt T3ther läsa cookies från ",
     {
       "i": 1,
       "v": "v"
     }
   ],
-  "a3129436abe86cbd": [
+  "3ea997c94b089c16": [
     "För att importera cookies från ",
     {
       "i": 1,
       "v": "v"
     },
-    " behöver T3 Code Full skivåtkomst. Aktivera det i Systeminställningar och kom sedan tillbaka för att slutföra importen. Du kan återkalla det igen när importen är klar."
+    " behöver T3ther Full skivåtkomst. Aktivera det i Systeminställningar och kom sedan tillbaka för att slutföra importen. Du kan återkalla det igen när importen är klar."
   ],
   "defcbc970d66a405": [
     "Importera från ",
@@ -16283,7 +16297,7 @@
   "23c1cb8450787fa4": "Förbereder ändringar…",
   "e5303c69b96c06dc": "Granska ändringar",
   "c2ab637b0bf64772": "Ansluter till ditt skrivbord…",
-  "a0b6b4d806b5ec1a": "Starta om T3 Code för att slutföra anslutningen av ditt kortkommando.",
+  "e3413ae1a18a02e9": "Starta om T3ther för att slutföra anslutningen av ditt kortkommando.",
   "85474a0da7454f91": "Använd skrivbordsmiljöns inställningsfil för kortkommandon. En anpassad --config eller NIRI_CONFIG kan ändra dess plats.",
   "b62fb1454a000d47": "Använd skrivbordsmiljöns inställningsfil för kortkommandon. På Omarchy använder du din egen bindningsfil, inte dess standardfil.",
   "1fea9b88e86bfcea": ["Säkerhetskopia: ", ["path"]],
@@ -16297,10 +16311,10 @@
   "256a718904049152": "Kortkommando",
   "8e69f303e7e62311": "Tryck på ditt kortkommando. Esc avbryter.",
   "8ab8ef3dc5c9ccbe": "Bara de här ändringarna sparas. Vi behåller en säkerhetskopia.",
-  "95e47bf4ef6fd9ca": "Låt T3 Code läsa dina skrivbordsinställningar. Du granskar eventuella ändringar här innan de sparas.",
+  "8e949e945d86c57a": "Låt T3ther läsa dina skrivbordsinställningar. Du granskar eventuella ändringar här innan de sparas.",
   "0f3ce8b38a3b806f": "Felsökning",
   "b472a7b2482b54bf": "Inställningsfil",
-  "09015c1f17899798": "T3 Code läser också alla filer som den här filen inkluderar.",
+  "5fd1d3e62b6d8d14": "T3ther läser också alla filer som den här filen inkluderar.",
   "527020f2ae8b43af": [
     "Länkad till ",
     {
@@ -16313,8 +16327,8 @@
   "e1fcc4b74faaae02": "Ta bort kortkommando…",
   "efa55bbb1d3aa45e": "Granska ändringar",
   "3e02b74615e20d82": "Manuell konfiguration",
-  "5d5c589966c37d41": [
-    "Stäng av inspelning i T3 Code för att stoppa den. Ta bort kortkommandot från ",
+  "bc2194ae327f3da0": [
+    "Stäng av inspelning i T3ther för att stoppa den. Ta bort kortkommandot från ",
     {
       "i": 1,
       "v": "v"
@@ -16330,7 +16344,7 @@
   "647aa17e2ff223b1": "Ta bort anslutning",
   "182883a609f139c2": "Fortsätt med ChatGPT",
   "6b9b6ebc5d641bc1": "Ditt ChatGPT-abonnemang är anslutet",
-  "8eadb8b01f860f30": "Kvalificerad användning i T3 Code använder ditt ChatGPT-abonnemang. Hantera din delade användning och eventuella kreditinställningar i ChatGPT.",
+  "69d09f1d68443521": "Kvalificerad användning i T3ther använder ditt ChatGPT-abonnemang. Hantera din delade användning och eventuella kreditinställningar i ChatGPT.",
   "9fab133b45263f32": [
     {
       "i": 1,
@@ -16345,12 +16359,12 @@
   "e2965944edd98775": "Kunde inte installera t3",
   "53d25c6a8148e181": "Kunde inte ta bort t3",
   "c5e4d388ae5d901d": "Kunde inte lägga till t3 i PATH",
-  "c194e14b8355cfd1": [
+  "3cfdfc4c45487e02": [
     "En annan t3 i ",
     ["path"],
-    " körs först i en ny terminal. Ta bort den för att använda T3 Codes."
+    " körs först i en ny terminal. Ta bort den för att använda T3thers."
   ],
-  "003d296d65c98d09": "Kör T3 Codes CLI som `t3` från valfri terminal.",
+  "cb4291e500368375": "Kör T3thers CLI som `t3` från valfri terminal.",
   "497204e7b2dfae2d": ["Installerad i ", ["path"], ". Öppna en ny terminal för att använda den."],
   "08a21c563e58a6e1": [
     "Installerad i ",
@@ -16471,10 +16485,10 @@
   "73e395d4cb08ad28": "Installerar Codex.",
   "2d911c334e9f2a0d": "Kontrollerar Codex.",
   "cbbe7293960a5d6f": ["Använder ditt installerade Codex · v", ["version"], "."],
-  "8ab39dcbb580141d": ["Hanteras av T3 Code · v", ["version"], "."],
+  "899f2dbc85d1f849": ["Hanteras av T3ther · v", ["version"], "."],
   "ce84e0c74d921247": "Använder ditt installerade Codex.",
-  "971ac9e4c3a1fbad": "Hanteras av T3 Code.",
-  "76b43259ce12e1d7": "T3 Code laddar ned och hanterar Codex åt dig.",
+  "b0cbcf6e5713b6a3": "Hanteras av T3ther.",
+  "32a5ee83979edd83": "T3ther laddar ned och hanterar Codex åt dig.",
   "66f98835467ce801": "Slutför inloggningen...",
   "222f13f4adfb81ed": ["Fortsätt som ", ["email"], " hos OpenAI."],
   "ba40572040ee5f0f": "Slutför inloggningen i webbläsaren.",
@@ -16494,7 +16508,7 @@
   "9556324c52e143d4": "Codex-konfiguration",
   "564d9e9e3de4ea8d": "Kunde inte läsa konfigurationsstatusen för Codex. Återanslut och försök igen.",
   "9a12ec418f919ea5": "Sökväg till binärfil",
-  "1e1898a41b16669f": "Vald av T3 Code.",
+  "e4b439724ee31621": "Vald av T3ther.",
   "5154ad8f04662671": "Sökväg till Codex-binärfilen",
   "3dade534f028d632": "Kunde inte läsa sökvägen till körmiljön",
   "9fe8ab688d5a67b8": "CODEX_HOME-sökväg",
@@ -16520,7 +16534,7 @@
   "71adc93e24141120": "Kontrollerar...",
   "adb02e7b08c65a4a": "Fortsätt med ChatGPT",
   "ad6392ce4488c5dc": "Använd befintligt CLI",
-  "631ca7968ee42f73": "Om inloggningen inte återvänder till T3 Code, klistra in URL:en från den sista localhost-sidan.",
+  "45c0e2f020de107d": "Om inloggningen inte återvänder till T3ther, klistra in URL:en från den sista localhost-sidan.",
   "90f46dbf8782cfde": "Anslut",
   "2c2103f711ffceb5": "Prova att logga in i webbläsaren",
   "f2400365e53495c3": "Andra sätt att ansluta",
@@ -16689,7 +16703,7 @@
   "4b3ae2362abf9fda": "WSL-backend",
   "40054beb65cb31c5": "(standard)",
   "d239ed7c6e542da6": "Endast WSL",
-  "b9afdfa7a2a0bdc8": "Kör bara WSL-backenden. T3 Code startar om när detta ändras.",
+  "9fe582e54b241191": "Kör bara WSL-backenden. T3ther startar om när detta ändras.",
   "ba3bf51fa2a6ae22": "Kör endast WSL",
   "6a8d63ab52d247dd": "Använd Tailscale Serve för att exponera den här backenden via en HTTPS-URL i MagicDNS.",
   "98d6a6eacdf5ff2b": "Aktivera Tailscale HTTPS",
@@ -16712,8 +16726,8 @@
   "a353886ba6693ab7": "Auktoriserade klienter",
   "320abbac2c297ca3": "Aktivera nätverksåtkomst?",
   "e3f8e8aa11137a18": "Inaktivera nätverksåtkomst?",
-  "3b8f7de77090e308": "Låt dina andra enheter ansluta till T3 Code via nätverket. Parkoppla enheter för att ge dem åtkomst. T3 Code startas om.",
-  "c54e82dfb776c756": "Enheter som är anslutna via ditt lokala nätverk kopplas från. Befintliga tunnlar, som T3 Connect eller Tailscale HTTPS, fortsätter att fungera. T3 Code startas om.",
+  "738e6a9178d6a019": "Låt dina andra enheter ansluta till T3ther via nätverket. Parkoppla enheter för att ge dem åtkomst. T3ther startas om.",
+  "f3c0ca35f77d171e": "Enheter som är anslutna via ditt lokala nätverk kopplas från. Befintliga tunnlar, som T3 Connect eller Tailscale HTTPS, fortsätter att fungera. T3ther startas om.",
   "cbe80eca0e698d0a": "Starta om och aktivera",
   "2628614d596fcd69": "Starta om och inaktivera",
   "a2d5eb6f5a1d67ea": "Stänga av WSL och byta tillbaka till Windows?",
@@ -16722,12 +16736,12 @@
   "25514bc3306419ab": "Starta WSL-backenden",
   "05274816cd0b8669": "Köra bara WSL-backenden?",
   "c3e67c8230a47a12": "Aktivera Windows-backenden igen?",
-  "3cc29418bc44d000": "T3 Code startar om med Windows-backenden. Trådar och projekt som öppnats mot WSL finns kvar säkert i distributionen och blir tillgängliga igen när du aktiverar WSL igen.",
-  "fe18ba9e7509e759": "WSL-backenden stoppas. Trådar och projekt som öppnats mot WSL finns kvar säkert i distributionen, men de är inte tillgängliga i T3 Code förrän du aktiverar WSL igen.",
-  "fbf7274fe7a1fbfe": "T3 Code startar om WSL-backenden på den nya distributionen. Sessioner som fortfarande körs på den nuvarande distributionen avbryts.",
+  "aac0e6f949189b1f": "T3ther startar om med Windows-backenden. Trådar och projekt som öppnats mot WSL finns kvar säkert i distributionen och blir tillgängliga igen när du aktiverar WSL igen.",
+  "4950d68592b390eb": "WSL-backenden stoppas. Trådar och projekt som öppnats mot WSL finns kvar säkert i distributionen, men de är inte tillgängliga i T3ther förrän du aktiverar WSL igen.",
+  "25939f13d9d2263b": "T3ther startar om WSL-backenden på den nya distributionen. Sessioner som fortfarande körs på den nuvarande distributionen avbryts.",
   "bf5ef5a44a36a059": "Köra WSL-backenden parallellt med Windows-backenden, eller stoppa Windows-backenden och bara använda WSL? Du kan ändra det senare i Inställningar.",
-  "0255a98cce960cf6": "T3 Code startar om och startar bara WSL-backenden. Dina projekt på Windows-sidan är inte åtkomliga förrän du stänger av det här igen.",
-  "1014abcc6eb046f1": "T3 Code startar om och startar Windows-backenden igen parallellt med WSL.",
+  "f763e8dac91a6e2e": "T3ther startar om och startar bara WSL-backenden. Dina projekt på Windows-sidan är inte åtkomliga förrän du stänger av det här igen.",
+  "97aac1257d3f27f3": "T3ther startar om och startar Windows-backenden igen parallellt med WSL.",
   "033c5775e5fb5b00": "Använd endast WSL",
   "c920939b5c6dd8af": "Kör båda backendarna",
   "81c78109f4ae0e38": "Byt till Windows",
@@ -16756,10 +16770,10 @@
   "5efa21c55ba2ac54": "Den här anslutningen kan skapa åtkomstlänkar men kan inte visa auktoriserade klienter.",
   "40335d08877bc746": "Tillämpar…",
   "84fc63fcbcce915e": "Inaktivera Tailscale HTTPS?",
-  "ffc4349140138783": "T3 Code startar om den lokala backenden utan Tailscale Serve.",
+  "e7758f678ea19641": "T3ther startar om den lokala backenden utan Tailscale Serve.",
   "336b538d6e55ed78": "Startar om…",
   "cd7ad8d91a063d09": "Konfigurera Tailscale HTTPS?",
-  "fba4061567111460": "T3 Code startar om den lokala backenden med Tailscale Serve aktiverat och ber Tailscale att vidarebefordra HTTPS-trafik till den här backenden.",
+  "a75d57eaf3912955": "T3ther startar om den lokala backenden med Tailscale Serve aktiverat och ber Tailscale att vidarebefordra HTTPS-trafik till den här backenden.",
   "2a0148ea9068a814": "HTTPS-port",
   "7f4f2ba57d3d1c76": "Ange en port mellan 1 och 65535.",
   "82af9c66caf2f40c": "HTTPS-slutpunkt",
@@ -17455,9 +17469,9 @@
   "82af8a0e0d14fc69": "Anpassad sök-URL",
   "31d7676b713825e4": "Använd %s där söktermerna ska stå.",
   "a34a786b38317a5a": "Ange en http- eller https-URL som innehåller %s. Sökningar använder DuckDuckGo tills dess.",
-  "990d57f287b68a18": "När du klickar på en länk till en pull request öppnas den i T3 Code. Stäng av för att öppna länkar till pull requests som vanliga länkar, hos din Git-värd.",
-  "7db68e9926f245ec": "Återställ Öppna pull requests i T3 Code till standard",
-  "90aa1603550454ad": "Öppna pull requests i T3 Code",
+  "18273c2a28431fd9": "När du klickar på en länk till en pull request öppnas den i T3ther. Stäng av för att öppna länkar till pull requests som vanliga länkar, hos din Git-värd.",
+  "7a7824365b36d10c": "Återställ Öppna pull requests i T3ther till standard",
+  "e52a64d5ac1e6890": "Öppna pull requests i T3ther",
   "62017ef7b25bf4cd": "Enhetsinställningarna sparades inte i alla miljöer",
   "1fa14cc049b3d8bc": ["Kunde inte uppdatera ", ["environments"], "."],
   "b54d5742ca89d371": "Uppdatera",
@@ -17683,7 +17697,7 @@
   "0d1271defa812dae": "Öppna keybindings.json",
   "ba861fd9cbf4595e": "Anslut en miljö för att ändra kortkommandon.",
   "d2579ef5c9a5da83": "Den här anslutningen kan visa kortkommandon men inte ändra dem.",
-  "64b7e0256ef5677d": "T3 Code känner inte igen det här villkoret än. Det kan ändå sparas, men det kanske inte matchar om inte körmiljön tillhandahåller det.",
+  "16fd314ab4af4ace": "T3ther känner inte igen det här villkoret än. Det kan ändå sparas, men det kanske inte matchar om inte körmiljön tillhandahåller det.",
   "be1f3ea0fa490562": "Den senaste matchande bindningen vinner när båda villkoren kan gälla.",
   "bc73d7a0c9ccc021": "Rätta uttrycket ovan för att fortsätta redigera visuellt.",
   "7189314b73d9fe61": "Ej tilldelat",
@@ -17737,7 +17751,7 @@
     },
     ". När det är av startar inget nytt via en länk; pågående uppgifter slutförs."
   ],
-  "ce6a3933a976ac7e": [
+  "c0c1772ce0647dbe": [
     "Låt enhetspanelen hyra simulatorer och emulatorer från din egen",
     " ",
     {
@@ -17753,7 +17767,7 @@
       "i": 2,
       "c": "Enheter"
     },
-    ". En alfaversion som kan ändras eller sluta fungera. T3 Code installerar aldrig Simlock."
+    ". En alfaversion som kan ändras eller sluta fungera. T3ther installerar aldrig Simlock."
   ],
   "3836976622328d61": "Vad agenter här får göra där",
   "b20c269e7ad96f42": "En agent får aldrig mer åtkomst där än sitt eget läge här. Utan full åtkomst kan den bara ändra trådar som den här länken startade, inte den datorns egna trådar, projekt eller inställningar.",
@@ -17887,13 +17901,13 @@
   "0437f14dc850d81d": ["Belastningsinställning för ", ["environment"]],
   "a49a651079f9664d": "Nya trådar i delade projekt startar på den dator som har mest ledig CPU och minne, viktat efter varje dators inställning.",
   "eee9cceb562f819c": "Det gick inte att ändra inställningen.",
-  "d05c902c7595fac6": "Kör agenter på den här datorn. Stäng av för att bara använda T3 Code med fjärrmiljöer.",
+  "5fc335ae8fe5008d": "Kör agenter på den här datorn. Stäng av för att bara använda T3ther med fjärrmiljöer.",
   "6dae9abc78e31699": "Avstängd. Agenter körs bara i fjärrmiljöer.",
   "c876a52d35e9bda6": "Lokal miljö",
   "98f22d2462790e6b": "Stänga av den lokala miljön?",
   "b0923967c1b81c03": "Aktivera den lokala miljön?",
-  "7df5338e0ff40aa1": "T3 Code startar om utan att köra en server på den här datorn. Agenter och terminaler som körs här stoppas, och andra enheter kan inte längre ansluta till den här datorn. Dina projekt, din historik och dina fjärrmiljöer påverkas inte.",
-  "e23483a27292247a": "T3 Code startar om och börjar köra en server på den här datorn igen.",
+  "67aeb969217f5cb1": "T3ther startar om utan att köra en server på den här datorn. Agenter och terminaler som körs här stoppas, och andra enheter kan inte längre ansluta till den här datorn. Dina projekt, din historik och dina fjärrmiljöer påverkas inte.",
+  "11fcd003d800f80d": "T3ther startar om och börjar köra en server på den här datorn igen.",
   "ad4c0dc7cb149010": "Starta om och stäng av",
   "6cf55bab5d92fa90": "Starta om och aktivera",
   "cf6dd5eb5d624b4b": "Mikrofoner, föredragen först",
@@ -17923,13 +17937,13 @@
   "9c44d877725e13a7": "Anslut till din server från din telefon eller surfplatta.",
   "a70037f5ab490816": ["Länk till ", ["store"]],
   "cdcdc54a444a3636": "Skanna med telefonens kamera.",
-  "3f2d35c74165d3fb": [
+  "992d7b1c20b05cda": [
     "Vi rekommenderar inte att du hanterar flera ",
     {
       "i": 1,
       "v": "v"
     },
-    "-konton i T3 Code.",
+    "-konton i T3ther.",
     " ",
     {
       "t": "a",
@@ -17937,7 +17951,7 @@
       "c": "Mer info"
     }
   ],
-  "b98758fde5f1896b": "Systemaviseringar när en tråd blir klar, misslyckas eller behöver indata eller godkännande. Gäller den här enheten medan T3 Code är öppen.",
+  "48f94dd1b11fa994": "Systemaviseringar när en tråd blir klar, misslyckas eller behöver indata eller godkännande. Gäller den här enheten medan T3ther är öppen.",
   "8f3543ce0f2efc8f": "Aviseringar kräver en webbläsare som stöds via HTTPS, eller skrivbordsappen. Endast ljud är fortfarande tillgängligt.",
   "ef17f1556922239b": "Aviseringar är inte tillgängliga i den här webbläsaren. Endast ljud är fortfarande tillgängligt.",
   "9ee6f063bf6f5ed6": "Tillåt aviseringar i webbläsarens eller systemets inställningar och välj sedan det här alternativet igen. Endast ljud är fortfarande tillgängligt.",
@@ -18587,7 +18601,7 @@
   "49c842ce00271970": "Sökväg till Kiro CLI-binären.",
   "8c50f508a32ef536": "Sökväg till Muse Code-binären i den här miljön. Logga in med muse login på den värden.",
   "55c5e772a15a272b": "Sökväg till OpenCode-binären.",
-  "a52641d13d0ce376": "Lämna tomt för att låta T3 Code starta servern vid behov.",
+  "a75c6e95cc595035": "Lämna tomt för att låta T3ther starta servern vid behov.",
   "85ed7d87f9d82e97": "Lagras separat på värden.",
   "05100e67460b0231": "Sökväg till binären för kodagenten Pi.",
   "0cd1d572e8d4d0de": "Extra CLI-argument som skickas till pi --mode rpc när sessionen startar.",
@@ -18705,7 +18719,7 @@
   "d0e96f3fe761fab8": "Anpassad API-slutpunkt",
   "8666717172688da8": "Kontrollerar leverantörsstatus",
   "e855a298a345f695": "Väntar på att servern rapporterar detaljer om installation och autentisering.",
-  "c0e943a50a58a9bf": "Leverantören är installerad men inaktiverad för nya sessioner i T3 Code.",
+  "080eb3470f82e647": "Leverantören är installerad men inaktiverad för nya sessioner i T3ther.",
   "0e32cc7d63961210": "Hittades inte",
   "f07b905ec4f8c3cb": "CLI:t hittades inte i PATH.",
   "08edaeb8f59af541": ["Inte autentiserad · ", ["method"]],
@@ -20307,7 +20321,7 @@
   "7c4ba57761477cff": "Kunde inte tillåta fångst av apptext",
   "f39eb68f8fe1edc6": "Kunde inte kontrollera kortkommandot.",
   "33de3826e1268c6a": "Tryck på ditt kortkommando. Esc avbryter.",
-  "fe5dae7423558ddf": ["T3 Code använder redan detta för ”", ["command"], "”."],
+  "d0c23a861cd82d99": ["T3ther använder redan detta för ”", ["command"], "”."],
   "eb34ce091b425e55": "Kontrollerar kortkommandot…",
   "8babdbdd84de9c84": "Redo att spara.",
   "3f6cbae9912730a2": "Prova ett kortkommando som Ctrl+Shift+2.",
@@ -20345,7 +20359,7 @@
   "2d192f49e02b8859": "Åtkomst",
   "17c269657b2c23a1": "Kortkommando",
   "1815b62081d354ef": "Installera tillägget",
-  "61012ca3fada17ac": "Med GNOME-tillägget för T3 Code kan du fånga andra fönster och ta in dem i ditt utkast. Logga ut en gång efter installationen.",
+  "05d2c30624854de3": "Med GNOME-tillägget för T3ther kan du fånga andra fönster och ta in dem i ditt utkast. Logga ut en gång efter installationen.",
   "08a52827eb121ee5": "Tillägget är installerat",
   "82803d4b15897dd5": "Spara ditt arbete och logga sedan ut och in igen. Din konfiguration väntar här.",
   "7fa9827113b721e0": "Uppdatera tillägget",
@@ -20368,7 +20382,7 @@
   "0cc7fef8947a1735": "Försök installera om fångsthjälpen och kontrollera sedan igen.",
   "09b4a36d585552d2": "Uppdatera fångsthjälpen",
   "b360e6afc4560223": "Tillåt ögonblicksbilder",
-  "be40edef8eae1849": "Med T3 Codes fångsthjälp kan du fånga andra appar och återgå till ditt utkast. Den ingår i T3 Code.",
+  "b4f9b67abcb59cc9": "Med T3thers fångsthjälp kan du fånga andra appar och återgå till ditt utkast. Den ingår i T3ther.",
   "1c17416799e52ded": "Välj ett fönster varje gång",
   "83c414f0c86928ae": "Ditt skrivbord stöder inte automatisk fångst. Du väljer i stället vilket fönster som ska fångas.",
   "f23678ed61f02362": "Ditt skrivbord kan be om behörighet första gången du fångar.",
@@ -20399,7 +20413,7 @@
   "065d4e8c98bf7fd1": "Installera om hjälpen",
   "96f626130ea0ccc5": "Skärmfångsten behöver åtgärdas. Gå tillbaka för att kontrollera åtkomsten.",
   "435b1ca4e061c17d": "Kunde inte slutföra det här steget. Försök igen eller se Avancerat för hjälp.",
-  "cb2d986e3d65b30a": "Ingår i T3 Code. Ingen nedladdning behövs.",
+  "bbc38123591a1609": "Ingår i T3ther. Ingen nedladdning behövs.",
   "e67452f247cc5272": "Inaktivera tillägget",
   "199401965e68b97b": "Ta bort fångsthjälpen",
   "1da20f6040c60f86": [
@@ -21405,7 +21419,7 @@
   ],
   "203b0c7de6b8a59b": ["Byta till ", ["label"], "?"],
   "b12bea69716ccd10": "Appens uppdateringar är avstängda här, så installera om den själv för att byta.",
-  "b5e89aa812a44aa8": "Om T3 Code inte öppnas igen efter omstarten öppnar du det igen.",
+  "61ed28f7cc501301": "Om T3ther inte öppnas igen efter omstarten öppnar du det igen.",
   "af1ffbe630449b72": ["Byt till ", ["label"]],
   "3f2a49a89d19f97d": [
     "Byt till ",
@@ -21647,7 +21661,7 @@
   "559c03ba240f117f": "Datorns server är inte ansluten än",
   "4f9941ad8ed5c541": "Försök igen när den har anslutit.",
   "9a31dcf7a4717ebd": ["Kunde inte lägga till ”", ["name"], "”"],
-  "b77bc7ec08065beb": "T3 Code kunde inte läsa mappens sökväg.",
+  "86f537e7257320cc": "T3ther kunde inte läsa mappens sökväg.",
   "975137f883225ea8": "Endast mappar kan läggas till som projekt",
   "b1334089f58d4000": "Släpp filer på en tråd för att bifoga dem.",
   "ba96aa0a018ba351": "Släpp mappar för att lägga till projekt",
@@ -22215,8 +22229,8 @@
   "ef55990f7990c126": [["machine"], ": ", ["failure"]],
   "a7be9c004ebea0fa": ["Inte tillbaka efter ", ["minutes"], " minuter"],
   "2d7f09fb99b5c4a9": "Uppdateringen tillämpades inte",
-  "03deefc7f37055c1": [
-    "T3 Code har fortfarande ",
+  "8b18032cdd9391ef": [
+    "T3ther har fortfarande ",
     ["current"],
     ". Installera ",
     ["version"],
