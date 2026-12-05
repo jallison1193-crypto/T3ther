@@ -45,6 +45,8 @@ import ThreadSidebar from "./Sidebar";
 import { ProjectsSidebar } from "./sidebar/ProjectsSidebar";
 import { SidebarBrandWidthProbe } from "./sidebar/SidebarChrome";
 import { SpaceRail, SPACE_RAIL_WIDTH } from "./spaceRail/SpaceRail";
+import { InboxDrawer } from "./spaceRail/InboxDrawer";
+import { useSidebarModeStore } from "./spaceRail/sidebarModeStore";
 import { isAppModalPage } from "./sidebar/mainAppLocation";
 import type { SidebarRouteReveal } from "./sidebar/routeReveal";
 import {
@@ -422,6 +424,7 @@ export function AppSidebarLayout({
   const gt = useGT();
   const sidebarArea = workspaceAreaProps("sidebar", 0, gt`Threads`);
   const sidebarLayout = useClientSettings((settings) => settings.sidebarLayout);
+  const inboxSelected = useSidebarModeStore((state) => state.inboxSelected);
   const [sidebarRouteReveal] = useState<SidebarRouteReveal>(() => ({
     observedKey: null,
     pendingKey: null,
@@ -505,7 +508,9 @@ export function AppSidebarLayout({
               <div className="flex h-full min-h-0">
                 <SpaceRail placement="sheet" />
                 <div className="flex min-w-0 flex-1 flex-col">
-                  {sidebarLayout === "projects" ? (
+                  {inboxSelected ? (
+                    <InboxDrawer />
+                  ) : sidebarLayout === "projects" ? (
                     <ProjectsSidebar />
                   ) : (
                     <ThreadSidebar routeReveal={sidebarRouteReveal} />

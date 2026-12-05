@@ -575,7 +575,7 @@ export const SETTINGS_SEARCH_ITEMS = [
   },
   {
     id: "needs-you-section",
-    title: msg("Needs you section"),
+    title: msg("Waiting on you link"),
     to: "/settings/general",
     searchTerms: [msg("needs you waiting attention inbox sidebar hide")],
   },

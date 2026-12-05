@@ -558,7 +558,7 @@ export function useSettingsRestore(onRestored?: () => void) {
       ? [gt`Projects sidebar`]
       : []),
     ...(settings.sidebarNeedsYouEnabled !== DEFAULT_UNIFIED_SETTINGS.sidebarNeedsYouEnabled
-      ? [gt`Needs you section`]
+      ? [gt`Waiting on you link`]
       : []),
     ...(settings.appMode !== DEFAULT_UNIFIED_SETTINGS.appMode ? [gt`Work mode`] : []),
     ...(settings.sidebarAutoSettleAfterDays !== DEFAULT_UNIFIED_SETTINGS.sidebarAutoSettleAfterDays
@@ -1073,14 +1073,14 @@ export function GeneralSettingsPanel() {
           {...setting("needs-you-section")}
           description={
             <T>
-              Show threads waiting for you at the top of the projects sidebar. Only applies when
-              Projects sidebar is on.
+              Show a link to the Inbox with the number of threads waiting for you in the Code and
+              Work sidebars.
             </T>
           }
           resetAction={
             settings.sidebarNeedsYouEnabled !== DEFAULT_UNIFIED_SETTINGS.sidebarNeedsYouEnabled ? (
               <SettingResetButton
-                ariaLabel={gt`Reset Needs you section to default`}
+                ariaLabel={gt`Reset Waiting on you link to default`}
                 onClick={() =>
                   updateSettings({
                     sidebarNeedsYouEnabled: DEFAULT_UNIFIED_SETTINGS.sidebarNeedsYouEnabled,
@@ -1092,11 +1092,10 @@ export function GeneralSettingsPanel() {
           control={
             <Switch
               checked={settings.sidebarNeedsYouEnabled}
-              disabled={settings.sidebarLayout !== "projects"}
               onCheckedChange={(checked) =>
                 updateSettings({ sidebarNeedsYouEnabled: Boolean(checked) })
               }
-              aria-label={gt`Needs you section`}
+              aria-label={gt`Waiting on you link`}
             />
           }
         />

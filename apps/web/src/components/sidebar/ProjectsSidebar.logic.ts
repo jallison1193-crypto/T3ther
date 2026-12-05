@@ -1,8 +1,5 @@
 import { coordinatorThreadIdOf } from "@t3tools/client-runtime/coordinator-thread";
-import {
-  groupProjectBoardThreadsForMembers,
-  projectThreadBoardColumn,
-} from "@t3tools/client-runtime/project-thread-board";
+import { groupProjectBoardThreadsForMembers } from "@t3tools/client-runtime/project-thread-board";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import { filterThreadsByMode } from "@t3tools/client-runtime/state/thread-mode";
 import { toSortableTimestamp } from "@t3tools/client-runtime/state/thread-sort";
@@ -14,11 +11,9 @@ import {
 } from "@t3tools/contracts";
 import type { SidebarModeFilter } from "@t3tools/contracts/settings";
 
-import {
-  isBotProjectGroup,
-  isBotThreadVisibleInNeedsYou,
-  type BotSettingsLookup,
-} from "../../bots/bots.logic";
+import { isBotProjectGroup, type BotSettingsLookup } from "../../bots/bots.logic";
+
+import { needsYouThreads } from "../spaceRail/InboxDrawer.logic";
 
 export const OTHER_THREADS_LIMIT = 10;
 const PROJECTS_SIDEBAR_EXPANDED_STORAGE_KEY = "t3code:projects-sidebar-expanded-projects";
@@ -181,11 +176,7 @@ export function buildProjectsSidebarSections<
     })
     .toSorted(compareThreadsNewestFirst);
 
-  const needsYou = eligibleThreads.filter(
-    (thread) =>
-      projectThreadBoardColumn(thread) === "waiting" &&
-      isBotThreadVisibleInNeedsYou(input.getServerSettings(thread.environmentId), thread.projectId),
-  );
+  const needsYou = needsYouThreads(input.threads, input.getServerSettings);
   const nonBotEligibleThreads = eligibleThreads.filter(
     (thread) => !isBotProject(input.getServerSettings(thread.environmentId), thread.projectId),
   );

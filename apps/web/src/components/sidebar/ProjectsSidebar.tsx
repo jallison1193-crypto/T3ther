@@ -13,22 +13,19 @@ import {
   ChevronDownIcon,
   EllipsisIcon,
   FolderIcon,
-  FolderInputIcon,
   FolderPlusIcon,
   PlusIcon,
   SearchIcon,
   SquarePenIcon,
 } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { useState } from "react";
 
 import { deriveBotSidebarEntries, filterNonBotThreads } from "~/bots/bots.logic";
 import { openCommandPalette } from "~/commandPaletteBus";
 import { isElectron } from "~/env";
-import { useClientSettings } from "~/hooks/useSettings";
 import { cn } from "~/lib/utils";
 import { useHiddenThreadKeys, useQuietThreadShells } from "~/state/entities";
 import { ProjectFavicon, type ProjectFaviconProject } from "../ProjectFavicon";
-import { ThreadStatusDot } from "../ThreadStatusDot";
 import { Button } from "../ui/button";
 import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
 import {
@@ -59,6 +56,8 @@ import {
   readableThreadFolderSourcesAtom,
   threadFolderHomesAtom,
 } from "./threadFoldersState";
+import { InboxLink } from "../spaceRail/InboxLink";
+import { ThreadNavRow, ThreadFolderMemberControls } from "./ThreadNavRow";
 import { useSidebarModeTabs } from "./useSidebarModeTabs";
 
 const ATTENTION_DOT_CLASS = {
@@ -74,67 +73,10 @@ function SidebarSectionHeading({ label }: { readonly label: string }) {
   );
 }
 
-function ThreadNavRow({
-  thread,
-  project = null,
-  isActive,
-  nested = false,
-  onChangeFolder,
-  onSelect,
-}: {
-  readonly thread: ProjectsSidebarThread;
-  readonly project?: ProjectFaviconProject | null;
-  readonly isActive: boolean;
-  readonly nested?: boolean;
-  readonly onChangeFolder: () => void;
-  readonly onSelect: (thread: ProjectsSidebarThread) => void;
-}) {
-  const button = (
-    <SidebarMenuButton
-      size={nested ? "sm" : "default"}
-      isActive={isActive}
-      onClick={() => onSelect(thread)}
-    >
-      <ThreadStatusDot thread={thread} />
-      {project ? <ProjectFavicon project={project} className="size-3.5 shrink-0" /> : null}
-      <span className="min-w-0 flex-1 truncate">{thread.title}</span>
-    </SidebarMenuButton>
-  );
-  const Item = nested ? SidebarMenuSubItem : SidebarMenuItem;
-  return (
-    <Item>
-      <ThreadFolderMemberControls onChangeFolder={onChangeFolder}>
-        {button}
-      </ThreadFolderMemberControls>
-    </Item>
-  );
-}
-
-function ThreadFolderMemberControls({
-  children,
-  onChangeFolder,
-}: {
-  readonly children: ReactNode;
-  readonly onChangeFolder: () => void;
-}) {
-  const gt = useGT();
-  return (
-    <div className="group/folder-member flex min-w-0 items-center">
-      <div className="min-w-0 flex-1">{children}</div>
-      <div className="shrink-0 opacity-100 pointer-fine:opacity-0 group-hover/folder-member:opacity-100 group-focus-within/folder-member:opacity-100">
-        <SidebarHeaderIconButton label={gt`Change thread folder`} onClick={onChangeFolder}>
-          <FolderInputIcon />
-        </SidebarHeaderIconButton>
-      </div>
-    </div>
-  );
-}
-
 export function ProjectsSidebar() {
   const gt = useGT();
   const navigate = useNavigate();
   const { isMobile, setOpenMobile } = useSidebar();
-  const sidebarNeedsYouEnabled = useClientSettings((settings) => settings.sidebarNeedsYouEnabled);
   const threads = useQuietThreadShells();
   const {
     activeProjectKey,
@@ -242,26 +184,7 @@ export function ProjectsSidebar() {
         </div>
       </SidebarGroup>
       <SidebarContent>
-        {sidebarNeedsYouEnabled && sections.needsYou.length > 0 ? (
-          <SidebarGroup>
-            <SidebarSectionHeading label={gt`Needs you`} />
-            <SidebarMenu>
-              {sections.needsYou.map((thread) => (
-                <ThreadNavRow
-                  key={scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id))}
-                  thread={thread}
-                  project={projectForThread(thread)}
-                  isActive={
-                    activeThreadKey ===
-                    scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id))
-                  }
-                  onSelect={openThread}
-                  onChangeFolder={() => changeFolder(thread)}
-                />
-              ))}
-            </SidebarMenu>
-          </SidebarGroup>
-        ) : null}
+        <InboxLink />
 
         {effectiveModeFilter === "bots" ? (
           <BotsSidebarSection

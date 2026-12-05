@@ -521,6 +521,7 @@ const COMMAND_LABELS: Partial<Record<KeybindingCommand, string>> = {
   "thread.copyReference": msg("Pull Request: Copy Link or Thread"),
   "thread.openCompanionWindow": msg("Thread: Open Companion Window"),
   "sidebar.toggle": msg("Sidebar: Toggle"),
+  "space.inbox": msg("Go to Inbox"),
   "space.code": msg("Go to Code"),
   "space.work": msg("Go to Work"),
   "space.bots": msg("Go to Bots"),

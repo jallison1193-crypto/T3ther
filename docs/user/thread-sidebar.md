@@ -90,18 +90,26 @@ active project's home (including non-Git folders), leaving the sidebar's **All /
 filter unchanged. Direct links to a thread, project, or Settings stay where you opened them, and
 switching between Work mode and Code mode keeps your current thread and draft open.
 
-On web and desktop, use the left rail to choose **Code**, **Work**, **Bots** (when enabled), or
+On web and desktop, use the left rail to choose **Inbox**, **Code**, **Work**, **Bots** (when enabled), or
 the global **Library**. Code includes threads with no mode tag. Click the active space to hide
 or reopen its sidebar; choosing another space opens it. On a narrow screen, the rail is inside
 the sidebar sheet. Settings, Plugins, and Usage are at the foot of the rail.
 
-The command palette also has **Go to Code / Work / Bots / Library** actions. Their default
-shortcuts are `Cmd/Ctrl+Alt+1`, `2`, `3`, and `4`, respectively; change them in
+The command palette also has **Go to Inbox / Code / Work / Bots / Library** actions. Their default
+shortcuts are `Cmd/Ctrl+Alt+1`, `2`, `3`, `4`, and `5`, respectively; change them in
 **Settings → Keybindings**.
 
 In the Projects sidebar, **Code** and **Work** hide projects that have no threads in that mode,
-except the project you currently have open, while **Needs you** always shows every waiting thread
-regardless of the space.
+except the project you currently have open.
+
+**Inbox** lists waiting threads across all projects and connected environments, newest first,
+including waiting bot runs when bots are enabled on their environment. Its rail badge shows the
+count, capped at **9+**. Opening a thread keeps Inbox selected. Inbox selection lasts until you
+choose another space; reloading opens your saved mode space.
+
+In both sidebar layouts, the Code and Work drawers show an **N waiting on you** link to Inbox
+when something needs attention. Turn this line off with **Settings → General → Waiting on you link**;
+Inbox and its badge stay available.
 
 To reclassify an existing thread, open its menu and choose **Move to Work** or **Move to Code**.
 

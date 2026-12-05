@@ -1,4 +1,4 @@
-export type Space = "code" | "work" | "bots" | "library";
+export type Space = "inbox" | "code" | "work" | "bots" | "library";
 
 const listeners = new Set<(space: Space) => void>();
 

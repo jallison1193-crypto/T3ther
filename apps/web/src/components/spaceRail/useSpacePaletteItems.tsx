@@ -1,5 +1,5 @@
 import { useGT } from "gt-react";
-import { BotIcon, BriefcaseBusinessIcon, CodeXmlIcon, LibraryIcon } from "lucide-react";
+import { BotIcon, BriefcaseBusinessIcon, CodeXmlIcon, InboxIcon, LibraryIcon } from "lucide-react";
 
 import { useAnyBotsEnabled } from "~/bots/useBots";
 import { ITEM_ICON_CLASS, type CommandPaletteActionItem } from "../CommandPalette.logic";
@@ -22,6 +22,15 @@ export function useSpacePaletteItems(): ReadonlyArray<CommandPaletteActionItem> 
       ]
     : [];
   return [
+    {
+      kind: "action",
+      value: "action:space:inbox",
+      title: gt`Go to Inbox`,
+      searchTerms: ["inbox", "waiting", "attention", "space", "sidebar"],
+      icon: <InboxIcon className={ITEM_ICON_CLASS} />,
+      shortcutCommand: "space.inbox",
+      run: async () => navigateToSpace("inbox"),
+    },
     {
       kind: "action",
       value: "action:space:code",

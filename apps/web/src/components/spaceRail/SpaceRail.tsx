@@ -1,6 +1,6 @@
 import { useLocation, useNavigate } from "@tanstack/react-router";
 import { useGT } from "gt-react";
-import { BotIcon, BriefcaseBusinessIcon, CodeXmlIcon, LibraryIcon } from "lucide-react";
+import { BotIcon, BriefcaseBusinessIcon, CodeXmlIcon, InboxIcon, LibraryIcon } from "lucide-react";
 import { useState } from "react";
 
 import { useAnyBotsEnabled } from "~/bots/useBots";
@@ -15,8 +15,13 @@ import { useSidebarModeTabs } from "../sidebar/useSidebarModeTabs";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { SidebarMenu, SidebarMenuButton, SidebarMenuItem, useSidebar } from "../ui/sidebar";
 import { registerSpaceNavigation, type Space } from "./spaceNavigation";
+import { inboxBadgeLabel } from "./InboxDrawer.logic";
+import { useSidebarModeStore } from "./sidebarModeStore";
+import { useInboxThreads } from "./useInboxThreads";
 
 export const SPACE_RAIL_WIDTH = 52;
+// oxlint-disable-next-line shadcn/no-raw-colors -- Inbox uses the existing project board waiting status amber.
+const WAITING_BADGE_CLASS = "bg-amber-500 dark:bg-amber-300/90";
 
 export function SpaceRail({ placement }: { readonly placement: "desktop" | "sheet" }) {
   const { isMobile } = useSidebar();
@@ -27,6 +32,10 @@ export function SpaceRail({ placement }: { readonly placement: "desktop" | "shee
 function SpaceRailContent() {
   const gt = useGT();
   const botsEnabled = useAnyBotsEnabled();
+  const inboxSelected = useSidebarModeStore((state) => state.inboxSelected);
+  const selectInbox = useSidebarModeStore((state) => state.selectInbox);
+  const inboxCount = useInboxThreads().length;
+  const badge = inboxBadgeLabel(inboxCount);
   const { effectiveModeFilter, selectMode } = useSidebarModeTabs();
   const navigate = useNavigate();
   const navigateToMainApp = useNavigateToMainApp();
@@ -39,7 +48,7 @@ function SpaceRailContent() {
   const { isMobile, open, openMobile, setOpen, setOpenMobile } = useSidebar();
   const drawerOpen = isMobile ? openMobile : open;
   const setDrawerOpen = isMobile ? setOpenMobile : setOpen;
-  const activeSpace = onLibraryRoute ? "library" : effectiveModeFilter;
+  const activeSpace = inboxSelected ? "inbox" : onLibraryRoute ? "library" : effectiveModeFilter;
   const selectSidebarMode = useStableCallback(selectMode);
 
   const goToSpace = useStableCallback(async (space: Space, toggle = false) => {
@@ -49,6 +58,8 @@ function SpaceRailContent() {
       return;
     }
     setDrawerOpen(true);
+    selectInbox(space === "inbox");
+    if (space === "inbox") return;
     if (space === "library") {
       await navigate({ to: "/library" });
       return;
@@ -75,6 +86,7 @@ function SpaceRailContent() {
     const command = (space: Space) => (event: KeyboardEvent) => handleShortcut(space, event);
     const disposeCommands = registerCommands(
       {
+        "space.inbox": command("inbox"),
         "space.code": command("code"),
         "space.work": command("work"),
         "space.bots": command("bots"),
@@ -88,6 +100,7 @@ function SpaceRailContent() {
     };
   });
   const spaces = [
+    { space: "inbox", label: gt`Inbox`, icon: InboxIcon },
     { space: "code", label: gt`Code`, icon: CodeXmlIcon },
     { space: "work", label: gt`Work`, icon: BriefcaseBusinessIcon },
     ...(botsEnabled ? ([{ space: "bots", label: gt`Bots`, icon: BotIcon }] as const) : []),
@@ -120,7 +133,7 @@ function SpaceRailContent() {
                     <SidebarMenuButton
                       size="icon"
                       isActive={active}
-                      aria-label={label}
+                      aria-label={space === "inbox" ? gt`Inbox (${{ count: inboxCount }})` : label}
                       aria-pressed={active}
                       aria-expanded={active && drawerOpen}
                       onClick={() => void goToSpace(space, true)}
@@ -131,6 +144,17 @@ function SpaceRailContent() {
                   label={tooltip}
                   side="right"
                 />
+                {space === "inbox" && badge !== null ? (
+                  <span
+                    aria-hidden="true"
+                    className={cn(
+                      "pointer-events-none absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full px-0.5 text-3xs font-medium tabular-nums text-foreground dark:text-background",
+                      WAITING_BADGE_CLASS,
+                    )}
+                  >
+                    {badge}
+                  </span>
+                ) : null}
               </SidebarMenuItem>
             );
           })}
