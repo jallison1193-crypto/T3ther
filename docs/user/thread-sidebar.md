@@ -114,6 +114,10 @@ Inbox and its badge stay available.
 **Bots** shows each bot as a card with its status, next scheduled run, and today's run and token
 usage against its daily limits. Click a card to open the bot's page, or expand it to open its runs.
 
+**Library** opens the global Library and shows a drawer with your pinned pages and up to 10 recent
+pages, following the Library's mode filter. Select an entry to open its preview, or use **Open
+Library** to jump to the full list.
+
 To reclassify an existing thread, open its menu and choose **Move to Work** or **Move to Code**.
 
 ## Settle, snooze, and archive

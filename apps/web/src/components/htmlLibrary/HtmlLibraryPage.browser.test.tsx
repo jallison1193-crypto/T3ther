@@ -19,6 +19,7 @@ import { useRightPanelStore } from "~/rightPanelStore";
 import { render } from "../../../test/render";
 import { SidebarProvider } from "../ui/sidebar";
 import { HtmlLibraryPage } from "./HtmlLibraryPage";
+import { libraryEntryKey, libraryUrlWithOpen } from "./htmlLibraryPages";
 
 const primary = EnvironmentId.make("primary");
 const remote = EnvironmentId.make("remote");
@@ -343,4 +344,79 @@ it("switches to Files via URL search param and opens workspace files in the sour
     "reports/q4.xlsx",
   );
   expect(screen.router?.state.location.pathname).toBe("/remote/thread-budget");
+});
+
+it("opens a page dialog from the ?open= search param, clears it on close while keeping mode/view, and closes on Back", async () => {
+  using _settings = setup();
+  const chartEntry = {
+    updatedAt: "2026-11-20T00:00:00.000Z",
+    itemId: TurnItemId.make("item-open"),
+    attachmentId: "open-att",
+    title: "Revenue forecast",
+    height: 300,
+    mode: "work" as const,
+    pinned: true,
+    pinnedAt: "2026-11-21T00:00:00.000Z",
+    threadId: ThreadId.make("thread-open"),
+    threadTitle: "Planning",
+    projectId: ProjectId.make("finance"),
+    projectTitle: "Finance",
+  };
+  mocks.read.mockImplementation(async ({ environmentId, input }) => {
+    if (environmentId !== remote) {
+      return { _tag: "Success", value: { entries: [], nextCursor: null } };
+    }
+    return {
+      _tag: "Success",
+      value: {
+        entries: input.mode === "work" ? [chartEntry] : [],
+        nextCursor: null,
+      },
+    };
+  });
+  mocks.asset.mockReturnValue({
+    _tag: "Success",
+    url: "https://build-machine.test/open-att.html",
+    expiresAt: Number.MAX_SAFE_INTEGER,
+  });
+
+  const openKey = libraryEntryKey({ environmentId: remote, attachmentId: "open-att" });
+  const initialHref = libraryUrlWithOpen("/library", "?view=pages&mode=work", "", openKey);
+  await using screen = await render(
+    <SidebarProvider>
+      <HtmlLibraryPage />
+    </SidebarProvider>,
+    { router: initialHref },
+  );
+
+  const dialog = page.getByRole("dialog", { name: "Expanded Revenue forecast preview" });
+  await expect.element(dialog).toBeVisible();
+  await userEvent.click(dialog.getByRole("button", { name: "Close" }));
+  await expect.element(dialog).not.toBeInTheDocument();
+  expect(screen.router?.state.location.pathname).toBe("/library");
+  expect(screen.router?.state.location.searchStr).toBe("?view=pages&mode=work");
+
+  // Re-mounting at the cleaned URL does not reopen the dialog.
+  await screen.rerender(
+    <SidebarProvider key="refreshed">
+      <HtmlLibraryPage />
+    </SidebarProvider>,
+  );
+  await expect.element(screen.getByText("Revenue forecast")).toBeVisible();
+  await expect.element(dialog).not.toBeInTheDocument();
+
+  // Pushing ?open= again opens the dialog, and navigating Back closes it.
+  await screen.router!.navigate({ href: initialHref });
+  await expect.element(dialog).toBeVisible();
+  screen.router!.history.back();
+  await expect.element(dialog).not.toBeInTheDocument();
+  expect(screen.router?.state.location.searchStr).toBe("?view=pages&mode=work");
+
+  // Ask for changes navigates straight to the source thread without racing a /library replace.
+  await screen.router!.navigate({ href: initialHref });
+  await expect.element(dialog).toBeVisible();
+  await userEvent.click(dialog.getByRole("button", { name: "Ask for changes" }));
+  await vi.waitFor(() =>
+    expect(screen.router?.state.location.pathname).toBe("/remote/thread-open"),
+  );
 });

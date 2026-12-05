@@ -82,12 +82,16 @@ import { WorkspacePageContainer } from "../WorkspacePageContainer";
 import { WorkspacePageHeader } from "../WorkspacePageHeader";
 import {
   askForChangesPrompt,
+  globalLibrarySources,
   htmlLibraryEntryOverrideChange,
   htmlLibraryPatchApplied,
   isValidLibraryEntryTitle,
+  libraryEntriesSignature,
   libraryEntryKey,
+  libraryOpenKeyFromSearch,
   libraryPageView,
   librarySources,
+  libraryUrlWithOpen,
   loadLibraryPages,
   loadPinnedLibraryEntries,
   startLibrary,
@@ -111,7 +115,7 @@ import {
   type LibraryView,
 } from "./libraryFiles.logic";
 
-const listHtmlLibrary = createEnvironmentRpcQueryAtomFamily(connectionAtomRuntime, {
+export const listHtmlLibrary = createEnvironmentRpcQueryAtomFamily(connectionAtomRuntime, {
   label: "environment-data:orchestration:html-library",
   tag: ORCHESTRATION_V2_WS_METHODS.listHtmlLibrary,
   staleTimeMs: 0,
@@ -149,10 +153,7 @@ function LibraryPreview({
         htmlRender={entry}
         threadRef={scopeThreadRef(entry.environmentId, entry.threadId)}
         onClose={close}
-        onAskForChanges={() => {
-          close();
-          onAskForChanges(entry);
-        }}
+        onAskForChanges={() => onAskForChanges(entry)}
       />
     );
   }
@@ -446,11 +447,15 @@ function LibraryResults({
   sources,
   mode,
   environments,
+  openKey,
+  onClearOpen,
   onShowAll,
 }: {
   readonly sources: Parameters<typeof startLibrary>[0];
   readonly mode: LibraryMode;
   readonly environments: ReturnType<typeof useEnvironments>["environments"];
+  readonly openKey: string | null;
+  readonly onClearOpen: () => void;
   readonly onShowAll: () => void;
 }) {
   const gt = useGT();
@@ -475,13 +480,7 @@ function LibraryResults({
 
   const environmentsById = new Map(environments.map((env) => [env.environmentId, env]));
   const connectedSources = sources.filter((source) => connected.includes(source.environmentId));
-  const entriesSignature = JSON.stringify(
-    connectedSources.map(
-      (source) =>
-        environmentsById.get(source.environmentId)?.serverConfig?.settings.htmlLibraryEntries ??
-        null,
-    ),
-  );
+  const entriesSignature = libraryEntriesSignature(connectedSources, environments);
 
   const startRequest = () => {
     activeRequest.current?.abort();
@@ -605,6 +604,7 @@ function LibraryResults({
   });
 
   const handleAskForChanges = useStableCallback((entry: HtmlLibraryEntry) => {
+    setSelected(null);
     const threadRef = scopeThreadRef(entry.environmentId, entry.threadId);
     const drafts = useComposerDraftStore.getState();
     const existing = drafts.getComposerDraft(threadRef)?.prompt ?? "";
@@ -622,6 +622,17 @@ function LibraryResults({
   const recentEntries = view.entries.filter(
     (entry) => !entry.pinned && !pinnedKeys.has(libraryEntryKey(entry)),
   );
+  const openEntry =
+    openKey === null
+      ? null
+      : (pinnedEntries.find((entry) => libraryEntryKey(entry) === openKey) ??
+        pages.entries.find((entry) => libraryEntryKey(entry) === openKey) ??
+        null);
+  const activeSelected = openEntry ?? selected;
+  const closeSelected = () => {
+    setSelected(null);
+    if (openKey !== null) onClearOpen();
+  };
   const labels = new Map(environments.map(({ environmentId, label }) => [environmentId, label]));
   const hasPinned = pinnedEntries.length > 0;
   const hasRecent = recentEntries.length > 0;
@@ -735,10 +746,11 @@ function LibraryResults({
           </Button>
         </div>
       ) : null}
-      {selected ? (
+      {activeSelected ? (
         <LibraryPreview
-          entry={selected}
-          close={() => setSelected(null)}
+          key={libraryEntryKey(activeSelected)}
+          entry={activeSelected}
+          close={closeSelected}
           onAskForChanges={handleAskForChanges}
         />
       ) : null}
@@ -983,6 +995,12 @@ function HtmlLibraryContent({
   const threadShells = useQuietThreadShells();
   const view = libraryViewFromSearch(location.searchStr);
   const mode = libraryModeFromSearch(location.searchStr);
+  const openKey = libraryOpenKeyFromSearch(location.searchStr);
+  const clearOpen = () =>
+    void navigate({
+      href: libraryUrlWithOpen(location.pathname, location.searchStr, location.hash, null),
+      replace: true,
+    });
   const showModeFilter = shouldShowLibraryModeFilter({
     appMode,
     hasWorkThread: hasAnyWorkThread(threadShells),
@@ -998,9 +1016,7 @@ function HtmlLibraryContent({
   const connected = useConnectedEnvironmentIds();
   const sources = projectKey
     ? librarySources(group?.memberProjects ?? [])
-    : environments
-        .map(({ environmentId }) => ({ environmentId }))
-        .sort((a, b) => a.environmentId.localeCompare(b.environmentId));
+    : globalLibrarySources(environments);
   const resultsKey = JSON.stringify([
     mode,
     sources,
@@ -1102,6 +1118,8 @@ function HtmlLibraryContent({
                   sources={sources}
                   mode={mode}
                   environments={environments}
+                  openKey={openKey}
+                  onClearOpen={clearOpen}
                   onShowAll={() => showMode("all")}
                 />
               )

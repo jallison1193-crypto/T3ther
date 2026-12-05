@@ -16,6 +16,7 @@ import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { SidebarMenu, SidebarMenuButton, SidebarMenuItem, useSidebar } from "../ui/sidebar";
 import { registerSpaceNavigation, type Space } from "./spaceNavigation";
 import { inboxBadgeLabel } from "./InboxDrawer.logic";
+import { isLibraryRoute } from "./LibraryDrawer.logic";
 import { useSidebarModeStore } from "./sidebarModeStore";
 import { useInboxThreads } from "./useInboxThreads";
 
@@ -40,10 +41,7 @@ function SpaceRailContent() {
   const navigate = useNavigate();
   const navigateToMainApp = useNavigateToMainApp();
   const onLibraryRoute = useLocation({
-    select: (location) =>
-      location.pathname === "/library" ||
-      location.pathname.startsWith("/library/") ||
-      /^\/projects\/[^/]+\/library(?:\/|$)/.test(location.pathname),
+    select: (location) => isLibraryRoute(location.pathname),
   });
   const { isMobile, open, openMobile, setOpen, setOpenMobile } = useSidebar();
   const drawerOpen = isMobile ? openMobile : open;

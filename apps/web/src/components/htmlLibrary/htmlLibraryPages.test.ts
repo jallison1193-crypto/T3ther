@@ -3,9 +3,14 @@ import { expect, it, vi } from "vite-plus/test";
 
 import {
   askForChangesPrompt,
+  globalLibrarySources,
   htmlLibraryEntryOverrideChange,
+  libraryEntriesSignature,
+  libraryEntryKey,
+  libraryOpenKeyFromSearch,
   libraryPageView,
   librarySources,
+  libraryUrlWithOpen,
   loadLibraryPages,
   loadPinnedLibraryEntries,
   startLibrary,
@@ -184,4 +189,42 @@ it("merges pinned entries newest pin first, ignores older servers' unpinned resu
   expect(askForChangesPrompt("Existing draft\n", "Quarterly chart")).toBe(
     'Existing draft\nChange the page "Quarterly chart": ',
   );
+});
+
+it("reads and updates the open search param without losing view, mode, or hash, and builds global sources and signatures", () => {
+  const key = libraryEntryKey({ environmentId: first, attachmentId: "att:1" });
+  expect(libraryOpenKeyFromSearch("")).toBeNull();
+  expect(libraryOpenKeyFromSearch("?open=")).toBeNull();
+  const withOpen = libraryUrlWithOpen("/library", "?view=pages&mode=work", "#top", key);
+  const queryStart = withOpen.indexOf("?");
+  const hashStart = withOpen.indexOf("#");
+  const search = withOpen.slice(queryStart, hashStart);
+  expect(libraryOpenKeyFromSearch(search)).toBe(key);
+  expect(new URLSearchParams(search).get("view")).toBe("pages");
+  expect(new URLSearchParams(search).get("mode")).toBe("work");
+  expect(withOpen.endsWith("#top")).toBe(true);
+  expect(libraryUrlWithOpen("/library", search, "#top", null)).toBe(
+    "/library?view=pages&mode=work#top",
+  );
+
+  const sources = globalLibrarySources([{ environmentId: second }, { environmentId: first }]);
+  expect(sources).toEqual([{ environmentId: first }, { environmentId: second }]);
+  const before = libraryEntriesSignature(sources, [
+    { environmentId: first, serverConfig: { settings: { htmlLibraryEntries: {} } } },
+    { environmentId: second, serverConfig: null },
+  ]);
+  const after = libraryEntriesSignature(sources, [
+    {
+      environmentId: first,
+      serverConfig: {
+        settings: {
+          htmlLibraryEntries: {
+            a1: { threadId, itemId: TurnItemId.make("item-1"), pinnedAt: "2026-12-05T00:00:00Z" },
+          },
+        },
+      },
+    },
+    { environmentId: second, serverConfig: null },
+  ]);
+  expect(after).not.toBe(before);
 });

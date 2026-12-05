@@ -52,6 +52,33 @@ export function librarySources(
   return sources;
 }
 
+export function globalLibrarySources(
+  environments: readonly { readonly environmentId: EnvironmentId }[],
+): Source[] {
+  return environments
+    .map(({ environmentId }) => ({ environmentId }))
+    .sort((a, b) => compare(a.environmentId, b.environmentId));
+}
+
+export function libraryEntriesSignature(
+  sources: readonly Source[],
+  environments: readonly {
+    readonly environmentId: EnvironmentId;
+    readonly serverConfig?: {
+      readonly settings: Pick<ServerSettings, "htmlLibraryEntries">;
+    } | null;
+  }[],
+): string {
+  const environmentsById = new Map(environments.map((env) => [env.environmentId, env]));
+  return JSON.stringify(
+    sources.map(
+      (source) =>
+        environmentsById.get(source.environmentId)?.serverConfig?.settings.htmlLibraryEntries ??
+        null,
+    ),
+  );
+}
+
 export function startLibrary(sources: readonly Source[]): LibraryPages {
   return {
     streams: sources.map((source) => ({ ...source, cursor: undefined, unavailable: false })),
@@ -69,6 +96,27 @@ function comparePosition(a: Cursor, b: Cursor) {
 
 export function libraryEntryKey(entry: Pick<HtmlLibraryEntry, "environmentId" | "attachmentId">) {
   return JSON.stringify([entry.environmentId, entry.attachmentId]);
+}
+
+export function libraryOpenKeyFromSearch(search: string): string | null {
+  const value = new URLSearchParams(search).get("open");
+  return value !== null && value.length > 0 ? value : null;
+}
+
+export function libraryUrlWithOpen(
+  pathname: string,
+  searchStr: string,
+  hash: string,
+  openKey: string | null,
+): string {
+  const params = new URLSearchParams(searchStr);
+  if (openKey === null) {
+    params.delete("open");
+  } else {
+    params.set("open", openKey);
+  }
+  const query = params.toString();
+  return `${pathname}${query.length > 0 ? `?${query}` : ""}${hash}`;
 }
 
 export function askForChangesPrompt(existingPrompt: string, title: string): string {

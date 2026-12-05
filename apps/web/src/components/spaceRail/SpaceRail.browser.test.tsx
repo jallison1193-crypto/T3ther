@@ -119,6 +119,20 @@ describe("SpaceRail", () => {
       await expect
         .element(rail.getByRole("button", { name: "Library", exact: true }))
         .toHaveAttribute("aria-pressed", "true");
+      await expect
+        .element(screen.getByRole("heading", { name: "Library", exact: true }))
+        .toBeVisible();
+      await expect
+        .element(screen.getByRole("link", { name: "Open Library", exact: true }))
+        .toHaveAttribute("href", "/library");
+      await rail.getByRole("button", { name: "Inbox (0)", exact: true }).click();
+      await expect
+        .element(screen.getByRole("heading", { name: "Inbox", exact: true }))
+        .toBeVisible();
+      await rail.getByRole("button", { name: "Library", exact: true }).click();
+      await expect
+        .element(screen.getByRole("heading", { name: "Library", exact: true }))
+        .toBeVisible();
       await screen.getByRole("button", { name: "Go to Work", exact: true }).click();
       await vi.waitFor(() => expect(screen.router!.state.location.pathname).toBe("/"));
       await expect.element(drawer).toHaveTextContent("work");
