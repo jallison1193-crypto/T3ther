@@ -4,7 +4,7 @@ The first public release of T3ther, an independent fork of [T3 Code](https://git
 
 **This is an alpha.** One person has tested it, on Windows only. The fork's own features have not been checked on macOS, Linux or iOS. There is a Windows installer; on macOS and Linux you run it from source (see [Install](#install)).
 
-Based on T3 Code 0.1.12, synced with upstream `main` on November 26, 2026.
+Based on T3 Code 0.1.13, synced with upstream `main` on December 4, 2026.
 
 ## What's in it
 
