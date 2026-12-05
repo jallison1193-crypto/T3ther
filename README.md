@@ -7,7 +7,7 @@
 
 T3ther is an independent fork of [T3 Code](https://github.com/pingdotgg/t3code). It is not affiliated with, endorsed by or maintained by T3 Tools, Inc. Please don't ask the T3 Code team for help with T3ther.
 
-<p align="center"><img src="./.github/readme/t3ther-coordinator.webp" width="900" alt="A project coordinator in T3ther saving a plan and launching two threads" /></p>
+**Testers and contributors wanted.** T3ther is built by one person, so every bug report and pull request helps. I especially need help building the macOS desktop app. See [Help wanted](#help-wanted).
 
 ## What T3ther adds
 
@@ -21,8 +21,6 @@ Everything in T3 Code still works: your own agent subscriptions, every provider 
 - **Project home** opens on the coordinator. Threads it starts open beside it, and a **Threads board** groups the rest by state, with a "Since you were away" line for what changed.
 - **Suggested threads.** An agent can propose follow-up threads; you start one with a click.
 - An optional **projects-first sidebar** with a **Needs you** section for anything waiting on you, across every project.
-
-<p align="center"><img src="./.github/readme/t3ther-threads-board.webp" width="900" alt="The Threads board grouping a project's threads by state" /></p>
 
 ### Work mode
 
@@ -41,8 +39,6 @@ Ask any agent for a change, such as "make the sidebar denser" or "add a Pomodoro
 - Repo plugins in a project's `.t3/plugins/` stay off until you turn them on.
 - Settings > Plugins has a switch that turns all plugins off.
 
-<p align="center"><img src="./.github/readme/t3ther-plugin-panel.webp" width="900" alt="A Pomodoro timer plugin open in the right panel beside a thread" /></p>
-
 [Plugins guide](./docs/user/plugins.md)
 
 ### Bots
@@ -55,8 +51,6 @@ A bot is a named agent with a goal, a model, memory and triggers (a schedule or 
 - **Daily summary** (optional): once a day the bot writes up what it did and what waits on you.
 - Bots run on **Claude, Codex, Antigravity and Grok**. Other providers are blocked unless you pick the clearly marked "Provider's own approvals (less safe)" option for that bot.
 - Turn all bots off in **Settings > Bots**.
-
-<p align="center"><img src="./.github/readme/t3ther-bot.webp" width="900" alt="A bot run waiting in Needs you while the safety gate holds a web fetch for approval" /></p>
 
 [Bots guide](./docs/user/bots.md)
 
@@ -86,7 +80,7 @@ For this alpha there is a Windows installer, or you can run T3ther from source. 
 | --------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Server with the web app, from source                                                    | Works. Steps below.                                                                                                                                                                                                                                                                                |
 | Desktop app for Windows                                                                 | Download `T3ther-<version>-x64.exe` from [Releases](https://github.com/jallison1193-crypto/T3ther/releases). It installs beside T3 Code and keeps its data in `~/.t3ther`. See [Desktop app](#desktop-app-windows).                                                                                |
-| Desktop app for macOS and Linux                                                         | Not yet. Run the server from source.                                                                                                                                                                                                                                                               |
+| Desktop app for macOS and Linux                                                         | Not yet. Run the server from source. Can you help build the Mac app? See [Help wanted](#help-wanted).                                                                                                                                                                                              |
 | `npx t3`, the t3.codes install scripts, Homebrew, winget and the other package managers | These install official T3 Code, not T3ther.                                                                                                                                                                                                                                                        |
 | app.t3.codes                                                                            | That is official T3 Code's web app. It can connect to a T3ther server, but it won't show T3ther's features.                                                                                                                                                                                        |
 | Phone                                                                                   | Use the regular T3 Code app for [iOS](https://apps.apple.com/us/app/t3-code-remote-claude-more/id6787819824) or [Android](https://play.google.com/store/apps/details?id=com.t3tools.t3code) and connect it to your T3ther server. Your threads show up there, but T3ther's own features don't yet. |
@@ -148,13 +142,18 @@ These are on hold or still being built.
 - [Visual replies and the Library](./docs/user/html-renders.md)
 - [All docs](./docs/user/README.md). Most pages come from T3 Code and describe features T3ther shares.
 
-## Contributing and bug reports
+## Help wanted
 
-T3ther is a small one-person project. Bug reports are welcome. Please include your OS, the agent you used, and steps to reproduce.
+T3ther is a one-person project, and I'd love help testing it and building it.
+
+- **Test it.** Use it on your own projects and report what breaks. Reports from macOS, Linux and iOS help most, since only Windows has been tested.
+- **Build the Mac app.** There is no macOS desktop app yet, and I don't have a Mac to build or test one. If you have a Mac and know Electron, this is the biggest help you could give.
+- **Fix bugs and add features.** Small pull requests are welcome. For a large one, open an issue first so we can agree on the approach.
+
+When you report a bug, include your OS, the agent you used, and steps to reproduce.
 
 - Report T3ther bugs in this repository's [Issues](https://github.com/jallison1193-crypto/T3ther/issues), not to T3 Code.
 - If the same bug happens in official T3 Code, report it [there](https://github.com/pingdotgg/t3code) under their rules.
-- Ask before you start a large pull request.
 
 ## Support the project
 
