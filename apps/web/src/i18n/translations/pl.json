@@ -23257,8 +23257,62 @@
   "d013fecdabd3c75f": "Domyślnie zaczynaj nowe worktree od zdalnego repo",
   "f679a90b37c71003": "Tworzenie",
   "c7dc5fc7033b8b8f": "Gałęzie",
-  "bbc646fa31828539": "Brak botów. Utwórz bota, aby działał według harmonogramu lub webhooka.",
+  "5e33ee5f0f87b8f8": "Brak harmonogramu",
+  "b62734bd69c48566": "Następne uruchomienie wkrótce",
+  "944f030011238561": "Następne uruchomienie za niecałą minutę",
+  "5965483ee4b3f14e": ["Następne uruchomienie za ", ["minutes"], " min"],
+  "6d5f71d6ae703225": ["Następne uruchomienie za ", ["hours"], " godz."],
+  "444f3419015e31c6": ["Następne uruchomienie ", ["when"]],
+  "a6998b84eb570ded": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["used"], " / ", ["limit"], " uruchomienie"],
+        "few": [["used"], " / ", ["limit"], " uruchomienia"],
+        "many": [["used"], " / ", ["limit"], " uruchomień"],
+        "other": [["used"], " / ", ["limit"], " uruchomienia"]
+      }
+    ]
+  ],
+  "53df0600313b6fc3": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " uruchomienie"],
+        "few": [["count"], " uruchomienia"],
+        "many": [["count"], " uruchomień"],
+        "other": [["count"], " uruchomienia"]
+      }
+    ]
+  ],
+  "242086740654908d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["used"], " / ", ["limit"], " token"],
+        "few": [["used"], " / ", ["limit"], " tokeny"],
+        "many": [["used"], " / ", ["limit"], " tokenów"],
+        "other": [["used"], " / ", ["limit"], " tokena"]
+      }
+    ]
+  ],
+  "caba8b8c1ca63a47": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["tokens"], " token"],
+        "few": [["tokens"], " tokeny"],
+        "many": [["tokens"], " tokenów"],
+        "other": [["tokens"], " tokena"]
+      }
+    ]
+  ],
   "92916d8bfa1904b1": "Brak uruchomień",
+  "bbc646fa31828539": "Brak botów. Utwórz bota, aby działał według harmonogramu lub webhooka.",
   "5d951bbad16901a1": "Przypięty",
   "c4dbb6883ec24931": "Inne wątki",
   "f97740a241059cb2": "Foldery wątków",
@@ -24393,18 +24447,6 @@
   "42db5ac20ca78625": "Żadne pytanie nie pasuje do filtra.",
   "cf89c8609f7d9be1": "Pytania",
   "ddb4eff81475fcdd": "Zamknięte gdzie indziej",
-  "53df0600313b6fc3": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " uruchomienie"],
-        "few": [["count"], " uruchomienia"],
-        "many": [["count"], " uruchomień"],
-        "other": [["count"], " uruchomienia"]
-      }
-    ]
-  ],
   "eea200a1bede92b3": [["count"], " oczekuje"],
   "417e75621733422e": [["count"], " z odpowiedzią"],
   "63b544ca065ab8d5": "Ukryj pominięte",

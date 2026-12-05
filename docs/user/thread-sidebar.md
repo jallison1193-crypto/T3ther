@@ -111,6 +111,9 @@ In both sidebar layouts, the Code and Work drawers show an **N waiting on you** 
 when something needs attention. Turn this line off with **Settings → General → Waiting on you link**;
 Inbox and its badge stay available.
 
+**Bots** shows each bot as a card with its status, next scheduled run, and today's run and token
+usage against its daily limits. Click a card to open the bot's page, or expand it to open its runs.
+
 To reclassify an existing thread, open its menu and choose **Move to Work** or **Move to Code**.
 
 ## Settle, snooze, and archive

@@ -21731,8 +21731,54 @@
   "d013fecdabd3c75f": "Crear los worktrees nuevos desde el remoto por defecto",
   "f679a90b37c71003": "Creación",
   "c7dc5fc7033b8b8f": "Ramas",
-  "bbc646fa31828539": "Aún no hay bots. Crea uno para ejecutarlo de forma programada o mediante un webhook.",
+  "5e33ee5f0f87b8f8": "Sin horario",
+  "b62734bd69c48566": "Próxima ejecución pronto",
+  "944f030011238561": "Próxima ejecución en menos de un minuto",
+  "5965483ee4b3f14e": ["Próxima ejecución en ", ["minutes"], " min"],
+  "6d5f71d6ae703225": ["Próxima ejecución en ", ["hours"], " h"],
+  "444f3419015e31c6": ["Próxima ejecución ", ["when"]],
+  "a6998b84eb570ded": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["used"], " / ", ["limit"], " ejecución"],
+        "other": [["used"], " / ", ["limit"], " ejecuciones"]
+      }
+    ]
+  ],
+  "53df0600313b6fc3": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " ejecución"],
+        "other": [["count"], " ejecuciones"]
+      }
+    ]
+  ],
+  "242086740654908d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["used"], " / ", ["limit"], " token"],
+        "other": [["used"], " / ", ["limit"], " tokens"]
+      }
+    ]
+  ],
+  "caba8b8c1ca63a47": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["tokens"], " token"],
+        "other": [["tokens"], " tokens"]
+      }
+    ]
+  ],
   "92916d8bfa1904b1": "Aún no hay ejecuciones",
+  "bbc646fa31828539": "Aún no hay bots. Crea uno para ejecutarlo de forma programada o mediante un webhook.",
   "5d951bbad16901a1": "Fijados",
   "c4dbb6883ec24931": "Otros hilos",
   "f97740a241059cb2": "Carpetas de hilos",
@@ -22763,16 +22809,6 @@
   "42db5ac20ca78625": "Ninguna pregunta coincide con el filtro.",
   "cf89c8609f7d9be1": "Preguntas",
   "ddb4eff81475fcdd": "Cerrada en otro lugar",
-  "53df0600313b6fc3": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " ejecución"],
-        "other": [["count"], " ejecuciones"]
-      }
-    ]
-  ],
   "eea200a1bede92b3": [["count"], " en espera"],
   "417e75621733422e": [["count"], " respondidas"],
   "63b544ca065ab8d5": "Ocultar omitidos",

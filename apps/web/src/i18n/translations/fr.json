@@ -21854,8 +21854,58 @@
   "d013fecdabd3c75f": "Faire partir les nouveaux worktrees du distant par défaut",
   "f679a90b37c71003": "Création",
   "c7dc5fc7033b8b8f": "Branches",
-  "bbc646fa31828539": "Aucun bot pour le moment. Créez-en un pour l’exécuter selon une planification ou un webhook.",
+  "5e33ee5f0f87b8f8": "Aucune planification",
+  "b62734bd69c48566": "Prochaine exécution bientôt",
+  "944f030011238561": "Prochaine exécution dans moins d’une minute",
+  "5965483ee4b3f14e": ["Prochaine exécution dans ", ["minutes"], " min"],
+  "6d5f71d6ae703225": ["Prochaine exécution dans ", ["hours"], " h"],
+  "444f3419015e31c6": ["Prochaine exécution ", ["when"]],
+  "a6998b84eb570ded": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["used"], " / ", ["limit"], " exécution"],
+        "many": [["used"], " / ", ["limit"], " exécutions"],
+        "other": [["used"], " / ", ["limit"], " exécutions"]
+      }
+    ]
+  ],
+  "53df0600313b6fc3": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " exécution"],
+        "many": [["count"], " exécutions"],
+        "other": [["count"], " exécutions"]
+      }
+    ]
+  ],
+  "242086740654908d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["used"], " / ", ["limit"], " jeton"],
+        "many": [["used"], " / ", ["limit"], " jetons"],
+        "other": [["used"], " / ", ["limit"], " jetons"]
+      }
+    ]
+  ],
+  "caba8b8c1ca63a47": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["tokens"], " jeton"],
+        "many": [["tokens"], " jetons"],
+        "other": [["tokens"], " jetons"]
+      }
+    ]
+  ],
   "92916d8bfa1904b1": "Aucune exécution pour le moment",
+  "bbc646fa31828539": "Aucun bot pour le moment. Créez-en un pour l’exécuter selon une planification ou un webhook.",
   "5d951bbad16901a1": "Épinglés",
   "c4dbb6883ec24931": "Autres fils",
   "f97740a241059cb2": "Dossiers de fils",
@@ -22881,17 +22931,6 @@
   "42db5ac20ca78625": "Aucune question ne correspond au filtre.",
   "cf89c8609f7d9be1": "Questions",
   "ddb4eff81475fcdd": "Fermée ailleurs",
-  "53df0600313b6fc3": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " exécution"],
-        "many": [["count"], " exécutions"],
-        "other": [["count"], " exécutions"]
-      }
-    ]
-  ],
   "eea200a1bede92b3": [["count"], " en attente"],
   "417e75621733422e": [["count"], " répondues"],
   "63b544ca065ab8d5": "Masquer les éléments ignorés",

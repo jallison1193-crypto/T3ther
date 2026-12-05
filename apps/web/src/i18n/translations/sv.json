@@ -21623,8 +21623,54 @@
   "d013fecdabd3c75f": "Starta nya worktrees från fjärrgrenen som standard",
   "f679a90b37c71003": "Skapande",
   "c7dc5fc7033b8b8f": "Grenar",
-  "bbc646fa31828539": "Inga botar ännu. Skapa en för att köra enligt schema eller via webhook.",
+  "5e33ee5f0f87b8f8": "Inget schema",
+  "b62734bd69c48566": "Nästa körning snart",
+  "944f030011238561": "Nästa körning om mindre än en minut",
+  "5965483ee4b3f14e": ["Nästa körning om ", ["minutes"], " min"],
+  "6d5f71d6ae703225": ["Nästa körning om ", ["hours"], " h"],
+  "444f3419015e31c6": ["Nästa körning ", ["when"]],
+  "a6998b84eb570ded": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["used"], " / ", ["limit"], " körning"],
+        "other": [["used"], " / ", ["limit"], " körningar"]
+      }
+    ]
+  ],
+  "53df0600313b6fc3": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " körning"],
+        "other": [["count"], " körningar"]
+      }
+    ]
+  ],
+  "242086740654908d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["used"], " / ", ["limit"], " token"],
+        "other": [["used"], " / ", ["limit"], " tokens"]
+      }
+    ]
+  ],
+  "caba8b8c1ca63a47": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["tokens"], " token"],
+        "other": [["tokens"], " tokens"]
+      }
+    ]
+  ],
   "92916d8bfa1904b1": "Inga körningar ännu",
+  "bbc646fa31828539": "Inga botar ännu. Skapa en för att köra enligt schema eller via webhook.",
   "5d951bbad16901a1": "Fäst",
   "c4dbb6883ec24931": "Övriga trådar",
   "f97740a241059cb2": "Trådmappar",
@@ -22614,16 +22660,6 @@
   "42db5ac20ca78625": "Ingen fråga matchar filtret.",
   "cf89c8609f7d9be1": "Frågor",
   "ddb4eff81475fcdd": "Stängd någon annanstans",
-  "53df0600313b6fc3": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " körning"],
-        "other": [["count"], " körningar"]
-      }
-    ]
-  ],
   "eea200a1bede92b3": [["count"], " väntar"],
   "417e75621733422e": [["count"], " besvarade"],
   "63b544ca065ab8d5": "Dölj överhoppade",

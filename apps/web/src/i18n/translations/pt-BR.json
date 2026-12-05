@@ -21754,8 +21754,58 @@
   "d013fecdabd3c75f": "Iniciar novos worktrees do remoto por padrão",
   "f679a90b37c71003": "Criação",
   "c7dc5fc7033b8b8f": "Branches",
-  "bbc646fa31828539": "Ainda não há bots. Crie um para executar por agendamento ou webhook.",
+  "5e33ee5f0f87b8f8": "Sem agendamento",
+  "b62734bd69c48566": "Próxima execução em breve",
+  "944f030011238561": "Próxima execução em menos de um minuto",
+  "5965483ee4b3f14e": ["Próxima execução em ", ["minutes"], " min"],
+  "6d5f71d6ae703225": ["Próxima execução em ", ["hours"], " h"],
+  "444f3419015e31c6": ["Próxima execução ", ["when"]],
+  "a6998b84eb570ded": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["used"], " / ", ["limit"], " execução"],
+        "many": [["used"], " / ", ["limit"], " execuções"],
+        "other": [["used"], " / ", ["limit"], " execuções"]
+      }
+    ]
+  ],
+  "53df0600313b6fc3": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " execução"],
+        "many": [["count"], " execuções"],
+        "other": [["count"], " execuções"]
+      }
+    ]
+  ],
+  "242086740654908d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["used"], " / ", ["limit"], " token"],
+        "many": [["used"], " / ", ["limit"], " tokens"],
+        "other": [["used"], " / ", ["limit"], " tokens"]
+      }
+    ]
+  ],
+  "caba8b8c1ca63a47": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["tokens"], " token"],
+        "many": [["tokens"], " tokens"],
+        "other": [["tokens"], " tokens"]
+      }
+    ]
+  ],
   "92916d8bfa1904b1": "Ainda não há execuções",
+  "bbc646fa31828539": "Ainda não há bots. Crie um para executar por agendamento ou webhook.",
   "5d951bbad16901a1": "Fixadas",
   "c4dbb6883ec24931": "Outras threads",
   "f97740a241059cb2": "Pastas de threads",
@@ -22778,17 +22828,6 @@
   "42db5ac20ca78625": "Nenhuma pergunta corresponde ao filtro.",
   "cf89c8609f7d9be1": "Perguntas",
   "ddb4eff81475fcdd": "Fechada em outro lugar",
-  "53df0600313b6fc3": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " execução"],
-        "many": [["count"], " execuções"],
-        "other": [["count"], " execuções"]
-      }
-    ]
-  ],
   "eea200a1bede92b3": [["count"], " aguardando"],
   "417e75621733422e": [["count"], " respondidas"],
   "63b544ca065ab8d5": "Ocultar puladas",

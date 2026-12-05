@@ -21813,8 +21813,54 @@
   "d013fecdabd3c75f": "Neue Worktrees standardmäßig vom Remote starten",
   "f679a90b37c71003": "Erstellung",
   "c7dc5fc7033b8b8f": "Branches",
-  "bbc646fa31828539": "Noch keine Bots. Erstelle einen, um ihn nach Zeitplan oder per Webhook auszuführen.",
+  "5e33ee5f0f87b8f8": "Kein Zeitplan",
+  "b62734bd69c48566": "Nächste Ausführung bald",
+  "944f030011238561": "Nächste Ausführung in weniger als einer Minute",
+  "5965483ee4b3f14e": ["Nächste Ausführung in ", ["minutes"], " Min."],
+  "6d5f71d6ae703225": ["Nächste Ausführung in ", ["hours"], " Std."],
+  "444f3419015e31c6": ["Nächste Ausführung ", ["when"]],
+  "a6998b84eb570ded": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["used"], " / ", ["limit"], " Ausführung"],
+        "other": [["used"], " / ", ["limit"], " Ausführungen"]
+      }
+    ]
+  ],
+  "53df0600313b6fc3": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Lauf"],
+        "other": [["count"], " Läufe"]
+      }
+    ]
+  ],
+  "242086740654908d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["used"], " / ", ["limit"], " Token"],
+        "other": [["used"], " / ", ["limit"], " Tokens"]
+      }
+    ]
+  ],
+  "caba8b8c1ca63a47": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["tokens"], " Token"],
+        "other": [["tokens"], " Tokens"]
+      }
+    ]
+  ],
   "92916d8bfa1904b1": "Noch keine Ausführungen",
+  "bbc646fa31828539": "Noch keine Bots. Erstelle einen, um ihn nach Zeitplan oder per Webhook auszuführen.",
   "5d951bbad16901a1": "Angeheftet",
   "c4dbb6883ec24931": "Weitere Threads",
   "f97740a241059cb2": "Thread-Ordner",
@@ -22840,16 +22886,6 @@
   "42db5ac20ca78625": "Keine Frage passt zum Filter.",
   "cf89c8609f7d9be1": "Fragen",
   "ddb4eff81475fcdd": "Anderswo geschlossen",
-  "53df0600313b6fc3": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " Lauf"],
-        "other": [["count"], " Läufe"]
-      }
-    ]
-  ],
   "eea200a1bede92b3": [["count"], " wartend"],
   "417e75621733422e": [["count"], " beantwortet"],
   "63b544ca065ab8d5": "Übersprungene ausblenden",
