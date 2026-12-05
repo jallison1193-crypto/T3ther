@@ -42,3 +42,35 @@ finishes the submodules of a recreation a stopped turn left unfinished
 preserves recreation interrupts and retries, then fails the final attempt before provider start
 recovers the local or newest pushed thread tip, else the current branch, remote default, or detached HEAD
 restored setup respects
+# Desktop tests that fail on plain upstream eddb1474e9f on Windows (Linux-only compositors, AppImage and POSIX paths; checked 2026-12-04).
+BrowserSession > clearing cookies deletes a saved approval even when none are loaded
+BrowserSession > remembers approvals across restarts, but not incognito ones
+DesktopCliCommand > finds and removes a link left by a previous T3 home
+DesktopCliCommand > links the launcher onto PATH and removes only that link
+DesktopCliCommand > never replaces or removes a t3 it did not create
+DesktopCliCommand > refuses to install behind another t3 that runs first
+DesktopUpdates > drops the update restart marker when an install is interrupted
+DesktopUpdates > marks the backend stop for an install as an update restart
+DesktopUpdates > updates Linux .deb installs and leaves other non-AppImage installs off
+accepts Niri version 25.11
+accepts Niri version 26.04
+accepts Niri version niri 26.04 (abc)
+bounds malformed compositor replies
+cancels pending activation when capture feedback is closed
+does not activate T3 until requested, then matches PID and title
+does not attach accessibility identity if the captured window changed
+does not use stale, relative, or sandboxed Niri sockets
+fails promptly when Niri disconnects
+fails without a focused window rather than taking the screen
+installs offline at a stable executable path and probes only capabilities
+rejects ambiguous activation targets
+rejects compositor errors and cleans up its temporary image
+rejects unsupported Niri version 24.11
+rejects unsupported Niri version 25.05
+rejects unsupported Niri version unknown
+renderCliShim > extracts the AppImage where it cannot be mounted
+renderCliShim > keeps the install's T3 home under sudo, unless one is set
+renderCliShim > runs an installed app's server directly
+renderCliShim > tells the CLI it runs from the mounted AppImage
+selects the native adapter without needing a portal or GNOME extension
+waits for the restored T3 window to map instead of polling
