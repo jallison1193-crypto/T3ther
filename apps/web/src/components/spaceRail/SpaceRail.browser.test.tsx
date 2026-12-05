@@ -4,11 +4,10 @@ import { page, userEvent } from "vite-plus/test/browser";
 
 import "~/index.css";
 
-import { act, render } from "../../../test/render";
+import { render } from "../../../test/render";
 import { __setClientSettingsForTests } from "~/hooks/useSettings";
 import { useSidebarModeTabs } from "../sidebar/useSidebarModeTabs";
 import { AppSidebarLayout } from "../AppSidebarLayout";
-import { SidebarTrigger } from "../ui/sidebar";
 import { useSidebarModeStore } from "./sidebarModeStore";
 import { useSpacePaletteItems } from "./useSpacePaletteItems";
 
@@ -109,29 +108,33 @@ describe("SpaceRail", () => {
     },
   );
 
-  it("puts the rail inside a narrow sidebar sheet and updates the Bots gate", async () => {
+  it("puts the rail inside a narrow sidebar sheet", async () => {
     setup();
     await page.viewport(390, 844);
     await using screen = await render(
       <AppSidebarLayout>
-        <SidebarTrigger />
+        <main />
       </AppSidebarLayout>,
     );
-    await screen.getByRole("button", { name: "Toggle Sidebar" }).click();
+    await screen.getByRole("button", { name: "Toggle main sidebar" }).click();
     const rail = page.getByRole("navigation", { name: "Spaces" });
     await expect.element(rail).toBeVisible();
-    const element = rail.element();
-    expect(element.closest('[data-mobile="true"]')).not.toBeNull();
+    expect(rail.element().closest('[data-mobile="true"]')).not.toBeNull();
     await rail.getByRole("button", { name: "Work", exact: true }).click();
     await expect.element(page.getByTestId("drawer-mode")).toHaveTextContent("work");
+  });
+
+  it("leaves Bots out of the rail when bots are off", async () => {
+    setup();
     mocks.botsEnabled = false;
-    await act(() =>
-      screen.rerender(
-        <AppSidebarLayout>
-          <SidebarTrigger />
-        </AppSidebarLayout>,
-      ),
+    await page.viewport(1280, 800);
+    await using screen = await render(
+      <AppSidebarLayout>
+        <main />
+      </AppSidebarLayout>,
     );
+    const rail = screen.getByRole("navigation", { name: "Spaces" });
+    await expect.element(rail.getByRole("button", { name: "Work", exact: true })).toBeVisible();
     await expect
       .element(rail.getByRole("button", { name: "Bots", exact: true }))
       .not.toBeInTheDocument();
