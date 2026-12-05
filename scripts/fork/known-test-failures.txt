@@ -20,3 +20,25 @@ moves an HTML preview's revision only for the page and the files it requested
 restores a legacy checkpoint after
 a model change after a Claude Code update
 persists Pi inventory removals across failed refreshes and registry restarts
+# Fail on plain upstream eddb1474e9f too (checked 2026-12-04 on this machine).
+# Need Node 26 (Uint8Array.fromBase64, node:sqlite StatementSync#stat); this machine runs Node 24.
+a recording does not block snapshots after a stalled stop
+agent recordings encode at the last reported frame rate
+recordings ack screencast frames without waiting for the encoder to decode them
+saves the last page state when stopping a recording
+records a secret and a link card without reading the thread's history
+starts, finishes and follows up a task without reading the parent's history
+# Windows paths, symlinks and Git worktree recreation.
+clears a profile by closing its open context before deleting its storage
+keeps human profiles persistent without sharing their storage with agents
+waits for the context to close when the same profile is cleared concurrently
+denies mutations through workspace symlinks that escape the writable roots
+rescans a directory when OpenCode adds a skill after its scan
+rescans for a skill added after the server's event stream drops
+fails command discovery instead of returning an empty successful workspace catalog
+keeps each workspace's skills and commands separate from the machine catalog
+coordinates provider startup with
+finishes the submodules of a recreation a stopped turn left unfinished
+preserves recreation interrupts and retries, then fails the final attempt before provider start
+recovers the local or newest pushed thread tip, else the current branch, remote default, or detached HEAD
+restored setup respects
