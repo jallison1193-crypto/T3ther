@@ -208,6 +208,24 @@ Asked for 2026-11-18; do it when the fork goes public, and ask Josh before the r
   - Done 2026-12-05: the default branch is `fork/main`, so GitHub shows T3ther's README (Josh); the description is T3ther's.
   - Release tag: a `v*.*.*` tag starts upstream's release workflow (guarded, but it runs). Suggested tag `t3ther-alpha.1`.
 
+## Milestone 8: Tether Rail redesign
+
+Josh picked Direction B, "Tether Rail", on 2026-12-05, using **T3 Code's default theme colors**: no warm tint and no new color tokens. The mockups are in `C:\Users\jalli\dev\t3ther-redesign\2026-12-05\`; use them for layout only, never for their colors.
+
+The idea: a 52px icon rail on the far left picks a space (Inbox, Code, Work, Bots, Library), and the drawer beside it shows only that space. It replaces the All / Code / Work / Bots tab strip. The rail drives the existing `sidebarModeFilter`, so thread data, routes and both sidebars (classic and projects-first) stay as they are.
+
+Rules for every slice: new fork files instead of growing upstream's `Sidebar.tsx`; existing tokens from `apps/web/src/index.css`; no looping animations; web and desktop (macOS traffic lights, Windows controls); narrow web screens show the rail inside the sidebar sheet; translated copy; command palette entries and keybindings for every space.
+
+1. Rail shell: the rail in `AppSidebarLayout`, wired to the mode filter, replacing the tab strip. Settings, plugins and usage icons move to the rail foot. Collapsing the sidebar keeps the rail visible.
+2. Inbox: a drawer with every thread and bot run that needs you, across projects. Code and Work drawers get a one-line "N waiting on you" link to it. The Needs you setting keeps working.
+3. Bots drawer: bot cards with status, the next run and daily run and token meters.
+4. Library space: opens the global Library; the drawer lists pinned and recent items.
+5. Tethered pane: the thread beside the coordinator gets a "Tethered to coordinator" bar showing notify-on-finish and a way to detach it.
+6. Inset canvas: the main pane as a rounded inset over the shell, using existing surface tokens.
+7. README screenshots retaken.
+
+Later, only if Josh wants it: the bot inspector panel on the right.
+
 ## Prompt recipes, not features
 
 Model roles per project (who plans, builds, reviews) and cross-provider review need no code: write them in the project instructions and let the coordinator use `delegate_task`. Ship examples in `docs/fork/recipes/` instead of building them in.
