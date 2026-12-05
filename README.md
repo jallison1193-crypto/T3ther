@@ -155,11 +155,9 @@ When you report a bug, include your OS, the agent you used, and steps to reprodu
 - Report T3ther bugs in this repository's [Issues](https://github.com/jallison1193-crypto/T3ther/issues), not to T3 Code.
 - If the same bug happens in official T3 Code, report it [there](https://github.com/pingdotgg/t3code) under their rules.
 
-<!-- Hidden until .github/FUNDING.yml has real handles.
 ## Support the project
 
-If T3ther saves you time, you can support it with the **Sponsor** button at the top of this page.
--->
+If T3ther saves you time, you can [buy me a coffee](https://buymeacoffee.com/jallison118) or use the **Sponsor** button at the top of this page.
 
 ## Built on T3 Code
 
