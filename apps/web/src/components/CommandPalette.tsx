@@ -1505,9 +1505,7 @@ function OpenCommandPaletteDialog(props: {
   };
 
   const spacePaletteItems = useSpacePaletteItems();
-  const actionItems: Array<CommandPaletteActionItem | CommandPaletteSubmenuItem> = [
-    ...spacePaletteItems,
-  ];
+  const actionItems: Array<CommandPaletteActionItem | CommandPaletteSubmenuItem> = [];
 
   if (projects.length > 0) {
     const activeProjectTitle =
@@ -2034,6 +2032,8 @@ function OpenCommandPaletteDialog(props: {
       await navigate({ to: "/usage" });
     },
   });
+
+  actionItems.push(...spacePaletteItems);
 
   for (const direction of [1, -1] as const) {
     const title =
