@@ -40,7 +40,7 @@ Based on T3 Code 0.1.12, synced with upstream `main` on November 26, 2026.
 - Daily run and token limits.
 - A private browser per bot, with a sign-in handoff to you; the bot carries on by itself afterwards.
 - An optional daily summary.
-- Supported on Claude, Codex, Antigravity and Grok. Other providers only with the "Provider's own approvals (less safe)" option.
+- Supported on Claude, Codex and Antigravity. Other providers only with the "Provider's own approvals (less safe)" option.
 
 ### Computer use (desktop)
 

@@ -49,7 +49,7 @@ A bot is a named agent with a goal, a model, memory and triggers (a schedule or 
 - **Daily limits** on runs and tokens, 24 runs and 2 million tokens a day by default.
 - **Its own browser.** Each bot has a private browser profile. When a site needs a login, the bot asks you to sign in, then carries on by itself.
 - **Daily summary** (optional): once a day the bot writes up what it did and what waits on you.
-- Bots run on **Claude, Codex, Antigravity and Grok**. Other providers are blocked unless you pick the clearly marked "Provider's own approvals (less safe)" option for that bot.
+- Bots run on **Claude, Codex and Antigravity**. Other providers are blocked unless you pick the clearly marked "Provider's own approvals (less safe)" option for that bot.
 - Turn all bots off in **Settings > Bots**.
 
 [Bots guide](./docs/user/bots.md)
@@ -70,7 +70,7 @@ The interface comes in 10 languages: English, Chinese, French, German, Japanese,
 
 T3ther works with every agent T3 Code supports: Claude Code, Codex, Cursor, Grok Build, OpenCode, Antigravity, Kiro, Pi, Muse Code, fx, and any [ACP](./docs/user/providers-acp.md) agent from the registry. Install the agent and sign in to it first. [Provider setup](./docs/user/install.md#providers) has the steps for each one.
 
-Bots run only on Claude, Codex, Antigravity and Grok (see [Bots](#bots)).
+Bots run only on Claude, Codex and Antigravity (see [Bots](#bots)).
 
 ## Install
 
@@ -155,9 +155,11 @@ When you report a bug, include your OS, the agent you used, and steps to reprodu
 - Report T3ther bugs in this repository's [Issues](https://github.com/jallison1193-crypto/T3ther/issues), not to T3 Code.
 - If the same bug happens in official T3 Code, report it [there](https://github.com/pingdotgg/t3code) under their rules.
 
+<!-- Hidden until .github/FUNDING.yml has real handles.
 ## Support the project
 
 If T3ther saves you time, you can support it with the **Sponsor** button at the top of this page.
+-->
 
 ## Built on T3 Code
 
