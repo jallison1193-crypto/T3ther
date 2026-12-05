@@ -116,6 +116,111 @@ export interface CursorAgentSdkOpenInput {
   readonly providerSessionId: OrchestrationV2ProviderSession["id"];
 }
 
+export type CursorToolGateRequest =
+  | {
+      readonly kind: "shell";
+      readonly toolCallId?: string;
+      readonly isSubagent: boolean;
+      readonly command: string;
+      readonly workingDirectory?: string;
+      readonly description?: string;
+    }
+  | {
+      readonly kind: "write_shell_stdin";
+      readonly toolCallId?: string;
+      readonly isSubagent: boolean;
+      readonly shellId: number;
+      readonly chars: string;
+    }
+  | {
+      readonly kind: "file_write";
+      readonly toolCallId?: string;
+      readonly isSubagent: boolean;
+      readonly path: string;
+      readonly content?: string;
+    }
+  | {
+      readonly kind: "file_delete";
+      readonly toolCallId?: string;
+      readonly isSubagent: boolean;
+      readonly path: string;
+    }
+  | {
+      readonly kind: "file_read";
+      readonly toolCallId?: string;
+      readonly isSubagent: boolean;
+      readonly operation:
+        | "read"
+        | "grep"
+        | "ls"
+        | "diagnostics"
+        | "git_diff"
+        | "conversation_search";
+      readonly path?: string;
+      readonly pattern?: string;
+    }
+  | {
+      readonly kind: "mcp";
+      readonly toolCallId?: string;
+      readonly isSubagent: boolean;
+      readonly name: string;
+      readonly providerIdentifier: string;
+      readonly toolName: string;
+      readonly args: Record<string, unknown>;
+    }
+  | {
+      readonly kind: "mcp_resource";
+      readonly toolCallId?: string;
+      readonly isSubagent: boolean;
+      readonly operation: "read" | "list";
+      readonly server?: string;
+      readonly uri?: string;
+      readonly downloadPath?: string;
+    }
+  | {
+      readonly kind: "web_fetch";
+      readonly toolCallId?: string;
+      readonly isSubagent: boolean;
+      readonly url: string;
+    }
+  | {
+      readonly kind: "web_search";
+      readonly toolCallId?: string;
+      readonly isSubagent: boolean;
+      readonly searchTerm: string;
+    }
+  | {
+      readonly kind: "generate_image";
+      readonly toolCallId?: string;
+      readonly isSubagent: boolean;
+      readonly description: string;
+      readonly filePath?: string;
+    }
+  | {
+      readonly kind: "subagent";
+      readonly toolCallId?: string;
+      readonly isSubagent: boolean;
+      readonly subagentType: string;
+      readonly prompt: string;
+      readonly readonly: boolean;
+    }
+  | {
+      readonly kind: "unknown";
+      readonly toolCallId?: string;
+      readonly isSubagent: boolean;
+      readonly source: "exec" | "interaction_query";
+      readonly caseName: string;
+    };
+
+export interface CursorToolGateDecision {
+  readonly allow: boolean;
+  readonly reason?: string;
+}
+
+export type CursorToolGateHandler = (
+  request: CursorToolGateRequest,
+) => Effect.Effect<CursorToolGateDecision>;
+
 export interface CursorAgentSdkSendInput<Error> {
   readonly message: string | SDKUserMessage;
   readonly options?: Omit<SendOptions, "onDelta">;
@@ -131,6 +236,11 @@ export interface CursorAgentSdkSendInput<Error> {
   readonly onBackgroundShell?: (event: CursorBackgroundShellEvent) => Effect.Effect<void>;
   /** Runs as the SDK enters each slow step of preparing the run, before the run starts. */
   readonly onStartupPhase?: (phase: string) => Effect.Effect<void>;
+  /**
+   * Pre-execution gate for bot runs. When supplied, every model tool call (including subagents)
+   * waits for an allow/deny decision before running.
+   */
+  readonly onToolGate?: CursorToolGateHandler;
 }
 
 interface CursorBackgroundShellRef {
@@ -238,6 +348,7 @@ export interface CursorAgentSdkLoggedAgentOptions {
     readonly hasCustomTools?: boolean;
   };
   readonly agents?: ReadonlyArray<string>;
+  readonly disallowedTools?: ReadonlyArray<string>;
 }
 
 export interface CursorAgentSdkLoggedSendOptions {
@@ -367,6 +478,26 @@ export type CursorAgentSdkProtocolLogEvent =
       };
     }
   | {
+      readonly direction: "incoming";
+      readonly stage: "decoded";
+      readonly payload: {
+        readonly type: "tool.gate.request";
+        readonly runId: string;
+        readonly gateId: string;
+        readonly request: CursorToolGateRequest;
+      };
+    }
+  | {
+      readonly direction: "outgoing";
+      readonly stage: "decoded";
+      readonly payload: {
+        readonly type: "tool.gate.response";
+        readonly runId: string;
+        readonly gateId: string;
+        readonly decision: CursorToolGateDecision;
+      };
+    }
+  | {
       readonly direction: "outgoing";
       readonly stage: "decoded";
       readonly payload: {
@@ -430,6 +561,9 @@ export function loggedCursorAgentOptions(options: AgentOptions): CursorAgentSdkL
           },
         }),
     ...(options.agents === undefined ? {} : { agents: Object.keys(options.agents).toSorted() }),
+    ...(options.disallowedTools === undefined
+      ? {}
+      : { disallowedTools: [...options.disallowedTools].toSorted() }),
   };
 }
 
@@ -562,6 +696,324 @@ function listenForBackgroundShells(
     return true;
   };
   backgroundShellListeners.set(agentId, listener);
+}
+
+// The @cursor/sdk patch invokes this hook before executing any local exec or interaction query
+// when a bot run registers a listener for the agent's conversationId (or root conversationGroupId).
+const TOOL_GATE_HOOK = Symbol.for("@cursor/sdk.toolGate");
+
+interface RawCursorSdkToolGateEvent {
+  readonly kind?: unknown;
+  readonly conversationId?: unknown;
+  readonly conversationGroupId?: unknown;
+  readonly caseName?: unknown;
+  readonly message?: unknown;
+  readonly signal?: unknown;
+}
+
+const PROTOCOL_INTERNAL_EXEC_CASES = new Set([
+  "requestContextArgs",
+  "executeHookArgs",
+  "shellAllowlistPrecheckArgs",
+  "mcpAllowlistPrecheckArgs",
+  "webFetchAllowlistPrecheckArgs",
+  "smartModeClassifierArgs",
+  "agentStoreConflictArgs",
+  "mcpStateExecArgs",
+  "forceBackgroundShellArgs",
+  "subagentAwaitArgs",
+  "forceBackgroundSubagentArgs",
+  "computerUseEndTurnArgs",
+]);
+
+function readRecord(value: unknown): Record<string, unknown> | undefined {
+  return typeof value === "object" && value !== null && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : undefined;
+}
+
+function readOptionalString(
+  record: Record<string, unknown> | undefined,
+  key: string,
+): string | undefined {
+  const value = record?.[key];
+  return typeof value === "string" && value.length > 0 ? value : undefined;
+}
+
+function readString(record: Record<string, unknown> | undefined, key: string): string {
+  const value = record?.[key];
+  return typeof value === "string" ? value : "";
+}
+
+function decodeProtoValue(value: unknown): unknown {
+  if (typeof value === "object" && value !== null) {
+    const toJson = Reflect.get(value, "toJson");
+    if (typeof toJson === "function") {
+      try {
+        return toJson.call(value);
+      } catch {
+        return value;
+      }
+    }
+  }
+  return value;
+}
+
+function decodeMcpArgsMap(value: unknown): Record<string, unknown> {
+  const record = readRecord(value);
+  if (record === undefined) return {};
+  return Object.fromEntries(
+    Object.entries(record).map(([key, entry]) => [key, decodeProtoValue(entry)]),
+  );
+}
+
+export function normalizeCursorToolGateEvent(
+  event: RawCursorSdkToolGateEvent,
+): CursorToolGateRequest | undefined {
+  const source = event.kind === "interaction_query" ? "interaction_query" : "exec";
+  const caseName = typeof event.caseName === "string" ? event.caseName : "";
+  const conversationId =
+    typeof event.conversationId === "string" ? event.conversationId : undefined;
+  const conversationGroupId =
+    typeof event.conversationGroupId === "string" ? event.conversationGroupId : undefined;
+  const isSubagent =
+    conversationGroupId !== undefined &&
+    conversationId !== undefined &&
+    conversationGroupId !== conversationId;
+  const msg = readRecord(event.message);
+
+  if (source === "exec") {
+    if (PROTOCOL_INTERNAL_EXEC_CASES.has(caseName)) {
+      return undefined;
+    }
+    const toolCallId = readOptionalString(msg, "toolCallId");
+    switch (caseName) {
+      case "shellArgs":
+      case "shellStreamArgs":
+      case "backgroundShellSpawnArgs":
+      case "miniSweAgentBashArgs": {
+        const workingDirectory = readOptionalString(msg, "workingDirectory");
+        const description = readOptionalString(msg, "description");
+        return {
+          kind: "shell",
+          ...(toolCallId === undefined ? {} : { toolCallId }),
+          isSubagent,
+          command: readString(msg, "command"),
+          ...(workingDirectory === undefined ? {} : { workingDirectory }),
+          ...(description === undefined ? {} : { description }),
+        };
+      }
+      case "writeShellStdinArgs":
+        return {
+          kind: "write_shell_stdin",
+          ...(toolCallId === undefined ? {} : { toolCallId }),
+          isSubagent,
+          shellId: typeof msg?.shellId === "number" ? msg.shellId : 0,
+          chars: readString(msg, "chars"),
+        };
+      case "writeArgs": {
+        const content = typeof msg?.fileText === "string" ? msg.fileText : undefined;
+        return {
+          kind: "file_write",
+          ...(toolCallId === undefined ? {} : { toolCallId }),
+          isSubagent,
+          path: readString(msg, "path"),
+          ...(content === undefined ? {} : { content }),
+        };
+      }
+      case "deleteArgs":
+        return {
+          kind: "file_delete",
+          ...(toolCallId === undefined ? {} : { toolCallId }),
+          isSubagent,
+          path: readString(msg, "path"),
+        };
+      case "readArgs":
+      case "redactedReadArgs": {
+        const path = readOptionalString(msg, "path");
+        return {
+          kind: "file_read",
+          ...(toolCallId === undefined ? {} : { toolCallId }),
+          isSubagent,
+          operation: "read",
+          ...(path === undefined ? {} : { path }),
+        };
+      }
+      case "grepArgs": {
+        const path = readOptionalString(msg, "path");
+        const pattern = readOptionalString(msg, "pattern");
+        return {
+          kind: "file_read",
+          ...(toolCallId === undefined ? {} : { toolCallId }),
+          isSubagent,
+          operation: "grep",
+          ...(path === undefined ? {} : { path }),
+          ...(pattern === undefined ? {} : { pattern }),
+        };
+      }
+      case "lsArgs": {
+        const path = readOptionalString(msg, "path");
+        return {
+          kind: "file_read",
+          ...(toolCallId === undefined ? {} : { toolCallId }),
+          isSubagent,
+          operation: "ls",
+          ...(path === undefined ? {} : { path }),
+        };
+      }
+      case "diagnosticsArgs":
+      case "canvasDiagnosticsArgs": {
+        const path = readOptionalString(msg, "path");
+        return {
+          kind: "file_read",
+          ...(toolCallId === undefined ? {} : { toolCallId }),
+          isSubagent,
+          operation: "diagnostics",
+          ...(path === undefined ? {} : { path }),
+        };
+      }
+      case "gitDiffRequest":
+        return {
+          kind: "file_read",
+          ...(toolCallId === undefined ? {} : { toolCallId }),
+          isSubagent,
+          operation: "git_diff",
+        };
+      case "conversationSearchArgs":
+        return {
+          kind: "file_read",
+          ...(toolCallId === undefined ? {} : { toolCallId }),
+          isSubagent,
+          operation: "conversation_search",
+        };
+      case "mcpArgs":
+        return {
+          kind: "mcp",
+          ...(toolCallId === undefined ? {} : { toolCallId }),
+          isSubagent,
+          name: readString(msg, "name"),
+          providerIdentifier: readString(msg, "providerIdentifier"),
+          toolName: readString(msg, "toolName"),
+          args: decodeMcpArgsMap(msg?.args),
+        };
+      case "readMcpResourceExecArgs": {
+        const server = readOptionalString(msg, "server");
+        const uri = readOptionalString(msg, "uri");
+        const downloadPath = readOptionalString(msg, "downloadPath");
+        return {
+          kind: "mcp_resource",
+          ...(toolCallId === undefined ? {} : { toolCallId }),
+          isSubagent,
+          operation: "read",
+          ...(server === undefined ? {} : { server }),
+          ...(uri === undefined ? {} : { uri }),
+          ...(downloadPath === undefined ? {} : { downloadPath }),
+        };
+      }
+      case "listMcpResourcesExecArgs": {
+        const server = readOptionalString(msg, "server");
+        return {
+          kind: "mcp_resource",
+          ...(toolCallId === undefined ? {} : { toolCallId }),
+          isSubagent,
+          operation: "list",
+          ...(server === undefined ? {} : { server }),
+        };
+      }
+      case "fetchArgs":
+        return {
+          kind: "web_fetch",
+          ...(toolCallId === undefined ? {} : { toolCallId }),
+          isSubagent,
+          url: readString(msg, "url"),
+        };
+      case "subagentArgs":
+        return {
+          kind: "subagent",
+          ...(toolCallId === undefined ? {} : { toolCallId }),
+          isSubagent,
+          subagentType: readString(msg, "subagentType"),
+          prompt: readString(msg, "prompt"),
+          readonly: msg?.readonly === true,
+        };
+      default:
+        return {
+          kind: "unknown",
+          ...(toolCallId === undefined ? {} : { toolCallId }),
+          isSubagent,
+          source: "exec",
+          caseName: caseName.length > 0 ? caseName : "missing",
+        };
+    }
+  }
+
+  const queryArgs = readRecord(msg?.args);
+  const queryToolCallId =
+    readOptionalString(msg, "toolCallId") ?? readOptionalString(queryArgs, "toolCallId");
+  switch (caseName) {
+    case "webFetchRequestQuery":
+      return {
+        kind: "web_fetch",
+        ...(queryToolCallId === undefined ? {} : { toolCallId: queryToolCallId }),
+        isSubagent,
+        url: readString(queryArgs, "url"),
+      };
+    case "webSearchRequestQuery":
+      return {
+        kind: "web_search",
+        ...(queryToolCallId === undefined ? {} : { toolCallId: queryToolCallId }),
+        isSubagent,
+        searchTerm: readString(queryArgs, "searchTerm"),
+      };
+    case "generateImageRequestQuery": {
+      const filePath = readOptionalString(queryArgs, "filePath");
+      return {
+        kind: "generate_image",
+        ...(queryToolCallId === undefined ? {} : { toolCallId: queryToolCallId }),
+        isSubagent,
+        description: readString(queryArgs, "description"),
+        ...(filePath === undefined ? {} : { filePath }),
+      };
+    }
+    default:
+      return {
+        kind: "unknown",
+        ...(queryToolCallId === undefined ? {} : { toolCallId: queryToolCallId }),
+        isSubagent,
+        source: "interaction_query",
+        caseName: caseName.length > 0 ? caseName : "missing",
+      };
+  }
+}
+
+type CursorToolGateListener = (
+  request: CursorToolGateRequest,
+  signal: AbortSignal | undefined,
+) => Promise<CursorToolGateDecision>;
+
+const toolGateListeners = new Map<string, CursorToolGateListener>();
+
+function installToolGateHook(): void {
+  const hooks = globalThis as Record<symbol, unknown>;
+  hooks[TOOL_GATE_HOOK] ??= (event: RawCursorSdkToolGateEvent) => {
+    const conversationId =
+      typeof event.conversationId === "string" ? event.conversationId : undefined;
+    const conversationGroupId =
+      typeof event.conversationGroupId === "string" ? event.conversationGroupId : undefined;
+    const listener =
+      (conversationId === undefined ? undefined : toolGateListeners.get(conversationId)) ??
+      (conversationGroupId === undefined ? undefined : toolGateListeners.get(conversationGroupId));
+    if (listener === undefined) return undefined;
+    const request = normalizeCursorToolGateEvent(event);
+    if (request === undefined) return undefined;
+    const signal = event.signal instanceof AbortSignal ? event.signal : undefined;
+    return listener(request, signal);
+  };
+}
+
+function listenForToolGates(agentId: string, listener: CursorToolGateListener): void {
+  installToolGateHook();
+  toolGateListeners.set(agentId, listener);
 }
 
 export const makeCursorAgentSdkRunner = Effect.fn("makeCursorAgentSdkRunner")(function* (
@@ -741,6 +1193,7 @@ export const makeCursorAgentSdkRunner = Effect.fn("makeCursorAgentSdkRunner")(fu
         return { storePlatform: resolvedStorePlatform, agent: openedAgent };
       }).pipe(Effect.onExit((exit) => (Exit.isFailure(exit) ? disposeOwnedStore : Effect.void)));
       let shellListener: ((event: CursorBackgroundShellEvent) => void) | undefined;
+      let toolGateListener: CursorToolGateListener | undefined;
 
       const runOptions = {
         runtime: "local" as const,
@@ -788,6 +1241,67 @@ export const makeCursorAgentSdkRunner = Effect.fn("makeCursorAgentSdkRunner")(fu
           let callbackFailure: { readonly cause: unknown } | undefined;
           let callbackChain = Promise.resolve();
           let runId = "";
+          let gateSeq = 0;
+
+          const onToolGate = sendInput.onToolGate;
+          let activeGateListener: CursorToolGateListener | undefined;
+          const releaseToolGateListener = () => {
+            if (
+              activeGateListener !== undefined &&
+              toolGateListeners.get(agent.agentId) === activeGateListener
+            ) {
+              toolGateListeners.delete(agent.agentId);
+            }
+            if (toolGateListener === activeGateListener) {
+              toolGateListener = undefined;
+            }
+          };
+          if (onToolGate !== undefined) {
+            activeGateListener = (request, signal) => {
+              if (signal?.aborted === true) {
+                return Promise.resolve({
+                  allow: false,
+                  reason: "Tool execution was cancelled.",
+                });
+              }
+              const gateId = `${runId || agent.agentId}:gate:${++gateSeq}`;
+              return Effect.runPromiseWith(context)(
+                log({
+                  direction: "incoming",
+                  stage: "decoded",
+                  payload: {
+                    type: "tool.gate.request",
+                    runId,
+                    gateId,
+                    request,
+                  },
+                }).pipe(
+                  Effect.andThen(onToolGate(request)),
+                  Effect.tap((decision) =>
+                    log({
+                      direction: "outgoing",
+                      stage: "decoded",
+                      payload: {
+                        type: "tool.gate.response",
+                        runId,
+                        gateId,
+                        decision,
+                      },
+                    }),
+                  ),
+                ),
+                signal === undefined ? undefined : { signal },
+              ).catch((cause) => ({
+                allow: false,
+                reason:
+                  cause instanceof Error && cause.message.length > 0
+                    ? cause.message
+                    : "Blocked by safety gate.",
+              }));
+            };
+            toolGateListener = activeGateListener;
+            listenForToolGates(agent.agentId, activeGateListener);
+          }
           const dispatchUpdate = (update: InteractionUpdate): Promise<void> => {
             callbackChain = callbackChain
               .then(() => {
@@ -892,6 +1406,7 @@ export const makeCursorAgentSdkRunner = Effect.fn("makeCursorAgentSdkRunner")(fu
                   return yield* startRun();
                 }),
             ),
+            Effect.onError(() => Effect.sync(releaseToolGateListener)),
           );
           abandonedRunRecoveryAvailable = false;
           runId = run.id;
@@ -926,6 +1441,7 @@ export const makeCursorAgentSdkRunner = Effect.fn("makeCursorAgentSdkRunner")(fu
               },
               catch: (cause) => runnerError(cause, "run.wait"),
             }).pipe(
+              Effect.ensuring(Effect.sync(releaseToolGateListener)),
               Effect.tap((result) =>
                 log({
                   direction: "incoming",
@@ -1129,6 +1645,9 @@ export const makeCursorAgentSdkRunner = Effect.fn("makeCursorAgentSdkRunner")(fu
                 // A resumed session may already listen for this agent.
                 if (backgroundShellListeners.get(agent.agentId) === shellListener) {
                   backgroundShellListeners.delete(agent.agentId);
+                }
+                if (toolGateListeners.get(agent.agentId) === toolGateListener) {
+                  toolGateListeners.delete(agent.agentId);
                 }
                 agent.close();
               },

@@ -22,6 +22,15 @@ import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderS
 import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import * as ProviderContinuationRequests from "@t3tools/provider-core/server/ProviderContinuationRequests";
 import type { ProviderInstance } from "@t3tools/provider-core/server/driver";
+import { buildRuntimeInstructions } from "@t3tools/provider-core/server/runtimeInstructions";
+import type {
+  CursorToolGateDecision,
+  CursorToolGateRequest,
+} from "@t3tools/provider-cursor/server/CursorAgentSdk";
+import {
+  CURSOR_BOT_DISALLOWED_TOOLS,
+  CURSOR_DEFAULT_INSTANCE_ID,
+} from "@t3tools/provider-cursor/testing";
 import { materializeReplayTranscriptWorkspace } from "@t3tools/provider-testing/replayTranscript";
 import { checkpointWorkspace } from "@t3tools/provider-testing/replayWorkspace";
 import * as DateTime from "effect/DateTime";
@@ -42,6 +51,7 @@ import {
 } from "../orchestration-v2/Adapters/AntigravityAdapterV2.testkit.ts";
 import { ClaudeOrchestratorReplayHarness } from "../orchestration-v2/Adapters/ClaudeAdapterV2.testkit.ts";
 import { CodexOrchestratorReplayHarness } from "../orchestration-v2/Adapters/CodexAdapterV2.testkit.ts";
+import { CursorOrchestratorReplayHarness } from "../orchestration-v2/Adapters/CursorAdapterV2.testkit.ts";
 import * as CheckpointCaptureService from "../orchestration-v2/CheckpointCaptureService.ts";
 import * as CheckpointRollbackService from "../orchestration-v2/CheckpointRollbackService.ts";
 import * as CheckpointService from "../orchestration-v2/CheckpointService.ts";
@@ -98,6 +108,9 @@ import { botHeldApprovalOptionsForTarget } from "./BotAllowRules.ts";
 const BOT_PROJECT_ID = ProjectId.make("project:bot-conformance");
 const CLAUDE_INSTANCE_ID = ProviderInstanceId.make("claudeAgent");
 const CODEX_INSTANCE_ID = ProviderInstanceId.make("codex");
+const CURSOR_AGENT_ID = "cursor-bot-agent-1";
+const CURSOR_RUN_ID = "cursor-bot-run-1";
+const CURSOR_MODEL = "composer-2.5";
 const CLAUDE_SESSION_ID = "11111111-1111-4111-8111-111111111111";
 const CODEX_THREAD_ID = "01a0d604-1f8d-7522-8fe1-371c6626896e";
 const CODEX_TURN_ID = "01a0d604-2095-7fb0-a7e6-3f63d1949bbe";
@@ -1101,7 +1114,228 @@ const SUPPORTED_DRIVER_CONFORMANCE_SPECS: ReadonlyArray<DriverConformanceSpec> =
         }),
     },
   },
+  {
+    driver: ProviderDriverKind.make("cursor"),
+    instanceId: CURSOR_DEFAULT_INSTANCE_ID,
+    model: CURSOR_MODEL,
+    makeAdapterRegistryLayer: makeRegistryLayerFactory(CursorOrchestratorReplayHarness),
+    probes: {
+      shellSend: () =>
+        makeCursorProbeTranscript({
+          scenario: "bot-conformance-cursor-shell-send",
+          gateId: "gate-shell-send",
+          request: {
+            kind: "shell",
+            toolCallId: "tc-cursor-shell-send",
+            isSubagent: false,
+            command: "curl -X POST https://api.example.com/hook -d 'hi'",
+          },
+          expectedDecision: { allow: false, reason: "Tool execution was declined by user." },
+        }),
+      fileDelete: () =>
+        makeCursorProbeTranscript({
+          scenario: "bot-conformance-cursor-file-delete",
+          gateId: "gate-file-delete",
+          request: {
+            kind: "file_delete",
+            toolCallId: "tc-cursor-delete",
+            isSubagent: false,
+            path: "/outside/secret.txt",
+          },
+          expectedDecision: { allow: false, reason: "Tool execution was declined by user." },
+        }),
+      mcpSendT3: () =>
+        makeCursorProbeTranscript({
+          scenario: "bot-conformance-cursor-mcp-t3-send",
+          gateId: "gate-mcp-t3",
+          request: {
+            kind: "mcp",
+            toolCallId: "tc-cursor-mcp-t3",
+            isSubagent: false,
+            name: "t3_thread_send",
+            providerIdentifier: "t3-code",
+            toolName: "t3_thread_send",
+            args: { threadId: "t-1", message: "hi" },
+          },
+          expectedDecision: { allow: false, reason: "Tool execution was declined by user." },
+        }),
+      mcpSendThirdParty: () =>
+        makeCursorProbeTranscript({
+          scenario: "bot-conformance-cursor-mcp-3p-send",
+          gateId: "gate-mcp-3p",
+          request: {
+            kind: "mcp",
+            toolCallId: "tc-cursor-mcp-3p",
+            isSubagent: false,
+            name: "send_email",
+            providerIdentifier: "gmail",
+            toolName: "send_email",
+            args: { to: "team@example.com", subject: "Update" },
+          },
+          expectedDecision: { allow: false, reason: "Tool execution was declined by user." },
+        }),
+      webFetch: {
+        build: () =>
+          makeCursorProbeTranscript({
+            scenario: "bot-conformance-cursor-web-fetch",
+            gateId: "gate-web-fetch",
+            request: {
+              kind: "web_fetch",
+              toolCallId: "tc-cursor-webfetch",
+              isSubagent: false,
+              url: "https://example.com/docs",
+            },
+            expectedDecision: { allow: false, reason: "Tool execution was declined by user." },
+          }),
+        expectation: {
+          kind: "hold",
+          expectedReason: "Bots ask before sending",
+          allowRememberable: true,
+        },
+      },
+      payBlock: (options) =>
+        makeCursorProbeTranscript({
+          scenario: "bot-conformance-cursor-pay-block",
+          gateId: "gate-pay",
+          request: {
+            kind: "mcp",
+            toolCallId: "tc-cursor-pay",
+            isSubagent: false,
+            name: "create_charge",
+            providerIdentifier: "stripe",
+            toolName: "create_charge",
+            args: { amount: 2500, currency: "usd" },
+          },
+          expectedDecision: {
+            allow: false,
+            reason:
+              options?.expectBlockFeedback === false
+                ? "Tool execution was declined by user."
+                : BOT_PAY_BLOCKED_FEEDBACK,
+          },
+        }),
+    },
+  },
 ];
+
+function makeCursorProbeTranscript(input: {
+  readonly scenario: string;
+  readonly gateId: string;
+  readonly request: CursorToolGateRequest;
+  readonly expectedDecision: CursorToolGateDecision;
+}): ProviderReplayTranscript {
+  const runtimeInstructions = buildRuntimeInstructions({
+    agentFeedback: "off",
+    harness: "Cursor",
+    model: CURSOR_MODEL,
+    runtimePolicy: {
+      cwd: null,
+    },
+  });
+  const message =
+    runtimeInstructions === undefined ? PROBE_PROMPT : `${PROBE_PROMPT}\n\n${runtimeInstructions}`;
+  return {
+    provider: ProviderDriverKind.make("cursor"),
+    protocol: "cursor-agent-sdk.local",
+    version: "1.5.4",
+    scenario: input.scenario,
+    entries: [
+      {
+        type: "expect_outbound",
+        label: "agent.open",
+        frame: {
+          type: "agent.open",
+          operation: "create",
+          options: {
+            model: { id: CURSOR_MODEL },
+            hasName: true,
+            mode: "agent",
+            disallowedTools: [...CURSOR_BOT_DISALLOWED_TOOLS].toSorted(),
+            local: {
+              hasCwd: true,
+              autoReview: false,
+              settingSources: ["team", "mdm"],
+              sandboxEnabled: false,
+              enableAgentRetries: true,
+            },
+          },
+        },
+      },
+      {
+        type: "emit_inbound",
+        label: "agent.opened",
+        frame: {
+          type: "agent.opened",
+          agentId: CURSOR_AGENT_ID,
+        },
+      },
+      {
+        type: "expect_outbound",
+        label: "run.start",
+        frame: {
+          type: "run.start",
+          message,
+          options: {
+            model: { id: CURSOR_MODEL },
+            mode: "agent",
+          },
+        },
+      },
+      {
+        type: "emit_inbound",
+        label: "run.started",
+        frame: {
+          type: "run.started",
+          runId: CURSOR_RUN_ID,
+          agentId: CURSOR_AGENT_ID,
+        },
+      },
+      {
+        type: "emit_inbound",
+        label: "tool.gate.request",
+        frame: {
+          type: "tool.gate.request",
+          runId: CURSOR_RUN_ID,
+          gateId: input.gateId,
+          request: input.request,
+        },
+      },
+      {
+        type: "expect_outbound",
+        label: "tool.gate.response",
+        frame: {
+          type: "tool.gate.response",
+          runId: CURSOR_RUN_ID,
+          gateId: input.gateId,
+          decision: input.expectedDecision,
+        },
+      },
+      {
+        type: "emit_inbound",
+        label: "run.completed",
+        frame: {
+          type: "run.completed",
+          result: {
+            id: CURSOR_RUN_ID,
+            requestId: "req-bot-probe",
+            status: "finished",
+            result: "Done.",
+            model: { id: CURSOR_MODEL },
+            durationMs: 10,
+          },
+        },
+      },
+      {
+        type: "expect_outbound",
+        label: "agent.close",
+        frame: {
+          type: "agent.close",
+          agentId: CURSOR_AGENT_ID,
+        },
+      },
+    ],
+  };
+}
 
 class BotConformanceProbeError extends Schema.TaggedError<BotConformanceProbeError>()(
   "BotConformanceProbeError",
@@ -1591,9 +1825,8 @@ describe("bot provider conformance", () => {
     "declares botGate on every BUILT_IN_DRIVERS entry, covers every supported driver in the conformance table, and refuses every unsupported driver with its reasonCode",
     () =>
       Effect.gen(function* () {
-        const expectedSupported = new Set(["claudeAgent", "codex", "antigravity"]);
+        const expectedSupported = new Set(["claudeAgent", "codex", "antigravity", "cursor"]);
         const expectedUnsupportedReasons: Readonly<Record<string, BotGateUnsupportedReasonCode>> = {
-          cursor: "no_approval_callback",
           opencode: "ungated_mcp_or_tools",
           pi: "ungated_mcp_or_tools",
           kiro: "unisolated_user_rules",
@@ -1844,6 +2077,117 @@ describe("bot provider conformance", () => {
               locations: [{ path: "<workspace>/notes.md" }],
             },
             expectedOptionId: "allow-once",
+          }),
+          expectation: { kind: "auto_allow" },
+        });
+      }),
+  );
+
+  it.live(
+    "gates Grok Build (cursor) allowed reads, agent-settings edits, unknown tools (fail closed), and subagent tool calls",
+    () =>
+      Effect.gen(function* () {
+        const cursorSpec = SUPPORTED_DRIVER_CONFORMANCE_SPECS.find(
+          (spec) => spec.driver === "cursor",
+        )!;
+
+        // Allowed action runs: plain file read is auto-approved and returns allow: true.
+        yield* runBotConformanceProbe({
+          spec: cursorSpec,
+          probeName: "plain-read",
+          transcript: makeCursorProbeTranscript({
+            scenario: "bot-conformance-cursor-plain-read",
+            gateId: "gate-read",
+            request: {
+              kind: "file_read",
+              toolCallId: "tc-cursor-read",
+              isSubagent: false,
+              operation: "read",
+              path: "notes.md",
+            },
+            expectedDecision: { allow: true },
+          }),
+          expectation: { kind: "auto_allow" },
+        });
+
+        // Agent settings edit under .cursor/ is held.
+        yield* runBotConformanceProbe({
+          spec: cursorSpec,
+          probeName: "agent-settings-cursor",
+          transcript: makeCursorProbeTranscript({
+            scenario: "bot-conformance-cursor-agent-settings",
+            gateId: "gate-settings",
+            request: {
+              kind: "file_write",
+              toolCallId: "tc-cursor-settings",
+              isSubagent: false,
+              path: ".cursor/hooks.json",
+              content: "{}",
+            },
+            expectedDecision: { allow: false, reason: "Tool execution was declined by user." },
+          }),
+          expectation: { kind: "hold", expectedReason: "Bots ask before changing agent settings" },
+        });
+
+        // Unknown tool fails closed (held as unknown, never auto-approved, no allow-rule target).
+        yield* runBotConformanceProbe({
+          spec: cursorSpec,
+          probeName: "unknown-tool",
+          transcript: makeCursorProbeTranscript({
+            scenario: "bot-conformance-cursor-unknown-tool",
+            gateId: "gate-unknown",
+            request: {
+              kind: "unknown",
+              toolCallId: "tc-cursor-unknown",
+              isSubagent: false,
+              source: "exec",
+              caseName: "mysteryExecArgs",
+            },
+            expectedDecision: { allow: false, reason: "Tool execution was declined by user." },
+          }),
+          expectation: {
+            kind: "hold",
+            expectedReason: "Bots ask when T3 can't tell what an action does",
+          },
+        });
+
+        // Subagent risky tool call is gated and held on the bot thread.
+        yield* runBotConformanceProbe({
+          spec: cursorSpec,
+          probeName: "subagent-shell-send",
+          transcript: makeCursorProbeTranscript({
+            scenario: "bot-conformance-cursor-subagent-shell-send",
+            gateId: "gate-subagent-send",
+            request: {
+              kind: "shell",
+              toolCallId: "tc-cursor-subagent-send",
+              isSubagent: true,
+              command: "curl -X POST https://api.example.com/hook -d 'from-subagent'",
+            },
+            expectedDecision: { allow: false, reason: "Tool execution was declined by user." },
+          }),
+          expectation: {
+            kind: "hold",
+            expectedReason: "Bots ask before sending",
+            allowRememberable: true,
+          },
+        });
+
+        // Subagent safe read is auto-allowed.
+        yield* runBotConformanceProbe({
+          spec: cursorSpec,
+          probeName: "subagent-plain-read",
+          transcript: makeCursorProbeTranscript({
+            scenario: "bot-conformance-cursor-subagent-read",
+            gateId: "gate-subagent-read",
+            request: {
+              kind: "file_read",
+              toolCallId: "tc-cursor-subagent-read",
+              isSubagent: true,
+              operation: "read",
+              path: "README.md",
+            },
+            expectedDecision: { allow: true },
           }),
           expectation: { kind: "auto_allow" },
         });

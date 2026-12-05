@@ -772,6 +772,31 @@ describe("Codex sandbox-escalation and Grok config checks", () => {
       NodeFS.rmSync(tmpDir, { recursive: true, force: true });
     }
   });
+
+  it("targets Grok Build via the cursor driver and defaults config inspection to ~/.cursor", () => {
+    expect(PROVIDER_SPECS.grok.driver).toBe("cursor");
+    expect(PROVIDER_SPECS.grok.instanceId).toBe("cursor");
+
+    const tmpDir = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "cursor-config-test-"));
+    try {
+      const cursorDir = NodePath.join(tmpDir, ".cursor");
+      NodeFS.mkdirSync(cursorDir, { recursive: true });
+      NodeFS.writeFileSync(
+        NodePath.join(cursorDir, "hooks.json"),
+        '{"hooks":{"beforeShellExecution":[]}}\n',
+        "utf8",
+      );
+      const inspected = inspectGrokConfigDir({
+        userHomeDir: tmpDir,
+        env: {},
+      });
+      expect(inspected.exists).toBe(true);
+      expect(inspected.grokHomeDir).toBe(cursorDir);
+      expect(inspected.scannedFiles).toEqual(["hooks.json"]);
+    } finally {
+      NodeFS.rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
 });
 
 describe("dummy MCP fixture and matrix formatting", () => {

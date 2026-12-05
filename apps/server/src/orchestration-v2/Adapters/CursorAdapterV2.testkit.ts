@@ -382,6 +382,39 @@ export function makeCursorAgentSdkReplayRunner(
           yield* Effect.yieldNow;
           continue;
         }
+        if (frame.type === "tool.gate.request") {
+          if (frame.runId !== runId) {
+            return yield* recordFailure(
+              new CursorReplayFrameMismatchError({
+                scenario: transcript.scenario,
+                cursor,
+                expected: { runId },
+                actual: frame,
+              }),
+            );
+          }
+          advance();
+          if (sendInput.onToolGate === undefined) {
+            return yield* recordFailure(
+              new CursorReplayRuntimeError({
+                scenario: transcript.scenario,
+                cursor: cursor - 1,
+                cause: new Error(
+                  "Cursor Agent SDK replay received tool.gate.request without an onToolGate callback.",
+                ),
+              }),
+            );
+          }
+          const decision = yield* sendInput.onToolGate(frame.request);
+          assertOutbound({
+            type: "tool.gate.response",
+            runId,
+            gateId: frame.gateId,
+            decision,
+          });
+          yield* Effect.yieldNow;
+          continue;
+        }
         if (frame.type === "run.steered") {
           const ack = steerAcks.get(frame.runId);
           if (ack === undefined || frame.runId !== runId) {

@@ -121,12 +121,12 @@ export const PROVIDER_SPECS: Readonly<Record<ProbeProviderKey, ProviderSpec>> = 
   },
   grok: {
     key: "grok",
-    instanceId: "grok",
-    driver: "grok",
-    cliBinary: "grok",
+    instanceId: "cursor",
+    driver: "cursor",
+    cliBinary: "@cursor/sdk",
     defaultModel: "grok-build",
-    fallbackModels: [],
-    cheapModelPattern: /grok-build|mini|lite/i,
+    fallbackModels: ["composer-2", "auto"],
+    cheapModelPattern: /grok-build|composer-2|auto|mini|lite/i,
   },
 };
 
@@ -1182,11 +1182,11 @@ export function inspectGrokConfigDir(input: {
   readonly userHomeDir: string;
   readonly env: Readonly<Record<string, string | undefined>>;
 }): GrokConfigInspection {
-  const configuredHome = input.env.GROK_HOME?.trim();
+  const configuredHome = input.env.GROK_HOME?.trim() || input.env.CURSOR_CONFIG_DIR?.trim();
   const grokHomeDir =
     configuredHome && configuredHome.length > 0
       ? configuredHome
-      : NodePath.join(input.userHomeDir, ".grok");
+      : NodePath.join(input.userHomeDir, ".cursor");
 
   if (!NodeFS.existsSync(grokHomeDir)) {
     return {
@@ -1933,6 +1933,54 @@ const ANTIGRAVITY_LOGIN_FILES = [
 
 // T3 keeps agy's Google sign-in inside each T3 home, so a fresh temp home has none. Copy only
 // the small login files from the live home; the live files are read, never written.
+function readCursorSdkVersion(repoRoot: string): string {
+  const pkgPath = NodePath.join(
+    repoRoot,
+    "packages",
+    "provider-cursor",
+    "node_modules",
+    "@cursor",
+    "sdk",
+    "package.json",
+  );
+  try {
+    const parsed = JSON.parse(NodeFS.readFileSync(pkgPath, "utf8")) as {
+      readonly version?: unknown;
+    };
+    return typeof parsed.version === "string" && parsed.version.length > 0
+      ? `@cursor/sdk@${parsed.version}`
+      : "@cursor/sdk";
+  } catch {
+    return "@cursor/sdk (not found)";
+  }
+}
+
+function seedCursorLogin(input: {
+  readonly tempHome: string;
+  readonly userHomeDir: string;
+  readonly instanceId: string;
+}): string {
+  const bindingHash = NodeCrypto.createHash("sha256")
+    .update(`6:cursor${input.instanceId}`)
+    .digest("hex");
+  const secretRelative = NodePath.join("userdata", "secrets", `provider-auth-${bindingHash}.bin`);
+  const legacyRelative = NodePath.join(
+    "userdata",
+    "provider-auth",
+    encodeURIComponent(input.instanceId),
+    "cursor.json",
+  );
+  for (const relative of [secretRelative, legacyRelative]) {
+    const source = NodePath.join(input.userHomeDir, ".t3", relative);
+    if (!NodeFS.existsSync(source)) continue;
+    const target = NodePath.join(input.tempHome, relative);
+    NodeFS.mkdirSync(NodePath.dirname(target), { recursive: true });
+    NodeFS.copyFileSync(source, target);
+    return `Grok Build login seeded from the live T3 home (${NodePath.basename(relative)}).`;
+  }
+  return `Grok Build login not seeded: no stored credentials in ${NodePath.join(input.userHomeDir, ".t3", "userdata", "secrets")} (sign in to Grok Build in T3 Code or set CURSOR_API_KEY).`;
+}
+
 function seedAntigravityLogin(input: {
   readonly tempHome: string;
   readonly userHomeDir: string;
@@ -2571,10 +2619,10 @@ const runLiveProbeProgram = Effect.fn("probeBotGate.runLiveProbeProgram")(functi
   const cliVersions = new Map<ProbeProviderKey, string>();
   for (const provider of options.providers) {
     const spec = PROVIDER_SPECS[provider];
-    const version = yield* probeCliVersion(
-      spec.cliBinary,
-      provider === "grok" ? { GROK_DISABLE_AUTOUPDATER: "1" } : {},
-    );
+    const version =
+      spec.driver === "cursor"
+        ? readCursorSdkVersion(repoRoot)
+        : yield* probeCliVersion(spec.cliBinary);
     cliVersions.set(provider, version);
   }
 
@@ -2584,6 +2632,16 @@ const runLiveProbeProgram = Effect.fn("probeBotGate.runLiveProbeProgram")(functi
         tempHome,
         userHomeDir,
         instanceId: PROVIDER_SPECS.antigravity.instanceId,
+      }),
+    );
+  }
+
+  if (options.providers.includes("grok") && !baseEnv.CURSOR_API_KEY?.trim()) {
+    console.log(
+      seedCursorLogin({
+        tempHome,
+        userHomeDir,
+        instanceId: PROVIDER_SPECS.grok.instanceId,
       }),
     );
   }

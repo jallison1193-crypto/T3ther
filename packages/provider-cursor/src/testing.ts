@@ -1,4 +1,5 @@
 export {
+  CURSOR_BOT_DISALLOWED_TOOLS,
   CURSOR_DEFAULT_INSTANCE_ID,
   CursorProviderCapabilitiesV2,
   cursorSdkModelSelection,

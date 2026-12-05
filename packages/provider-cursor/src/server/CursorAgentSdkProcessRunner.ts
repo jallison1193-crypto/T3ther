@@ -56,6 +56,9 @@ interface ActiveWorkerRun {
   readonly queue: Queue.Queue<RunQueueItem>;
   readonly waitDeferred: Deferred.Deferred<RunResult, CursorAgentSdk.CursorAgentSdkRunnerError>;
   readonly onStartupPhase: ((phase: string) => Effect.Effect<void>) | undefined;
+  readonly onToolGate: CursorAgentSdk.CursorToolGateHandler | undefined;
+  readonly log: (event: CursorAgentSdk.CursorAgentSdkProtocolLogEvent) => Effect.Effect<void>;
+  runId: string;
   doneEnqueued: boolean;
 }
 
@@ -109,6 +112,8 @@ interface SpawnedCursorWorker {
     sessionId: number,
     sendId: number,
     onStartupPhase: ActiveWorkerRun["onStartupPhase"],
+    onToolGate: ActiveWorkerRun["onToolGate"],
+    log: ActiveWorkerRun["log"],
   ) => Effect.Effect<ActiveWorkerRun>;
   readonly unregisterRun: (sendId: number) => Effect.Effect<void>;
   readonly failSessionRuns: (sessionId: number) => Effect.Effect<void>;
@@ -445,6 +450,68 @@ export const makeCursorAgentSdkProcessRunner = Effect.fn("makeCursorAgentSdkProc
               });
               return Effect.void;
             }
+            case "toolGateRequest": {
+              const run = activeRuns.get(parsed.sendId);
+              const sendDecision = (decision: CursorAgentSdk.CursorToolGateDecision) =>
+                writeFrame(
+                  {
+                    id: ++nextRequestId,
+                    type: "toolGateResponse",
+                    gateId: parsed.gateId,
+                    decision,
+                  },
+                  "tool.gate.response",
+                ).pipe(Effect.ignore);
+              if (run === undefined || run.doneEnqueued || run.onToolGate === undefined) {
+                return Effect.forkIn(
+                  sendDecision({ allow: false, reason: "Tool gate unavailable." }),
+                  workerScope,
+                ).pipe(Effect.asVoid);
+              }
+              const handler = run.onToolGate;
+              return Effect.forkIn(
+                Effect.gen(function* () {
+                  yield* run
+                    .log({
+                      direction: "incoming",
+                      stage: "decoded",
+                      payload: {
+                        type: "tool.gate.request",
+                        runId: run.runId,
+                        gateId: parsed.gateId,
+                        request: parsed.request,
+                      },
+                    })
+                    .pipe(Effect.ignore);
+                  const decision = yield* handler(parsed.request).pipe(
+                    Effect.catchCause((cause) => {
+                      const squashed = Cause.squash(cause);
+                      return Effect.succeed<CursorAgentSdk.CursorToolGateDecision>({
+                        allow: false,
+                        reason:
+                          squashed instanceof Error && squashed.message.length > 0
+                            ? squashed.message
+                            : "Blocked by safety gate.",
+                      });
+                    }),
+                  );
+                  yield* run
+                    .log({
+                      direction: "outgoing",
+                      stage: "decoded",
+                      payload: {
+                        type: "tool.gate.response",
+                        runId: run.runId,
+                        gateId: parsed.gateId,
+                        decision,
+                      },
+                    })
+                    .pipe(Effect.ignore);
+                  yield* sendDecision(decision);
+                }),
+                workerScope,
+              ).pipe(Effect.asVoid);
+            }
           }
         };
 
@@ -613,6 +680,8 @@ export const makeCursorAgentSdkProcessRunner = Effect.fn("makeCursorAgentSdkProc
           sessionId: number,
           sendId: number,
           onStartupPhase: ActiveWorkerRun["onStartupPhase"],
+          onToolGate: ActiveWorkerRun["onToolGate"],
+          log: ActiveWorkerRun["log"],
         ) {
           const queue = yield* Queue.unbounded<RunQueueItem>();
           const waitDeferred = yield* Deferred.make<
@@ -624,6 +693,9 @@ export const makeCursorAgentSdkProcessRunner = Effect.fn("makeCursorAgentSdkProc
             queue,
             waitDeferred,
             onStartupPhase,
+            onToolGate,
+            log,
+            runId: "",
             doneEnqueued: false,
           };
           activeRuns.set(sendId, state);
@@ -889,6 +961,8 @@ export const makeCursorAgentSdkProcessRunner = Effect.fn("makeCursorAgentSdkProc
                 sessionId,
                 sendId,
                 sendInput.onStartupPhase,
+                sendInput.onToolGate,
+                log,
               );
               let transmitted = false;
               let acknowledged = false;
@@ -910,6 +984,7 @@ export const makeCursorAgentSdkProcessRunner = Effect.fn("makeCursorAgentSdkProc
                     ...(sendInput.onBackgroundShell === undefined
                       ? {}
                       : { listenBackgroundShells: true }),
+                    ...(sendInput.onToolGate === undefined ? {} : { listenToolGate: true }),
                   },
                   sendInput.resume === true ? "run.resume" : "run.start",
                   {
@@ -924,6 +999,7 @@ export const makeCursorAgentSdkProcessRunner = Effect.fn("makeCursorAgentSdkProc
                 acknowledged = true;
 
                 const { runId } = started;
+                runState.runId = runId;
                 yield* log({
                   direction: "incoming",
                   stage: "decoded",

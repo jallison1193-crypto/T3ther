@@ -68,7 +68,7 @@ export const CursorDriver: ProviderDriver<
   metadata: {
     displayName: "Grok Build",
     supportsMultipleInstances: true,
-    botGate: { status: "unsupported", reasonCode: "no_approval_callback" },
+    botGate: { status: "supported" },
   },
   configSchema: CursorSettings,
   defaultConfig: (): CursorSettings => decodeCursorSettings({}),

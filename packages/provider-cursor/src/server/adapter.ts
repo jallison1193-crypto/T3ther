@@ -27,10 +27,13 @@ import {
   type OrchestrationV2ProviderSession,
   type OrchestrationV2ProviderThread,
   type OrchestrationV2ProviderTurn,
+  type OrchestrationV2RuntimeRequest,
   type OrchestrationV2Subagent,
   type OrchestrationV2TurnItem,
   mcpServerVariableRecord,
+  type ProviderApprovalDecision,
   type ProviderInstanceId,
+  type ProviderRequestKind,
   type ServerProviderModel,
   type ServerProviderSkill,
   type ThreadId,
@@ -134,13 +137,13 @@ export const CursorProviderCapabilitiesV2 = {
     supportsBackgroundWait: true,
   },
   approvals: {
-    supportsCommandApproval: false,
-    supportsFileReadApproval: false,
-    supportsFileChangeApproval: false,
+    supportsCommandApproval: true,
+    supportsFileReadApproval: true,
+    supportsFileChangeApproval: true,
     supportsApplyPatchApproval: false,
-    approvalsHaveNativeRequestIds: false,
-    approvalCallbacksAreLiveOnly: false,
-    approvalsCanOriginateFromSubagents: false,
+    approvalsHaveNativeRequestIds: true,
+    approvalCallbacksAreLiveOnly: true,
+    approvalsCanOriginateFromSubagents: true,
   },
   planning: {
     emitsPlanUpdated: true,
@@ -178,7 +181,7 @@ export const CursorProviderCapabilitiesV2 = {
     nativeThreadIds: "strong",
     nativeTurnIds: "strong",
     nativeItemIds: "weak",
-    nativeRequestIds: "none",
+    nativeRequestIds: "strong",
   },
   runtimePolicy: {
     enforcement: "native",
@@ -332,11 +335,39 @@ const CURSOR_AGENT_SETTING_SOURCES = [
   "plugins",
 ] as const satisfies ReadonlyArray<SettingSource>;
 
+// Bot runs strip project/user/plugin hooks and rules so only T3's bot gate decides tool access.
+const CURSOR_BOT_SETTING_SOURCES = ["team", "mdm"] as const satisfies ReadonlyArray<SettingSource>;
+
+// Server-side or desktop/environment tools that bypass the local exec/query tool gate.
+export const CURSOR_BOT_DISALLOWED_TOOLS = [
+  "applyAgentDiff",
+  "computerUse",
+  "connectScm",
+  "createAgent",
+  "createProject",
+  "editPrLabels",
+  "generateVideo",
+  "manageAccess",
+  "mcpAuth",
+  "prManagement",
+  "recordScreen",
+  "replaceEnv",
+  "sendMessage",
+  "sendToAgent",
+  "sendToUser",
+  "setActiveBranch",
+  "setupVmEnvironment",
+  "stopAgent",
+  "writeCanvas",
+  "xSearch",
+] as const;
+
 /** Whether the checkout's own Cursor config (settings, hooks, MCP servers) may load: only unrestricted turns. */
 function cursorLoadsProjectConfig(
   runtimePolicy: ProviderAdapter.ProviderAdapterV2RuntimePolicy,
   platform: NodeJS.Platform,
 ): boolean {
+  if (runtimePolicy.gateAllMcpTools === true) return false;
   const policy = cursorRuntimeAgentPolicy(runtimePolicy, platform);
   return (
     runtimePolicy.runtimeMode === "full-access" && !policy.autoReview && !policy.sandboxEnabled
@@ -352,24 +383,32 @@ export function makeCursorAgentOptions(input: {
   readonly threadId: ThreadId;
   readonly platform: NodeJS.Platform;
 }): AgentOptions {
+  const botGated = input.runtimePolicy.gateAllMcpTools === true;
   const policy = cursorRuntimeAgentPolicy(input.runtimePolicy, input.platform);
   return {
     model: cursorSdkModelSelection(input.modelSelection, input.models, input.sdkModels),
     name: `T3 Code ${input.threadId}`,
     mode: input.runtimePolicy.interactionMode === "plan" ? "plan" : "agent",
     ...(input.apiKey === undefined ? {} : { apiKey: input.apiKey }),
+    ...(botGated ? { disallowedTools: [...CURSOR_BOT_DISALLOWED_TOOLS] } : {}),
     local: {
       ...(input.runtimePolicy.cwd === null ? {} : { cwd: input.runtimePolicy.cwd }),
       ...(input.runtimePolicy.workspace === undefined
         ? {}
         : { dirs: [...input.runtimePolicy.workspace.extraRoots] }),
-      autoReview: policy.autoReview,
-      settingSources: cursorLoadsProjectConfig(input.runtimePolicy, input.platform)
-        ? [...CURSOR_AGENT_SETTING_SOURCES]
-        : CURSOR_AGENT_SETTING_SOURCES.filter((source) => source !== "project"),
+      // On bot runs, T3's pre-execution tool gate is the interactive approval gate; leaving SDK
+      // autoReview/sandbox active would make the SDK's non-interactive TX provider block actions
+      // that the user explicitly approved in T3.
+      autoReview: botGated ? false : policy.autoReview,
+      settingSources: botGated
+        ? [...CURSOR_BOT_SETTING_SOURCES]
+        : cursorLoadsProjectConfig(input.runtimePolicy, input.platform)
+          ? [...CURSOR_AGENT_SETTING_SOURCES]
+          : CURSOR_AGENT_SETTING_SOURCES.filter((source) => source !== "project"),
       sandboxOptions: {
-        enabled: policy.sandboxEnabled,
+        enabled: botGated ? false : policy.sandboxEnabled,
       },
+      ...(botGated ? { subagentInherit: {} } : {}),
       enableAgentRetries: true,
     },
   };
@@ -1091,8 +1130,31 @@ const addCursorTurnUsage = (
 interface CursorLiveAgent {
   readonly nativeThreadId: string;
   readonly storeCwd: string;
+  readonly botGated: boolean;
   readonly session: CursorAgentSdk.CursorAgentSdkSession;
 }
+
+interface CursorApprovalResponse {
+  readonly decision: ProviderApprovalDecision;
+  readonly feedback?: string;
+}
+
+interface CursorApprovalArtifacts {
+  readonly node: OrchestrationV2ExecutionNode;
+  readonly request: OrchestrationV2RuntimeRequest;
+  readonly turnItem: Extract<OrchestrationV2TurnItem, { readonly type: "approval_request" }>;
+}
+
+interface PendingCursorApproval {
+  readonly requestKind: ProviderRequestKind;
+  readonly providerTurnId: OrchestrationV2ProviderTurn["id"];
+  readonly decision: Deferred.Deferred<CursorApprovalResponse, never>;
+  readonly artifacts: CursorApprovalArtifacts;
+}
+
+const isProviderAdapterRuntimeRequestResponseError = Schema.is(
+  ProviderAdapter.ProviderAdapterRuntimeRequestResponseError,
+);
 
 export interface CursorAdapterV2Options {
   readonly instanceId: ProviderInstanceId;
@@ -1161,6 +1223,8 @@ export const makeCursorAdapterV2 = Effect.fn("makeCursorAdapterV2")(function* (
         const resumedAgent = yield* Ref.make<string | null>(null);
         const warnedUnsupportedSandbox = yield* Ref.make(false);
         const activeTurn = yield* Ref.make<ActiveCursorTurn | null>(null);
+        const pendingRuntimeRequests = yield* Ref.make(new Map<string, PendingCursorApproval>());
+        let toolGateSeq = 0;
         // Background shells the agent left running, by the shell id Cursor gave it.
         const backgroundShells = new Map<
           string,
@@ -1704,11 +1768,22 @@ export const makeCursorAdapterV2 = Effect.fn("makeCursorAdapterV2")(function* (
             case "write":
             case "delete":
             case "edit":
-            case "generateImage":
+            case "generateImage": {
+              const fileName = cursorToolFileName(toolCall);
+              const trimmedFileName = fileName.trim();
+              const operation =
+                toolCall.type === "delete"
+                  ? "delete"
+                  : toolCall.type === "write" || toolCall.type === "generateImage"
+                    ? "create"
+                    : "modify";
               turnItem = {
                 ...base,
                 type: "file_change",
-                fileName: cursorToolFileName(toolCall),
+                fileName,
+                ...(trimmedFileName.length > 0
+                  ? { changes: [{ operation, path: trimmedFileName }] }
+                  : {}),
                 ...(toolCall.type === "edit" &&
                 toolCall.result?.status === "success" &&
                 toolCall.result.value.linesAdded !== undefined
@@ -1729,6 +1804,7 @@ export const makeCursorAdapterV2 = Effect.fn("makeCursorAdapterV2")(function* (
                 ...(toolCall.type === "write" ? { newStr: toolCall.args.fileText } : {}),
               };
               break;
+            }
             case "read":
               turnItem = {
                 ...base,
@@ -1823,6 +1899,548 @@ export const makeCursorAdapterV2 = Effect.fn("makeCursorAdapterV2")(function* (
           context.tools.set(callId, active);
           yield* emitToolArtifacts({ active, completed: false });
           return active;
+        });
+
+        const cancelPendingApprovalArtifacts = Effect.fnUntraced(function* (
+          artifacts: CursorApprovalArtifacts,
+        ) {
+          const now = yield* DateTime.now;
+          yield* Effect.all(
+            [
+              emitProviderEvent({
+                type: "runtime_request.updated",
+                driver: CursorAgentSdk.CURSOR_PROVIDER,
+                runtimeRequest: { ...artifacts.request, status: "cancelled", resolvedAt: now },
+              }),
+              emitProviderEvent({
+                type: "node.updated",
+                driver: CursorAgentSdk.CURSOR_PROVIDER,
+                node: { ...artifacts.node, status: "cancelled", completedAt: now },
+              }),
+              emitProviderEvent({
+                type: "turn_item.updated",
+                driver: CursorAgentSdk.CURSOR_PROVIDER,
+                turnItem: {
+                  ...artifacts.turnItem,
+                  status: "cancelled",
+                  completedAt: now,
+                  updatedAt: now,
+                },
+              }),
+            ],
+            { concurrency: 1 },
+          );
+        });
+
+        const cancelPendingApprovals = Effect.fnUntraced(function* (
+          providerTurnId: OrchestrationV2ProviderTurn["id"] | undefined,
+          feedback: string,
+        ) {
+          const current = yield* Ref.get(pendingRuntimeRequests);
+          const matching: Array<PendingCursorApproval> = [];
+          const remaining = new Map<string, PendingCursorApproval>();
+          for (const [id, entry] of current.entries()) {
+            if (providerTurnId === undefined || entry.providerTurnId === providerTurnId) {
+              matching.push(entry);
+            } else {
+              remaining.set(id, entry);
+            }
+          }
+          if (matching.length === 0) return;
+          yield* Ref.set(pendingRuntimeRequests, remaining);
+          for (const entry of matching) {
+            const settledNow = yield* Deferred.succeed(entry.decision, {
+              decision: "cancel",
+              feedback,
+            });
+            if (settledNow) {
+              yield* cancelPendingApprovalArtifacts(entry.artifacts);
+            }
+          }
+        });
+
+        const handleToolGateRequest = Effect.fn("CursorAdapterV2.handleToolGateRequest")(function* (
+          context: ActiveCursorTurn,
+          request: CursorAgentSdk.CursorToolGateRequest,
+        ): Effect.fn.Return<CursorAgentSdk.CursorToolGateDecision> {
+          if (context.finalized || context.interrupted) {
+            return { allow: false, reason: "Turn is no longer active." };
+          }
+          const createdAt = yield* DateTime.now;
+          const seq = ++toolGateSeq;
+          const nativeRequestId =
+            request.toolCallId !== undefined && request.toolCallId.length > 0
+              ? `cursor-gate:${context.run.runId}:${seq}:${request.toolCallId}`
+              : `cursor-gate:${context.run.runId}:${seq}`;
+          // Reuse the root tool's nativeId when Cursor streams a matching toolCallStarted item
+          // so the approval stays linked to a single unambiguous action item. Unknown tools,
+          // write_shell_stdin, subagent launches, and subagent child calls always get a dedicated
+          // action id so they never collide with another turn item.
+          const canShareRootToolItem =
+            !request.isSubagent &&
+            request.toolCallId !== undefined &&
+            request.toolCallId.length > 0 &&
+            request.kind !== "unknown" &&
+            request.kind !== "write_shell_stdin" &&
+            request.kind !== "subagent";
+          const actionNativeId = canShareRootToolItem
+            ? request.toolCallId!
+            : `gate-action:${nativeRequestId}`;
+          const actionNodeId = idAllocator.derive.nodeFromProviderItem({
+            driver: CursorAgentSdk.CURSOR_PROVIDER,
+            nativeItemId: actionNativeId,
+          });
+          const actionTurnItemId = idAllocator.derive.turnItemFromProviderItem({
+            driver: CursorAgentSdk.CURSOR_PROVIDER,
+            nativeItemId: actionNativeId,
+          });
+          const actionNativeRef = {
+            driver: CursorAgentSdk.CURSOR_PROVIDER,
+            nativeId: actionNativeId,
+            strength: "strong" as const,
+          };
+
+          let requestKind: ProviderRequestKind;
+          let prompt: string;
+          let presentation: ReturnType<typeof mcpToolPresentation> | undefined;
+          let actionTurnItem: OrchestrationV2TurnItem | undefined;
+          const shouldEmitActionItem = !canShareRootToolItem || !context.tools.has(actionNativeId);
+
+          const makeActionBase = Effect.fnUntraced(function* () {
+            const ordinal = yield* resolveItemOrdinal(context, actionNativeId);
+            return {
+              id: actionTurnItemId,
+              threadId: context.input.threadId,
+              runId: context.input.runId,
+              nodeId: actionNodeId,
+              providerThreadId: context.input.providerThread.id,
+              providerTurnId: context.providerTurnId,
+              nativeItemRef: actionNativeRef,
+              parentItemId: null,
+              ordinal,
+              status: "running" as const,
+              title: null,
+              startedAt: createdAt,
+              completedAt: null,
+              updatedAt: createdAt,
+            };
+          });
+
+          switch (request.kind) {
+            case "shell": {
+              requestKind = "command";
+              prompt = request.command;
+              if (shouldEmitActionItem) {
+                actionTurnItem = {
+                  ...(yield* makeActionBase()),
+                  type: "command_execution",
+                  input: request.command,
+                };
+              }
+              break;
+            }
+            case "write_shell_stdin": {
+              requestKind = "permission";
+              prompt = `Write stdin to background shell #${request.shellId}`;
+              // Non-object input marks this action uncertain so the bot gate always fails closed.
+              actionTurnItem = {
+                ...(yield* makeActionBase()),
+                type: "dynamic_tool",
+                toolName: "WriteShellStdin",
+                input: request.chars.length > 0 ? request.chars : "<stdin>",
+              };
+              break;
+            }
+            case "file_write": {
+              const trimmedPath = request.path.trim();
+              requestKind = "file-change";
+              prompt = trimmedPath.length > 0 ? `Edit ${trimmedPath}` : "";
+              if (shouldEmitActionItem) {
+                actionTurnItem = {
+                  ...(yield* makeActionBase()),
+                  type: "file_change",
+                  fileName: trimmedPath.length > 0 ? trimmedPath : "file",
+                  ...(trimmedPath.length > 0
+                    ? { changes: [{ operation: "modify", path: trimmedPath }] }
+                    : {}),
+                  ...(request.content === undefined ? {} : { newStr: request.content }),
+                };
+              }
+              break;
+            }
+            case "file_delete": {
+              const trimmedPath = request.path.trim();
+              requestKind = "file-change";
+              prompt = trimmedPath.length > 0 ? `Delete ${trimmedPath}` : "";
+              if (shouldEmitActionItem) {
+                actionTurnItem = {
+                  ...(yield* makeActionBase()),
+                  type: "file_change",
+                  fileName: trimmedPath.length > 0 ? trimmedPath : "file",
+                  ...(trimmedPath.length > 0
+                    ? { changes: [{ operation: "delete", path: trimmedPath }] }
+                    : {}),
+                };
+              }
+              break;
+            }
+            case "file_read": {
+              requestKind = "file-read";
+              prompt =
+                request.path !== undefined
+                  ? `Read ${request.path}`
+                  : request.pattern !== undefined
+                    ? `Search ${request.pattern}`
+                    : `Read (${request.operation})`;
+              if (shouldEmitActionItem) {
+                actionTurnItem = {
+                  ...(yield* makeActionBase()),
+                  type: "dynamic_tool",
+                  toolName: "Read",
+                  input: {
+                    operation: request.operation,
+                    ...(request.path === undefined ? {} : { path: request.path }),
+                    ...(request.pattern === undefined ? {} : { pattern: request.pattern }),
+                  },
+                };
+              }
+              break;
+            }
+            case "mcp": {
+              const provider = request.providerIdentifier.trim() || "mcp";
+              const tool = request.toolName.trim() || request.name.trim() || "unknown";
+              const fullToolName = `mcp__${provider}__${tool}`;
+              requestKind = "permission";
+              prompt = `Run ${fullToolName}`;
+              presentation = mcpToolPresentation({ serverName: provider, toolName: tool });
+              if (shouldEmitActionItem) {
+                actionTurnItem = {
+                  ...(yield* makeActionBase()),
+                  type: "dynamic_tool",
+                  ...presentation,
+                  toolName: fullToolName,
+                  input: request.args,
+                };
+              }
+              break;
+            }
+            case "mcp_resource": {
+              const toolName =
+                request.operation === "read" ? "read_mcp_resource" : "list_mcp_resources";
+              requestKind = "permission";
+              prompt = [
+                request.operation === "read"
+                  ? `Read MCP resource ${request.uri ?? ""}`.trim()
+                  : `List MCP resources ${request.server ?? ""}`.trim(),
+                ...(request.downloadPath === undefined ? [] : [`to ${request.downloadPath}`]),
+              ].join(" ");
+              if (shouldEmitActionItem) {
+                actionTurnItem = {
+                  ...(yield* makeActionBase()),
+                  type: "dynamic_tool",
+                  toolName,
+                  input: {
+                    ...(request.server === undefined ? {} : { server: request.server }),
+                    ...(request.uri === undefined ? {} : { uri: request.uri }),
+                    ...(request.downloadPath === undefined
+                      ? {}
+                      : { downloadPath: request.downloadPath }),
+                  },
+                };
+              }
+              break;
+            }
+            case "web_fetch": {
+              const trimmedUrl = request.url.trim();
+              requestKind = "permission";
+              prompt = trimmedUrl.length > 0 ? `WebFetch: ${trimmedUrl}` : "WebFetch";
+              if (shouldEmitActionItem) {
+                actionTurnItem = {
+                  ...(yield* makeActionBase()),
+                  type: "dynamic_tool",
+                  toolName: "WebFetch",
+                  input: { url: trimmedUrl },
+                };
+              }
+              break;
+            }
+            case "web_search": {
+              const trimmedTerm = request.searchTerm.trim();
+              requestKind = "permission";
+              prompt = trimmedTerm.length > 0 ? `WebSearch: ${trimmedTerm}` : "WebSearch";
+              if (shouldEmitActionItem) {
+                actionTurnItem = {
+                  ...(yield* makeActionBase()),
+                  type: "web_search",
+                  title: "WebSearch",
+                  ...(trimmedTerm.length > 0 ? { patterns: [trimmedTerm] } : {}),
+                };
+              }
+              break;
+            }
+            case "generate_image": {
+              const trimmedPath = request.filePath?.trim() ?? "";
+              requestKind = "file-change";
+              prompt =
+                trimmedPath.length > 0
+                  ? `Generate image at ${trimmedPath}`
+                  : `Generate image: ${request.description}`;
+              if (shouldEmitActionItem) {
+                actionTurnItem = {
+                  ...(yield* makeActionBase()),
+                  type: "file_change",
+                  fileName: trimmedPath.length > 0 ? trimmedPath : "generated-image",
+                  ...(trimmedPath.length > 0
+                    ? { changes: [{ operation: "create", path: trimmedPath }] }
+                    : {}),
+                };
+              }
+              break;
+            }
+            case "subagent": {
+              requestKind = "permission";
+              prompt =
+                request.subagentType.trim().length > 0
+                  ? `Launch subagent (${request.subagentType.trim()})`
+                  : "Launch subagent";
+              actionTurnItem = {
+                ...(yield* makeActionBase()),
+                type: "dynamic_tool",
+                toolName: "Task",
+                input: {
+                  subagentType: request.subagentType,
+                  readonly: request.readonly,
+                },
+              };
+              break;
+            }
+            case "unknown": {
+              requestKind = "permission";
+              prompt = `Unknown Grok Build tool (${request.source}: ${request.caseName})`;
+              // Non-object input forces botApprovalContext.uncertain=true so unknown tools always
+              // fail closed (held as unknown, never auto-approved, never matched by an allow rule).
+              actionTurnItem = {
+                ...(yield* makeActionBase()),
+                type: "dynamic_tool",
+                toolName: request.caseName,
+                input: `${request.source}:${request.caseName}`,
+              };
+              break;
+            }
+          }
+
+          let syntheticActionNode: OrchestrationV2ExecutionNode | undefined;
+          if (actionTurnItem !== undefined) {
+            syntheticActionNode = {
+              id: actionNodeId,
+              threadId: context.input.threadId,
+              runId: context.input.runId,
+              parentNodeId: context.input.rootNodeId,
+              rootNodeId: context.input.rootNodeId,
+              kind: "tool_call",
+              status: "running",
+              countsForRun: false,
+              providerThreadId: context.input.providerThread.id,
+              providerTurnId: context.providerTurnId,
+              nativeItemRef: actionNativeRef,
+              runtimeRequestId: null,
+              checkpointScopeId: null,
+              startedAt: createdAt,
+              completedAt: null,
+            };
+            yield* emitProviderEvent({
+              type: "node.updated",
+              driver: CursorAgentSdk.CURSOR_PROVIDER,
+              node: syntheticActionNode,
+            });
+            yield* emitProviderEvent({
+              type: "turn_item.updated",
+              driver: CursorAgentSdk.CURSOR_PROVIDER,
+              turnItem: actionTurnItem,
+            });
+          }
+
+          const requestId = yield* idAllocator.allocate
+            .runtimeRequest({
+              driver: CursorAgentSdk.CURSOR_PROVIDER,
+              providerTurnId: context.providerTurnId,
+              nativeRequestId,
+            })
+            .pipe(Effect.orDie);
+          const approvalNodeId = idAllocator.derive.approvalNode({ requestId });
+          const approvalOrdinal = yield* resolveItemOrdinal(
+            context,
+            `${actionNativeId}:approval:${nativeRequestId}`,
+          );
+          const artifacts: CursorApprovalArtifacts = {
+            node: {
+              id: approvalNodeId,
+              threadId: context.input.threadId,
+              runId: context.input.runId,
+              parentNodeId: actionNodeId,
+              rootNodeId: context.input.rootNodeId,
+              kind: "approval_request",
+              status: "waiting",
+              countsForRun: false,
+              providerThreadId: context.input.providerThread.id,
+              providerTurnId: context.providerTurnId,
+              nativeItemRef: actionNativeRef,
+              runtimeRequestId: requestId,
+              checkpointScopeId: null,
+              startedAt: createdAt,
+              completedAt: null,
+            },
+            request: {
+              id: requestId,
+              nodeId: approvalNodeId,
+              providerTurnId: context.providerTurnId,
+              nativeRequestRef: {
+                driver: CursorAgentSdk.CURSOR_PROVIDER,
+                nativeId: nativeRequestId,
+                strength: "strong",
+              },
+              kind: requestKind,
+              status: "pending",
+              responseCapability: {
+                type: "live",
+                providerSessionId: input.providerSessionId,
+                supportsFeedback: true,
+              },
+              createdAt,
+              resolvedAt: null,
+            },
+            turnItem: {
+              id: idAllocator.derive.approvalTurnItem({ requestId }),
+              threadId: context.input.threadId,
+              runId: context.input.runId,
+              nodeId: approvalNodeId,
+              providerThreadId: context.input.providerThread.id,
+              providerTurnId: context.providerTurnId,
+              nativeItemRef: actionNativeRef,
+              parentItemId: null,
+              ordinal: approvalOrdinal,
+              status: "waiting",
+              title: null,
+              startedAt: createdAt,
+              completedAt: null,
+              updatedAt: createdAt,
+              type: "approval_request",
+              requestId,
+              requestKind,
+              ...(prompt.length > 0 ? { prompt } : {}),
+              ...presentation,
+            },
+          };
+
+          const decision = yield* Deferred.make<CursorApprovalResponse, never>();
+          yield* Ref.update(pendingRuntimeRequests, (current) => {
+            const updated = new Map(current);
+            updated.set(String(requestId), {
+              requestKind,
+              providerTurnId: context.providerTurnId,
+              decision,
+              artifacts,
+            });
+            return updated;
+          });
+
+          yield* Effect.all(
+            [
+              emitProviderEvent({
+                type: "node.updated",
+                driver: CursorAgentSdk.CURSOR_PROVIDER,
+                node: artifacts.node,
+              }),
+              emitProviderEvent({
+                type: "runtime_request.updated",
+                driver: CursorAgentSdk.CURSOR_PROVIDER,
+                runtimeRequest: artifacts.request,
+              }),
+              emitProviderEvent({
+                type: "turn_item.updated",
+                driver: CursorAgentSdk.CURSOR_PROVIDER,
+                turnItem: artifacts.turnItem,
+              }),
+            ],
+            { concurrency: 1 },
+          );
+
+          const settleSyntheticAction = Effect.fnUntraced(function* (
+            status: "completed" | "failed" | "cancelled",
+          ) {
+            if (
+              canShareRootToolItem ||
+              syntheticActionNode === undefined ||
+              actionTurnItem === undefined
+            ) {
+              return;
+            }
+            const completedAt = yield* DateTime.now;
+            yield* Effect.all(
+              [
+                emitProviderEvent({
+                  type: "node.updated",
+                  driver: CursorAgentSdk.CURSOR_PROVIDER,
+                  node: {
+                    ...syntheticActionNode,
+                    status,
+                    completedAt,
+                  },
+                }),
+                emitProviderEvent({
+                  type: "turn_item.updated",
+                  driver: CursorAgentSdk.CURSOR_PROVIDER,
+                  turnItem: {
+                    ...actionTurnItem,
+                    status,
+                    completedAt,
+                    updatedAt: completedAt,
+                  },
+                }),
+              ],
+              { concurrency: 1 },
+            );
+          });
+
+          const resolved = yield* Deferred.await(decision).pipe(
+            Effect.onInterrupt(() =>
+              Effect.gen(function* () {
+                const removed = yield* Ref.modify(pendingRuntimeRequests, (current) => {
+                  const existing = current.get(String(requestId));
+                  if (existing === undefined) return [false, current] as const;
+                  const updated = new Map(current);
+                  updated.delete(String(requestId));
+                  return [true, updated] as const;
+                });
+                if (removed && !(yield* Deferred.isDone(decision))) {
+                  yield* cancelPendingApprovalArtifacts(artifacts);
+                  yield* settleSyntheticAction("cancelled");
+                }
+              }),
+            ),
+            Effect.ensuring(
+              Ref.update(pendingRuntimeRequests, (current) => {
+                const updated = new Map(current);
+                updated.delete(String(requestId));
+                return updated;
+              }),
+            ),
+          );
+
+          if (resolved.decision === "accept" || resolved.decision === "acceptForSession") {
+            yield* settleSyntheticAction("completed");
+            return { allow: true };
+          }
+          yield* settleSyntheticAction(resolved.decision === "cancel" ? "cancelled" : "failed");
+          return {
+            allow: false,
+            reason:
+              resolved.feedback !== undefined && resolved.feedback.trim().length > 0
+                ? resolved.feedback.trim()
+                : resolved.decision === "cancel"
+                  ? "Tool execution was cancelled."
+                  : "Tool execution was declined by user.",
+          };
         });
 
         const emitPlanArtifacts = Effect.fnUntraced(function* (input: {
@@ -2680,6 +3298,7 @@ export const makeCursorAdapterV2 = Effect.fn("makeCursorAdapterV2")(function* (
             return;
           }
           input.context.finalized = true;
+          yield* cancelPendingApprovals(input.context.providerTurnId, "Turn ended.");
           const completedAt = yield* DateTime.now;
           for (const tool of input.context.tools.values()) {
             yield* emitToolArtifacts({
@@ -2875,10 +3494,12 @@ export const makeCursorAdapterV2 = Effect.fn("makeCursorAdapterV2")(function* (
                 : input.resumeFromSession?.cwd
               : undefined) ??
             cwd;
+          const botGated = openInput.runtimePolicy.gateAllMcpTools === true;
           if (
             existing !== null &&
             openInput.operation === "resume" &&
             existing.nativeThreadId === openInput.agentId &&
+            existing.botGated === botGated &&
             existing.session.isAlive?.() !== false
           ) {
             return existing;
@@ -2926,6 +3547,7 @@ export const makeCursorAdapterV2 = Effect.fn("makeCursorAdapterV2")(function* (
           const next = {
             nativeThreadId: sdkSession.agentId,
             storeCwd,
+            botGated,
             session: sdkSession,
           } satisfies CursorLiveAgent;
           yield* Ref.set(liveAgent, next);
@@ -3129,6 +3751,8 @@ export const makeCursorAdapterV2 = Effect.fn("makeCursorAdapterV2")(function* (
             }
             const pendingUpdates: Array<InteractionUpdate> = [];
             let context: ActiveCursorTurn | null = null;
+            const contextReady = yield* Deferred.make<ActiveCursorTurn | null, never>();
+            const botGatedTurn = turnInput.runtimePolicy.gateAllMcpTools === true;
             let starting = true;
             // The message depends on which servers run, so a retry without blocked servers rebuilds it.
             const sendWithout = Effect.fnUntraced(function* (blocked: ReadonlySet<string>) {
@@ -3195,6 +3819,19 @@ export const makeCursorAdapterV2 = Effect.fn("makeCursorAdapterV2")(function* (
                   },
                   onBackgroundShell: (shell) => onBackgroundShell(turnInput, shell),
                   onStartupPhase: (phase) => (starting ? emitStartupPhase(phase) : Effect.void),
+                  ...(botGatedTurn
+                    ? {
+                        onToolGate: Effect.fn("CursorAdapterV2.onToolGate")(function* (
+                          gateRequest: CursorAgentSdk.CursorToolGateRequest,
+                        ) {
+                          const turnContext = context ?? (yield* Deferred.await(contextReady));
+                          if (turnContext === null) {
+                            return { allow: false, reason: "Turn did not start." };
+                          }
+                          return yield* handleToolGateRequest(turnContext, gateRequest);
+                        }),
+                      }
+                    : {}),
                 })
                 .pipe(Effect.mapError(classifyCursorModelRejection(turnInput.modelSelection)));
               return {
@@ -3246,6 +3883,7 @@ export const makeCursorAdapterV2 = Effect.fn("makeCursorAdapterV2")(function* (
                   return emitStartupPhase(undefined);
                 }),
               ),
+              Effect.onError(() => Deferred.succeed(contextReady, null).pipe(Effect.asVoid)),
             );
             // A resume sends no new instructions, and a native one still continues the stopped request.
             if (resume === undefined) {
@@ -3322,6 +3960,7 @@ export const makeCursorAdapterV2 = Effect.fn("makeCursorAdapterV2")(function* (
             for (const update of pendingUpdates) {
               yield* handleInteractionUpdate(context, update);
             }
+            yield* Deferred.succeed(contextReady, context);
 
             yield* sdkRun.wait.pipe(
               Effect.flatMap((result) =>
@@ -3432,6 +4071,7 @@ export const makeCursorAdapterV2 = Effect.fn("makeCursorAdapterV2")(function* (
         );
 
         const closeSession = Effect.fnUntraced(function* () {
+          yield* cancelPendingApprovals(undefined, "Grok Build session closed.");
           yield* stopBackgroundShells();
           const existing = yield* Ref.get(liveAgent);
           if (existing !== null) {
@@ -3684,6 +4324,7 @@ export const makeCursorAdapterV2 = Effect.fn("makeCursorAdapterV2")(function* (
                 });
               }
               context.interrupted = true;
+              yield* cancelPendingApprovals(context.providerTurnId, "Turn interrupted.");
               yield* context.run.cancel;
               const stopped = yield* Deferred.await(context.completed).pipe(
                 Effect.timeoutOption("10 seconds"),
@@ -3711,17 +4352,49 @@ export const makeCursorAdapterV2 = Effect.fn("makeCursorAdapterV2")(function* (
                 ),
               ),
           ),
-          respondToRuntimeRequest: (requestInput) =>
-            Effect.fail(
-              new ProviderAdapter.ProviderAdapterRuntimeRequestResponseError({
-                driver: CursorAgentSdk.CURSOR_PROVIDER,
-                requestId: requestInput.requestId,
-                cause: new ProviderAdapter.ProviderAdapterProtocolError({
+          respondToRuntimeRequest: Effect.fn("CursorAdapterV2.respondToRuntimeRequest")(
+            function* (requestInput) {
+              const pending = (yield* Ref.get(pendingRuntimeRequests)).get(
+                String(requestInput.requestId),
+              );
+              if (pending === undefined) {
+                return yield* new ProviderAdapter.ProviderAdapterRuntimeRequestResponseError({
                   driver: CursorAgentSdk.CURSOR_PROVIDER,
-                  detail: "Cursor Agent SDK does not expose interactive approval requests.",
-                }),
-              }),
-            ),
+                  requestId: requestInput.requestId,
+                  cause: new ProviderAdapter.ProviderAdapterProtocolError({
+                    driver: CursorAgentSdk.CURSOR_PROVIDER,
+                    detail: `No pending Grok Build runtime request ${requestInput.requestId}.`,
+                  }),
+                });
+              }
+              if (requestInput.decision === undefined) {
+                return yield* new ProviderAdapter.ProviderAdapterRuntimeRequestResponseError({
+                  driver: CursorAgentSdk.CURSOR_PROVIDER,
+                  requestId: requestInput.requestId,
+                  cause: new ProviderAdapter.ProviderAdapterProtocolError({
+                    driver: CursorAgentSdk.CURSOR_PROVIDER,
+                    detail: `Grok Build ${pending.requestKind} request ${requestInput.requestId} requires an approval decision.`,
+                  }),
+                });
+              }
+              yield* Deferred.succeed(pending.decision, {
+                decision: requestInput.decision,
+                ...(requestInput.feedback === undefined ? {} : { feedback: requestInput.feedback }),
+              });
+            },
+            (effect, requestInput) =>
+              effect.pipe(
+                Effect.mapError((cause) =>
+                  isProviderAdapterRuntimeRequestResponseError(cause)
+                    ? cause
+                    : new ProviderAdapter.ProviderAdapterRuntimeRequestResponseError({
+                        driver: CursorAgentSdk.CURSOR_PROVIDER,
+                        requestId: requestInput.requestId,
+                        cause,
+                      }),
+                ),
+              ),
+          ),
           readThreadSnapshot: Effect.fn("CursorAdapterV2.readThreadSnapshot")(
             function* (snapshotInput) {
               const requestedAgentId = nativeThreadId(snapshotInput.providerThread);

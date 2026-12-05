@@ -81,10 +81,30 @@ const runCursorSdkWorkerWithStdio = Effect.fn("CursorAgentSdkWorker.run")(functi
     { readonly sessionId: number; readonly run: CursorAgentSdk.CursorAgentSdkRun }
   >();
   const backgroundShellStops = new Map<string, () => void>();
+  const pendingToolGates = new Map<
+    string,
+    {
+      readonly sendId: number;
+      readonly sessionId: number;
+      readonly deferred: Deferred.Deferred<CursorAgentSdk.CursorToolGateDecision>;
+    }
+  >();
+  let toolGateSeq = 0;
   const startingSendIds = new Set<number>();
   const pendingCancelledSendIds = new Set<number>();
   const sessionIdByOptions = new WeakMap<object, number>();
   let shuttingDown = false;
+
+  const cancelPendingToolGates = (
+    predicate: (entry: { readonly sendId: number; readonly sessionId: number }) => boolean,
+    reason: string,
+  ): void => {
+    for (const [gateId, entry] of pendingToolGates.entries()) {
+      if (!predicate(entry)) continue;
+      pendingToolGates.delete(gateId);
+      Deferred.doneUnsafe(entry.deferred, Exit.succeed({ allow: false, reason }));
+    }
+  };
 
   const runner = yield* CursorAgentSdk.makeCursorAgentSdkRunner((input) => {
     const boundSessionId = sessionIdByOptions.get(input.options);
@@ -109,6 +129,10 @@ const runCursorSdkWorkerWithStdio = Effect.fn("CursorAgentSdkWorker.run")(functi
     for (const key of backgroundShellStops.keys()) {
       if (key.startsWith(shellPrefix)) backgroundShellStops.delete(key);
     }
+    cancelPendingToolGates(
+      (entry) => entry.sessionId === sessionId,
+      "Cursor SDK session was closed.",
+    );
     if (openingSessionIds.has(sessionId)) {
       pendingClosedSessionIds.add(sessionId);
     }
@@ -138,7 +162,7 @@ const runCursorSdkWorkerWithStdio = Effect.fn("CursorAgentSdkWorker.run")(functi
   const handleRequest = Effect.fnUntraced(function* (
     req: CursorWorkerRequest,
   ): Effect.fn.Return<void> {
-    if (shuttingDown && req.type !== "close") {
+    if (shuttingDown && req.type !== "close" && req.type !== "toolGateResponse") {
       writeMessage({
         type: "response",
         id: req.id,
@@ -260,6 +284,41 @@ const runCursorSdkWorkerWithStdio = Effect.fn("CursorAgentSdkWorker.run")(functi
                     }),
                 }
               : {}),
+            ...(req.listenToolGate === true
+              ? {
+                  onToolGate: Effect.fn("CursorAgentSdkWorker.onToolGate")(function* (
+                    request: CursorAgentSdk.CursorToolGateRequest,
+                  ) {
+                    if (
+                      shuttingDown ||
+                      !sessions.has(req.sessionId) ||
+                      pendingCancelledSendIds.has(req.id)
+                    ) {
+                      return { allow: false, reason: "Run cancelled." };
+                    }
+                    const gateId = `${req.id}:${++toolGateSeq}`;
+                    const deferred = yield* Deferred.make<CursorAgentSdk.CursorToolGateDecision>();
+                    pendingToolGates.set(gateId, {
+                      sendId: req.id,
+                      sessionId: req.sessionId,
+                      deferred,
+                    });
+                    writeMessage({
+                      type: "toolGateRequest",
+                      sendId: req.id,
+                      gateId,
+                      request,
+                    });
+                    return yield* Deferred.await(deferred).pipe(
+                      Effect.ensuring(
+                        Effect.sync(() => {
+                          pendingToolGates.delete(gateId);
+                        }),
+                      ),
+                    );
+                  }),
+                }
+              : {}),
           }),
         ).pipe(
           Effect.ensuring(
@@ -305,6 +364,7 @@ const runCursorSdkWorkerWithStdio = Effect.fn("CursorAgentSdkWorker.run")(functi
           Effect.tap((waitExit) =>
             Effect.sync(() => {
               activeRuns.delete(req.id);
+              cancelPendingToolGates((entry) => entry.sendId === req.id, "Run finished.");
               if (Exit.isFailure(waitExit)) {
                 writeMessage({
                   type: "runDone",
@@ -362,7 +422,17 @@ const runCursorSdkWorkerWithStdio = Effect.fn("CursorAgentSdkWorker.run")(functi
         return;
       }
 
+      case "toolGateResponse": {
+        const entry = pendingToolGates.get(req.gateId);
+        if (entry !== undefined) {
+          pendingToolGates.delete(req.gateId);
+          Deferred.doneUnsafe(entry.deferred, Exit.succeed(req.decision));
+        }
+        return;
+      }
+
       case "cancel": {
+        cancelPendingToolGates((entry) => entry.sendId === req.sendId, "Run cancelled.");
         const entry = activeRuns.get(req.sendId);
         if (entry === undefined) {
           if (startingSendIds.has(req.sendId)) {
@@ -578,6 +648,7 @@ const runCursorSdkWorkerWithStdio = Effect.fn("CursorAgentSdkWorker.run")(functi
   );
 
   shuttingDown = true;
+  cancelPendingToolGates(() => true, "Cursor SDK worker shut down.");
   yield* Effect.forEach(Array.from(textGenerations.values()), (fiber) => Fiber.interrupt(fiber), {
     concurrency: "unbounded",
     discard: true,

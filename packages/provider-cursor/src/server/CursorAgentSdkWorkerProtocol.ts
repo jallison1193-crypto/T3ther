@@ -14,6 +14,8 @@ import type {
   CursorAgentSdkProtocolLogEvent,
   CursorAgentSdkTextGenerateInput,
   CursorContextUsage,
+  CursorToolGateDecision,
+  CursorToolGateRequest,
 } from "./CursorAgentSdk.ts";
 import { type CursorSdkErrorKind, getCursorSdkErrorKind, tagCursorSdkError } from "./sdk.ts";
 
@@ -85,6 +87,13 @@ export type CursorWorkerRequest =
       readonly summarize?: boolean;
       readonly resume?: boolean;
       readonly listenBackgroundShells?: boolean;
+      readonly listenToolGate?: boolean;
+    }
+  | {
+      readonly id: number;
+      readonly type: "toolGateResponse";
+      readonly gateId: string;
+      readonly decision: CursorToolGateDecision;
     }
   | {
       readonly id: number;
@@ -200,6 +209,12 @@ export type CursorWorkerMessage =
       readonly type: "backgroundShell";
       readonly sessionId: number;
       readonly event: SerializedBackgroundShellEvent;
+    }
+  | {
+      readonly type: "toolGateRequest";
+      readonly sendId: number;
+      readonly gateId: string;
+      readonly request: CursorToolGateRequest;
     };
 
 const MAX_ERROR_CAUSE_DEPTH = 8;

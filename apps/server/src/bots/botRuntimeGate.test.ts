@@ -18,6 +18,10 @@ import {
   acpPermissionDisposition,
   type AcpRuntimePolicy,
 } from "@t3tools/provider-acp/server/clientPolicy";
+import {
+  CURSOR_BOT_DISALLOWED_TOOLS,
+  makeCursorAgentOptions,
+} from "@t3tools/provider-cursor/testing";
 import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import type { ProviderInstance } from "@t3tools/provider-core/server/driver";
 import * as DateTime from "effect/DateTime";
@@ -205,6 +209,7 @@ describe("bot runtime mode clamp and provider gate", () => {
           claude: ProviderDriverKind.make("claudeAgent"),
           codex: ProviderDriverKind.make("codex"),
           antigravity: ProviderDriverKind.make("antigravity"),
+          cursor: ProviderDriverKind.make("cursor"),
         });
 
         const botThread = makeThread(BOT_PROJECT, "full-access");
@@ -222,6 +227,7 @@ describe("bot runtime mode clamp and provider gate", () => {
           claudeSelection,
           codexSelection,
           { instanceId: ProviderInstanceId.make("antigravity"), model: "gemini-2.5-pro" },
+          { instanceId: ProviderInstanceId.make("cursor"), model: "composer-2.5" },
         ]) {
           const resolved = yield* policy.resolve({
             thread: botThread,
@@ -262,7 +268,6 @@ describe("bot runtime mode clamp and provider gate", () => {
       const unsupportedDrivers: ReadonlyArray<
         readonly [ProviderDriverKind, BotGateUnsupportedReasonCode]
       > = [
-        [ProviderDriverKind.make("cursor"), "no_approval_callback"],
         [ProviderDriverKind.make("opencode"), "ungated_mcp_or_tools"],
         [ProviderDriverKind.make("pi"), "ungated_mcp_or_tools"],
         [ProviderDriverKind.make("kiro"), "unisolated_user_rules"],
@@ -313,34 +318,34 @@ describe("bot runtime mode clamp and provider gate", () => {
   );
 
   it.effect(
-    "allows unsupported providers like Cursor when bot approvals is provider, while keeping approval-required clamp and rejecting missing instances",
+    "allows unsupported providers like OpenCode when bot approvals is provider, while keeping approval-required clamp and rejecting missing instances",
     () =>
       Effect.gen(function* () {
-        const cursorSelection = {
-          instanceId: ProviderInstanceId.make("cursor"),
-          model: "cursor-fast",
+        const opencodeSelection = {
+          instanceId: ProviderInstanceId.make("opencode"),
+          model: "openai/gpt-5",
         };
         const botThread = makeThread(BOT_PROJECT, "full-access");
 
         const t3GateHarness = yield* makeHarness(
-          { cursor: ProviderDriverKind.make("cursor") },
+          { opencode: ProviderDriverKind.make("opencode") },
           { botApprovals: "t3_gate" },
         );
         const refused = yield* t3GateHarness.policy
-          .resolve({ thread: botThread, modelSelection: cursorSelection })
+          .resolve({ thread: botThread, modelSelection: opencodeSelection })
           .pipe(Effect.flip);
         expect(refused._tag).toBe("RuntimePolicyBotProviderUnsupportedError");
         if (refused._tag === "RuntimePolicyBotProviderUnsupportedError") {
-          expect(refused.reasonCode).toBe("no_approval_callback");
+          expect(refused.reasonCode).toBe("ungated_mcp_or_tools");
         }
 
         const providerHarness = yield* makeHarness(
-          { cursor: ProviderDriverKind.make("cursor") },
+          { opencode: ProviderDriverKind.make("opencode") },
           { botApprovals: "provider" },
         );
         const allowed = yield* providerHarness.policy.resolve({
           thread: botThread,
-          modelSelection: cursorSelection,
+          modelSelection: opencodeSelection,
         });
         expect(allowed.runtimeMode).toBe("approval-required");
         expect(allowed.maxRuntimeMode).toBe("approval-required");
@@ -464,5 +469,51 @@ describe("bot runtime mode clamp and provider gate", () => {
       antigravityPermissionDisposition({ ...autoEditsPolicy, gateAllMcpTools: true }, t3McpRequest),
     ).toBe("ask");
     expect(antigravityPermissionDisposition(botPolicy, t3McpRequest)).toBe("ask");
+  });
+
+  it("hardens Grok Build (cursor) agent options for bot runs while leaving ordinary threads unchanged", () => {
+    const modelSelection = {
+      instanceId: ProviderInstanceId.make("cursor"),
+      model: "composer-2.5",
+    };
+    const threadId = ThreadId.make("thread:cursor-bot-options");
+
+    const botOptions = makeCursorAgentOptions({
+      modelSelection,
+      threadId,
+      platform: "linux",
+      runtimePolicy: {
+        runtimeMode: "approval-required",
+        interactionMode: "default",
+        cwd: "/tmp/workspace",
+        gateAllMcpTools: true,
+      },
+    });
+    expect(botOptions.disallowedTools).toEqual([...CURSOR_BOT_DISALLOWED_TOOLS]);
+    expect(botOptions.local?.autoReview).toBe(false);
+    expect(botOptions.local?.sandboxOptions?.enabled).toBe(false);
+    expect(botOptions.local?.settingSources).toEqual(["team", "mdm"]);
+    expect(botOptions.local?.subagentInherit).toEqual({});
+
+    const ordinaryApprovalOptions = makeCursorAgentOptions({
+      modelSelection,
+      threadId,
+      platform: "linux",
+      runtimePolicy: {
+        runtimeMode: "approval-required",
+        interactionMode: "default",
+        cwd: "/tmp/workspace",
+      },
+    });
+    expect(ordinaryApprovalOptions.disallowedTools).toBeUndefined();
+    expect(ordinaryApprovalOptions.local?.autoReview).toBe(true);
+    expect(ordinaryApprovalOptions.local?.sandboxOptions?.enabled).toBe(true);
+    expect(ordinaryApprovalOptions.local?.settingSources).toEqual([
+      "user",
+      "team",
+      "mdm",
+      "plugins",
+    ]);
+    expect(ordinaryApprovalOptions.local?.subagentInherit).toBeUndefined();
   });
 });
