@@ -1,0 +1,179 @@
+import { useAtomValue } from "@effect/atom-react";
+import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+import {
+  isAtomCommandInterrupted,
+  squashAtomCommandFailure,
+} from "@t3tools/client-runtime/state/runtime";
+import type { ScopedThreadRef, ThreadId } from "@t3tools/contracts";
+import * as Option from "effect/Option";
+import { T, useGT } from "gt-react";
+import { useEffect, useRef, useState } from "react";
+
+import { useStableCallback } from "~/hooks/useStableCallback";
+import { useQuietThreadShell } from "~/state/entities";
+import { useConnectedEnvironmentIds } from "~/state/environments";
+import { threadTetherRead, threadTetherSet } from "~/state/orchestration";
+import { useEnvironmentThread } from "~/state/threads";
+import { useAtomCommand } from "~/state/use-atom-command";
+import { useAtomQueryRunner } from "~/state/use-atom-query-runner";
+import { Button } from "../ui/button";
+import { stackedThreadToast, toastManager } from "../ui/toast";
+import { useIsProjectCoordinator } from "./CoordinatorHeaderTabs";
+import { deriveTetherRunSnapshot } from "./TetherBar.logic";
+
+export function TetherBar({
+  parentRef,
+  threadId,
+}: {
+  readonly parentRef: ScopedThreadRef;
+  readonly threadId: ThreadId;
+}) {
+  const gt = useGT();
+  const environmentId = parentRef.environmentId;
+  const notifyThreadId = parentRef.threadId;
+  const threadRef = scopeThreadRef(environmentId, threadId);
+  const shell = useQuietThreadShell(threadRef);
+  const detail = useEnvironmentThread(environmentId, threadId);
+  const detailProjection = Option.getOrNull(detail.data);
+  const projectId = shell?.projectId ?? detailProjection?.thread.projectId ?? null;
+  const isCoordinator = useIsProjectCoordinator(environmentId, projectId, notifyThreadId);
+  const connectedIds = useConnectedEnvironmentIds();
+  const canSetTether = useAtomValue(threadTetherSet.permissionAtom(environmentId));
+  const readTether = useAtomQueryRunner(threadTetherRead, {
+    refresh: true,
+    reportFailure: false,
+    reportDefect: false,
+  });
+  const setTether = useAtomCommand(threadTetherSet, { reportFailure: false });
+  const [tethered, setTethered] = useState<boolean | null>(null);
+  const [mutating, setMutating] = useState(false);
+  const activeRequest = useRef<AbortController | null>(null);
+  const mounted = useRef(true);
+
+  const connected = connectedIds.includes(environmentId);
+  const eligible = isCoordinator && notifyThreadId !== threadId;
+  const runSnapshot = deriveTetherRunSnapshot({
+    runs: detailProjection?.runs ?? null,
+    shell,
+  });
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- tracks mount lifetime so in-flight mutations skip post-unmount state updates and refetches
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+
+  const refresh = useStableCallback(async () => {
+    if (!eligible || !connected) return;
+    activeRequest.current?.abort();
+    const controller = new AbortController();
+    activeRequest.current = controller;
+    const result = await readTether(
+      {
+        environmentId,
+        input: {
+          childThreadId: threadId,
+          notifyThreadId,
+        },
+      },
+      { signal: controller.signal },
+    );
+    if (controller.signal.aborted || !mounted.current) return;
+    if (result._tag === "Success") {
+      setTethered(result.value.tethered);
+    }
+  });
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reads coordinator tether status on mount, reconnect, and child run status transitions
+  useEffect(() => {
+    if (!eligible || !connected) {
+      activeRequest.current?.abort();
+      return;
+    }
+    void refresh();
+    return () => {
+      activeRequest.current?.abort();
+    };
+  }, [eligible, connected, environmentId, notifyThreadId, threadId, runSnapshot.signal, refresh]);
+
+  const handleSetTether = useStableCallback(async (nextTethered: boolean) => {
+    if (mutating || !connected || !canSetTether || !eligible) return;
+    setMutating(true);
+    const result = await setTether({
+      environmentId,
+      input: {
+        childThreadId: threadId,
+        notifyThreadId,
+        tethered: nextTethered,
+      },
+    });
+    if (!mounted.current) return;
+    setMutating(false);
+    if (result._tag === "Failure") {
+      if (!isAtomCommandInterrupted(result)) {
+        const error = squashAtomCommandFailure(result);
+        toastManager.add(
+          stackedThreadToast({
+            type: "error",
+            title: nextTethered
+              ? gt`Could not notify coordinator on finish`
+              : gt`Could not detach thread`,
+            ...(error instanceof Error ? { description: error.message } : {}),
+          }),
+        );
+      }
+      await refresh();
+      return;
+    }
+    setTethered(result.value.tethered);
+    await refresh();
+  });
+
+  if (!eligible || tethered === null) return null;
+
+  return (
+    <div
+      role="region"
+      aria-label={gt`Coordinator tether`}
+      className="flex min-h-8 shrink-0 items-center justify-between gap-2 border-b border-border px-3 py-1 text-xs"
+    >
+      {tethered ? (
+        <>
+          <span className="inline-flex min-w-0 items-center gap-1.5 rounded-full border border-border bg-muted/50 px-2 py-0.5 text-[11px] text-foreground">
+            <span className="truncate">
+              <T>Tethered to coordinator · notify on finish</T>
+            </span>
+          </span>
+          {canSetTether ? (
+            <Button
+              variant="ghost-muted"
+              size="micro"
+              disabled={mutating || !connected}
+              onClick={() => void handleSetTether(false)}
+            >
+              <T context="verb, stops waking the coordinator when this thread finishes">Detach</T>
+            </Button>
+          ) : null}
+        </>
+      ) : (
+        <>
+          <span className="min-w-0 truncate text-[11px] text-muted-foreground">
+            <T>Not tethered</T>
+          </span>
+          {canSetTether && !runSnapshot.isLatestRunTerminal ? (
+            <Button
+              variant="ghost-muted"
+              size="micro"
+              disabled={mutating || !connected}
+              onClick={() => void handleSetTether(true)}
+            >
+              <T>Notify coordinator on finish</T>
+            </Button>
+          ) : null}
+        </>
+      )}
+    </div>
+  );
+}

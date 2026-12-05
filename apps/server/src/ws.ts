@@ -199,6 +199,7 @@ import * as ProjectStore from "./orchestration-v2/ProjectStore.ts";
 import * as ThreadSearch from "./orchestration-v2/ThreadSearch.ts";
 import * as HtmlLibrary from "./orchestration-v2/HtmlLibrary.ts";
 import * as LibraryFiles from "./orchestration-v2/LibraryFiles.ts";
+import * as CompletionWakeService from "./orchestration-v2/CompletionWakeService.ts";
 import * as OrchestrationEventStore from "./persistence/OrchestrationEventStore.ts";
 import { userFacingDispatchErrorMessage } from "./orchestration-v2/UserFacingErrors.ts";
 import * as ProviderRegistry from "./provider/ProviderRegistry.ts";
@@ -1589,6 +1590,7 @@ export const layerWsRpc = (
       const threadSearch = yield* ThreadSearch.ThreadSearch;
       const htmlLibrary = yield* HtmlLibrary.HtmlLibrary;
       const libraryFiles = yield* LibraryFiles.LibraryFiles;
+      const completionWake = yield* CompletionWakeService.CompletionWakeService;
 
       const providerSessionsV2 = yield* ProviderSessionManager.ProviderSessionManagerV2;
       const mcpAppRequests = yield* McpAppRequests.McpAppRequests;
@@ -3379,6 +3381,9 @@ export const layerWsRpc = (
                 (cause) => new OrchestrationDispatchCommandError({ message: cause.message, cause }),
               ),
             ),
+        [WS_METHODS.threadsGetTether]: (input) =>
+          completionWake.isWakePending(input).pipe(Effect.map((tethered) => ({ tethered }))),
+        [WS_METHODS.threadsSetTether]: (input) => completionWake.setCoordinatorWake(input),
         [WS_METHODS.projectsCreateFromThread]: (input) =>
           threadWorkspace
             .promote(input)

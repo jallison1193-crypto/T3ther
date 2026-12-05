@@ -15,6 +15,7 @@ import { buildThreadRouteParams } from "../../threadRoutes";
 import ChatView from "../ChatView";
 import { BackgroundThreadContext } from "../chat/backgroundThread";
 import { Button } from "../ui/button";
+import { TetherBar } from "./TetherBar";
 
 /** A thread opened beside its project's coordinator: its live chat, steerable in place. */
 export default function ThreadBesidePane(props: {
@@ -75,6 +76,11 @@ export default function ThreadBesidePane(props: {
           <XIcon />
         </Button>
       </div>
+      <TetherBar
+        key={`${parentRef.environmentId}:${parentRef.threadId}:${threadId}`}
+        parentRef={parentRef}
+        threadId={threadId}
+      />
       <BackgroundThreadContext value>
         <ComposerHandleContext value={null}>
           <ChatView

@@ -6,6 +6,9 @@ import {
   type OrchestrationV2RunStatus,
   type RunId,
   ThreadId,
+  ThreadTetherError,
+  type ThreadTetherSetInput,
+  type ThreadTetherStatus,
 } from "@t3tools/contracts";
 import * as KeyedLock from "@t3tools/shared/KeyedLock";
 import * as Context from "effect/Context";
@@ -20,12 +23,16 @@ import * as Stream from "effect/Stream";
 
 import * as ServerConfig from "../config.ts";
 import { forkParked } from "../serverActivation.ts";
+import * as ServerSettings from "../serverSettings.ts";
 import * as Orchestrator from "./Orchestrator.ts";
 import { isTerminalRunStatus, ThreadManagementService } from "./ThreadManagementService.ts";
 
-export interface RegisterCompletionWakeInput {
+export interface CompletionWakeLinkInput {
   readonly childThreadId: ThreadId;
   readonly notifyThreadId: ThreadId;
+}
+
+export interface RegisterCompletionWakeInput extends CompletionWakeLinkInput {
   readonly label?: string | undefined;
 }
 
@@ -46,6 +53,11 @@ export class CompletionWakeService extends Context.Service<
   CompletionWakeService,
   {
     readonly registerWake: (input: RegisterCompletionWakeInput) => Effect.Effect<void>;
+    readonly isWakePending: (input: CompletionWakeLinkInput) => Effect.Effect<boolean>;
+    readonly cancelWake: (input: CompletionWakeLinkInput) => Effect.Effect<void>;
+    readonly setCoordinatorWake: (
+      input: ThreadTetherSetInput,
+    ) => Effect.Effect<ThreadTetherStatus, ThreadTetherError>;
     readonly handle: (event: OrchestrationV2DomainEvent) => Effect.Effect<void>;
     readonly start: () => Effect.Effect<void, never, Scope.Scope>;
   }
@@ -71,6 +83,7 @@ const formatWakeText = (input: {
 const make = Effect.gen(function* () {
   const engine = yield* Orchestrator.OrchestratorV2;
   const threads = yield* ThreadManagementService;
+  const serverSettings = yield* ServerSettings.ServerSettingsService;
   const childReactions = yield* KeyedLock.makeRunner<ThreadId>();
   const wakes = new Map<ThreadId, Map<ThreadId, PendingWake>>();
   const deliveredKeys = new Set<string>();
@@ -225,6 +238,113 @@ const make = Effect.gen(function* () {
     },
   );
 
+  const isWakePending: CompletionWakeService["Service"]["isWakePending"] = Effect.fn(
+    "CompletionWakeService.isWakePending",
+  )(function* (input) {
+    return yield* childReactions.run(
+      input.childThreadId,
+      Effect.sync(() => wakes.get(input.childThreadId)?.has(input.notifyThreadId) ?? false),
+    );
+  });
+
+  const cancelWake: CompletionWakeService["Service"]["cancelWake"] = Effect.fn(
+    "CompletionWakeService.cancelWake",
+  )(function* (input) {
+    const removed = yield* childReactions.run(
+      input.childThreadId,
+      Effect.sync(() => {
+        const byNotify = wakes.get(input.childThreadId);
+        if (byNotify === undefined) return false;
+        const deleted = byNotify.delete(input.notifyThreadId);
+        if (byNotify.size === 0) wakes.delete(input.childThreadId);
+        return deleted;
+      }),
+    );
+    if (removed) {
+      yield* persist;
+    }
+  });
+
+  const setCoordinatorWake: CompletionWakeService["Service"]["setCoordinatorWake"] = Effect.fn(
+    "CompletionWakeService.setCoordinatorWake",
+  )(function* (input) {
+    if (input.childThreadId === input.notifyThreadId) {
+      return yield* new ThreadTetherError({
+        childThreadId: input.childThreadId,
+        notifyThreadId: input.notifyThreadId,
+        reason: "same_thread",
+      });
+    }
+
+    const child = yield* threads
+      .getThreadRecords(input.childThreadId, [])
+      .pipe(Effect.catch(() => Effect.undefined));
+    if (child === undefined || child.thread.deletedAt !== null) {
+      return yield* new ThreadTetherError({
+        childThreadId: input.childThreadId,
+        notifyThreadId: input.notifyThreadId,
+        reason: "thread_not_found",
+      });
+    }
+
+    const settings = yield* serverSettings.getSettings.pipe(
+      Effect.mapError(
+        (cause) =>
+          new ThreadTetherError({
+            childThreadId: input.childThreadId,
+            notifyThreadId: input.notifyThreadId,
+            reason: "operation_failed",
+            cause,
+          }),
+      ),
+    );
+    const coordinatorId =
+      settings.projectSettingsOverrides[child.thread.projectId]?.coordinatorThreadId;
+    if (coordinatorId !== input.notifyThreadId) {
+      return yield* new ThreadTetherError({
+        childThreadId: input.childThreadId,
+        notifyThreadId: input.notifyThreadId,
+        reason: "not_coordinator",
+      });
+    }
+
+    const notify = yield* threads
+      .getThreadRecords(input.notifyThreadId, [])
+      .pipe(Effect.catch(() => Effect.undefined));
+    if (
+      notify === undefined ||
+      notify.thread.deletedAt !== null ||
+      (input.tethered && notify.thread.archivedAt !== null) ||
+      notify.thread.projectId !== child.thread.projectId
+    ) {
+      return yield* new ThreadTetherError({
+        childThreadId: input.childThreadId,
+        notifyThreadId: input.notifyThreadId,
+        reason: "not_coordinator",
+      });
+    }
+
+    if (input.tethered) {
+      yield* registerWake({
+        childThreadId: input.childThreadId,
+        notifyThreadId: input.notifyThreadId,
+        label: child.thread.title,
+      });
+    } else {
+      yield* cancelWake({
+        childThreadId: input.childThreadId,
+        notifyThreadId: input.notifyThreadId,
+      });
+    }
+
+    return {
+      tethered: yield* isWakePending({
+        childThreadId: input.childThreadId,
+        notifyThreadId: input.notifyThreadId,
+      }),
+    };
+  });
+
   const handle: CompletionWakeService["Service"]["handle"] = Effect.fnUntraced(
     function* (event) {
       if (event.type === "thread.deleted") {
@@ -316,7 +436,14 @@ const make = Effect.gen(function* () {
     },
   );
 
-  return { registerWake, handle, start } satisfies CompletionWakeService["Service"];
+  return CompletionWakeService.of({
+    registerWake,
+    isWakePending,
+    cancelWake,
+    setCoordinatorWake,
+    handle,
+    start,
+  });
 });
 
 export const layer = Layer.effect(CompletionWakeService, make);

@@ -564,6 +564,12 @@ import {
 } from "./sourceControl.ts";
 import { VcsError } from "./vcs.ts";
 import { Project, ProjectMutation, ProjectMutationError } from "./project.ts";
+import {
+  ThreadTetherError,
+  ThreadTetherGetInput,
+  ThreadTetherSetInput,
+  ThreadTetherStatus,
+} from "./threadTether.ts";
 
 export const WS_METHODS = {
   projectsListEntries: "projects.listEntries",
@@ -583,6 +589,8 @@ export const WS_METHODS = {
   projectsKnowledgeAdd: "projects.knowledge.add",
   projectsKnowledgeDelete: "projects.knowledge.delete",
   threadsMoveWorkspace: "threads.moveWorkspace",
+  threadsGetTether: "threads.getTether",
+  threadsSetTether: "threads.setTether",
 
   shellOpenInEditor: "shell.openInEditor",
 
@@ -2002,6 +2010,18 @@ const WsThreadsMoveWorkspaceRpc = Rpc.make(WS_METHODS.threadsMoveWorkspace, {
   error: Schema.Union([OrchestrationDispatchCommandError, EnvironmentAuthorizationError]),
 });
 
+const WsThreadsGetTetherRpc = Rpc.make(WS_METHODS.threadsGetTether, {
+  payload: ThreadTetherGetInput,
+  success: ThreadTetherStatus,
+  error: EnvironmentAuthorizationError,
+});
+
+const WsThreadsSetTetherRpc = Rpc.make(WS_METHODS.threadsSetTether, {
+  payload: ThreadTetherSetInput,
+  success: ThreadTetherStatus,
+  error: Schema.Union([ThreadTetherError, EnvironmentAuthorizationError]),
+});
+
 const WsShellOpenInEditorRpc = Rpc.make(WS_METHODS.shellOpenInEditor, {
   payload: LaunchEditorInput,
   error: Schema.Union([ExternalLauncherError, EnvironmentAuthorizationError]),
@@ -3058,6 +3078,8 @@ export const WsRpcGroup = RpcGroup.make(
   WsProjectsCreateNewRpc,
   WsProjectsCreateFromThreadRpc,
   WsThreadsMoveWorkspaceRpc,
+  WsThreadsGetTetherRpc,
+  WsThreadsSetTetherRpc,
   WsProjectsWriteFileRpc,
   WsProjectsMutateRpc,
   WsProjectsMemoryGetRpc,

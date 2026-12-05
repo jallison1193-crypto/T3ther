@@ -234,6 +234,8 @@ const RPC_AGGREGATES = {
   [WS_METHODS.projectsCreateNew]: "orchestration",
   [WS_METHODS.projectsCreateFromThread]: "orchestration",
   [WS_METHODS.threadsMoveWorkspace]: "orchestration",
+  [WS_METHODS.threadsGetTether]: "orchestration",
+  [WS_METHODS.threadsSetTether]: "orchestration",
   [WS_METHODS.shellOpenInEditor]: "workspace",
   [WS_METHODS.filesystemBrowse]: "workspace",
   [WS_METHODS.workspaceListFolders]: "workspace",
