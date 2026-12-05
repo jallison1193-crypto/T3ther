@@ -51,7 +51,6 @@ import {
 } from "./ProjectsSidebar.logic";
 import { BotsSidebarSection } from "./BotsSidebarSection";
 import { SidebarChromeFooter, SidebarChromeHeader } from "./SidebarChrome";
-import { SidebarModeFilter } from "./SidebarModeFilter";
 import { SidebarHeaderIconButton } from "./SidebarThreadHeader";
 import { openThreadFolderDialog } from "./threadFolderDialogState";
 import { resolveThreadFolderMembers, threadFolders } from "./threadFolders.logic";
@@ -144,7 +143,6 @@ export function ProjectsSidebar() {
     effectiveModeFilter,
     getServerSettings,
     projectGroups,
-    selectMode,
   } = useSidebarModeTabs();
 
   const [expandedByProjectKey, setExpandedByProjectKey] = useState<Record<string, boolean>>(() =>
@@ -241,13 +239,6 @@ export function ProjectsSidebar() {
           >
             <SquarePenIcon />
           </SidebarHeaderIconButton>
-        </div>
-        <div className="mt-1 flex justify-center px-1">
-          <SidebarModeFilter
-            label={gt`Thread mode filter`}
-            activeMode={effectiveModeFilter}
-            onModeSelect={selectMode}
-          />
         </div>
       </SidebarGroup>
       <SidebarContent>

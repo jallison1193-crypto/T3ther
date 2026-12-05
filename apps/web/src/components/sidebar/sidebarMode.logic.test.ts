@@ -44,6 +44,15 @@ describe("sidebarMode.logic", () => {
       resolveSidebarEffectiveMode({
         savedMode: "all",
         botsEnabled: true,
+        isBotRoute: false,
+        routeKey: "env:code-1",
+        tabOverride: null,
+      }),
+    ).toBe("code");
+    expect(
+      resolveSidebarEffectiveMode({
+        savedMode: "all",
+        botsEnabled: true,
         isBotRoute: true,
         routeKey: "env:bot-1",
         tabOverride: null,
@@ -79,7 +88,7 @@ describe("sidebarMode.logic", () => {
         routeKey: "env:bot-1",
         tabOverride: null,
       }),
-    ).toBe("all");
+    ).toBe("code");
   });
 
   it("filters thread sidebar entries by mode tag and empties them on the Bots tab", () => {

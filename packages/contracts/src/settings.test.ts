@@ -719,10 +719,11 @@ describe("ClientSettings.sidebarNeedsYouEnabled", () => {
 });
 
 describe("ClientSettings.appMode and sidebarModeFilter", () => {
-  it("defaults independently to code and all, accepts patches, and rejects invalid values", () => {
+  it("defaults to code, accepts legacy all and patches, and rejects invalid values", () => {
     const defaults = decodeClientSettings({});
     expect(defaults.appMode).toBe("code");
-    expect(defaults.sidebarModeFilter).toBe("all");
+    expect(defaults.sidebarModeFilter).toBe("code");
+    expect(decodeClientSettings({ sidebarModeFilter: "all" }).sidebarModeFilter).toBe("all");
     expect(decodeClientSettings({ appMode: "work", sidebarModeFilter: "code" })).toMatchObject({
       appMode: "work",
       sidebarModeFilter: "code",

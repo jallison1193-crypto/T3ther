@@ -2,7 +2,6 @@ import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import type { EnvironmentId } from "@t3tools/contracts";
 import type { SidebarModeFilter as Mode } from "@t3tools/contracts/settings";
 import { useMatch } from "@tanstack/react-router";
-import { useState } from "react";
 
 import { isBotSidebarRoute } from "~/bots/bots.logic";
 import { useAnyBotsEnabled } from "~/bots/useBots";
@@ -11,11 +10,8 @@ import { useClientSettings } from "~/hooks/useSettings";
 import { useShownThreadRouteTarget } from "~/hooks/useShownThreadRouteTarget";
 import { useQuietThreadShell, useServerConfigs } from "~/state/entities";
 import { useSettingsProjectGroups } from "../settings/useSettingsProjectGroups";
-import {
-  resolveSidebarEffectiveMode,
-  resolveSidebarRouteKey,
-  type SidebarTabOverride,
-} from "./sidebarMode.logic";
+import { useSidebarModeStore } from "../spaceRail/sidebarModeStore";
+import { resolveSidebarEffectiveMode, resolveSidebarRouteKey } from "./sidebarMode.logic";
 
 export function useSidebarModeTabs() {
   const projectGroups = useSettingsProjectGroups({ includeBots: true });
@@ -51,7 +47,8 @@ export function useSidebarModeTabs() {
     activeDraftId: shownTarget?.kind === "draft" ? shownTarget.draftId : null,
   });
 
-  const [tabOverride, setTabOverride] = useState<SidebarTabOverride | null>(null);
+  const tabOverride = useSidebarModeStore((state) => state.tabOverride);
+  const setTabOverride = useSidebarModeStore((state) => state.selectMode);
   const sidebarModeFilter = useClientSettings((settings) => settings.sidebarModeFilter);
   const getServerSettings = (environmentId: EnvironmentId) =>
     serverConfigs.get(environmentId)?.settings;

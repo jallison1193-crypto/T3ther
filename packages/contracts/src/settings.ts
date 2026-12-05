@@ -107,7 +107,7 @@ const DEFAULT_APP_MODE: AppMode = "code";
 
 export const SidebarModeFilter = Schema.Literals(["all", "code", "work", "bots"]);
 export type SidebarModeFilter = typeof SidebarModeFilter.Type;
-const DEFAULT_SIDEBAR_MODE_FILTER: SidebarModeFilter = "all";
+const DEFAULT_SIDEBAR_MODE_FILTER: SidebarModeFilter = "code";
 
 /** Falls back to `"all"` when Bots are off without rewriting the saved client setting. */
 export function resolveSidebarModeFilter(

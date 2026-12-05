@@ -258,6 +258,7 @@ import { openNewBotDialog } from "~/bots/newBotDialogState";
 import { useAnyBotsEnabled } from "~/bots/useBots";
 import { resolveEnvironmentOptionLabel } from "./BranchToolbar.logic";
 import { CommandPaletteContent, type PendingInputSelection } from "./CommandPaletteContent";
+import { useSpacePaletteItems } from "./spaceRail/useSpacePaletteItems";
 import {
   selectCommandPaletteClientSettings,
   useEnvironmentLookups,
@@ -1503,7 +1504,10 @@ function OpenCommandPaletteDialog(props: {
     if (firstOption) startNewProject(firstOption.environmentId, null);
   };
 
-  const actionItems: Array<CommandPaletteActionItem | CommandPaletteSubmenuItem> = [];
+  const spacePaletteItems = useSpacePaletteItems();
+  const actionItems: Array<CommandPaletteActionItem | CommandPaletteSubmenuItem> = [
+    ...spacePaletteItems,
+  ];
 
   if (projects.length > 0) {
     const activeProjectTitle =
@@ -2028,17 +2032,6 @@ function OpenCommandPaletteDialog(props: {
     shortcutCommand: "usage.open",
     run: async () => {
       await navigate({ to: "/usage" });
-    },
-  });
-
-  actionItems.push({
-    kind: "action",
-    value: "action:library",
-    searchTerms: ["library", "pages", "files", "visual", "html", "reports"],
-    title: gt`Open Library`,
-    icon: <LibraryIcon className={ITEM_ICON_CLASS} />,
-    run: async () => {
-      await navigate({ to: "/library" });
     },
   });
 

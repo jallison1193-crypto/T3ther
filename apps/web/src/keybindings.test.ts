@@ -249,6 +249,30 @@ describe("settle thread shortcut", () => {
   });
 });
 
+it.each(["Win32", "MacIntel"])(
+  "resolves the space defaults without shadowing existing commands on %s",
+  (platform) => {
+    for (const [index, space] of ["code", "work", "bots", "library"].entries()) {
+      const shortcut = event({
+        key: String(index + 1),
+        ctrlKey: platform === "Win32",
+        metaKey: platform === "MacIntel",
+        altKey: true,
+      });
+      assert.equal(
+        resolveShortcutCommand(shortcut, DEFAULT_RESOLVED_KEYBINDINGS, { platform }),
+        `space.${space}`,
+      );
+      assert.isNull(
+        resolveShortcutCommand(shortcut, DEFAULT_RESOLVED_KEYBINDINGS, {
+          platform,
+          context: { terminalFocus: true },
+        }),
+      );
+    }
+  },
+);
+
 describe("thread undo shortcut", () => {
   it("leaves native undo alone inside text fields and terminals", () => {
     assert.isNull(

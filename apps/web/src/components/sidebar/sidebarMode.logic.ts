@@ -30,7 +30,7 @@ export function resolveSidebarEffectiveMode(input: {
   readonly routeKey: string;
   readonly tabOverride: SidebarTabOverride | null;
 }): SidebarModeFilter {
-  return resolveBotRouteSidebarMode({
+  const mode = resolveBotRouteSidebarMode({
     savedMode: input.savedMode,
     botsEnabled: input.botsEnabled,
     isBotRoute: input.isBotRoute,
@@ -39,6 +39,7 @@ export function resolveSidebarEffectiveMode(input: {
         ? input.tabOverride.mode
         : null,
   });
+  return mode === "all" ? "code" : mode;
 }
 
 export function filterThreadSidebarThreads<T extends ThreadModeSource>(

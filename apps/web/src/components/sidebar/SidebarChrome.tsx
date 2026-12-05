@@ -2,7 +2,7 @@ import {
   ArrowLeftIcon,
   ArrowRightIcon,
   ChartNoAxesColumnIcon,
-  LibraryIcon,
+  PlugIcon,
   SettingsIcon,
 } from "lucide-react";
 import type { ReactNode } from "react";
@@ -36,7 +36,6 @@ import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import {
   SidebarFooter,
-  SidebarGroup,
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
@@ -112,7 +111,6 @@ export const SidebarChromeHeader = memo(function SidebarChromeHeader({
         </div>
       </div>
       <WorkModeIndicator />
-      <WorkLibraryLink />
     </>
   );
 });
@@ -143,33 +141,6 @@ function WorkModeIndicator() {
         side="right"
       />
     </div>
-  );
-}
-
-function WorkLibraryLink() {
-  const workMode = useClientSettings((settings) => settings.appMode === "work");
-  const active = useLocation({ select: (location) => location.pathname === "/library" });
-  const { isMobile, setOpenMobile } = useSidebarMobile();
-  if (!workMode) return null;
-  return (
-    <SidebarGroup>
-      <SidebarMenu>
-        <SidebarMenuItem>
-          <SidebarMenuButton
-            isActive={active}
-            render={<Link to="/library" />}
-            onClick={() => {
-              if (isMobile) setOpenMobile(false);
-            }}
-          >
-            <LibraryIcon />
-            <span>
-              <T>Library</T>
-            </span>
-          </SidebarMenuButton>
-        </SidebarMenuItem>
-      </SidebarMenu>
-    </SidebarGroup>
   );
 }
 
@@ -299,7 +270,7 @@ function SidebarUtilityItem({
   );
 }
 
-const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
+export const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
   const navigate = useNavigate();
   const navigateToMainApp = useNavigateToMainApp();
   const gt = useGT();
@@ -310,7 +281,6 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
   const pullRequestsSupported = usePullRequestsSupported();
   const issuesSupported = useIssuesSupported();
   const appMode = useClientSettings((settings) => settings.appMode);
-  const workMode = appMode === "work";
   const showCodingChrome = isCodingChromeVisible(appMode);
   const closeMobileSidebar = () => {
     if (isMobile) {
@@ -338,9 +308,9 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
     void navigate({ to: "/usage" });
   };
 
-  const handleLibraryClick = () => {
+  const handlePluginsClick = () => {
     closeMobileSidebar();
-    void navigate({ to: "/library" });
+    void navigate({ to: "/settings/plugins" });
   };
 
   const handleBackClick = () => {
@@ -349,7 +319,7 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
   };
 
   return (
-    <SidebarMenu className="flex-row items-center">
+    <SidebarMenu className="items-center">
       {isOnUtilityPage ? (
         <SidebarUtilityItem icon={<ArrowLeftIcon />} label={gt`Back`} onClick={handleBackClick} />
       ) : null}
@@ -358,6 +328,7 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
         label={gt`Settings`}
         onClick={handleSettingsClick}
       />
+      <SidebarUtilityItem icon={<PlugIcon />} label={gt`Plugins`} onClick={handlePluginsClick} />
       {showCodingChrome && pullRequestsSupported ? (
         <SidebarUtilityItem
           icon={<PullRequestGlyph.pullRequest />}
@@ -377,15 +348,6 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
         label={gt`Usage`}
         onClick={handleUsageClick}
       />
-      {!workMode ? (
-        <SidebarUtilityItem
-          icon={<LibraryIcon />}
-          label={gt`Library`}
-          onClick={handleLibraryClick}
-        />
-      ) : null}
-      <SidebarThreadUndoNotice />
-      <SidebarUpdatePill />
     </SidebarMenu>
   );
 });
@@ -399,7 +361,10 @@ export const SidebarChromeFooter = memo(function SidebarChromeFooter() {
         <SidebarProviderUpdatePill />
         <SidebarUpdateArchitectureWarning />
       </div>
-      <SidebarUtilityMenu />
+      <SidebarMenu className="flex-row items-center">
+        <SidebarThreadUndoNotice />
+        <SidebarUpdatePill />
+      </SidebarMenu>
     </SidebarFooter>
   );
 });

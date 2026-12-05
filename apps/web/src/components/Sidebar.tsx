@@ -276,7 +276,6 @@ import {
 } from "./ui/combobox";
 import { SidebarContent, SidebarGroup, useSidebarMobile } from "./ui/sidebar";
 import { SidebarChromeFooter, SidebarChromeHeader } from "./sidebar/SidebarChrome";
-import { SidebarModeFilter } from "./sidebar/SidebarModeFilter";
 import { isSidebarUtilityPage } from "./sidebar/mainAppLocation";
 import { SidebarHeaderIconButton, SidebarThreadHeader } from "./sidebar/SidebarThreadHeader";
 import { ThreadSidebarBotsPanel } from "./sidebar/ThreadSidebarBotsPanel";
@@ -3580,13 +3579,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               activeSearchResultIndex={activeSearchResultIndex}
               onClearSearch={clearThreadSearch}
             />
-            <div className="mt-1 flex justify-center px-1">
-              <SidebarModeFilter
-                label={gt`Thread mode filter`}
-                activeMode={sidebarMode.effectiveModeFilter}
-                onModeSelect={sidebarMode.selectMode}
-              />
-            </div>
           </SidebarGroup>
         }
       >

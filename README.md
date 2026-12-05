@@ -25,7 +25,7 @@ Everything in T3 Code still works: your own agent subscriptions, every provider 
 ### Work mode
 
 - Switch to **Work** for writing, research and planning. It hides diffs, terminals and branch controls. Your threads and projects stay the same in both modes.
-- **All / Code / Work / Bots** tabs in the sidebar.
+- A left rail for **Code / Work / Bots / Library**, with a collapsible sidebar.
 - **Thread folders** you name yourself, such as "Taxes" or "Client work".
 - A **Library** of the pages and files your threads made, for everything or one project at a time. Pin, rename, or ask the source thread for changes.
 

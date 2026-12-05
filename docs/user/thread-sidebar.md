@@ -90,11 +90,18 @@ active project's home (including non-Git folders), leaving the sidebar's **All /
 filter unchanged. Direct links to a thread, project, or Settings stay where you opened them, and
 switching between Work mode and Code mode keeps your current thread and draft open.
 
-In both sidebars, use the **All / Code / Work** filter (plus **Bots** when Bots are enabled) below
-Search to show all threads, only Code threads, only Work threads, or your Bots. In the Projects
-sidebar, **Code** and **Work** hide projects that have no threads in that mode, except the project
-you currently have open, while **Needs you** always shows every waiting thread regardless of the
-filter.
+On web and desktop, use the left rail to choose **Code**, **Work**, **Bots** (when enabled), or
+the global **Library**. Code includes threads with no mode tag. Click the active space to hide
+or reopen its sidebar; choosing another space opens it. On a narrow screen, the rail is inside
+the sidebar sheet. Settings, Plugins, and Usage are at the foot of the rail.
+
+The command palette also has **Go to Code / Work / Bots / Library** actions. Their default
+shortcuts are `Cmd/Ctrl+Alt+1`, `2`, `3`, and `4`, respectively; change them in
+**Settings → Keybindings**.
+
+In the Projects sidebar, **Code** and **Work** hide projects that have no threads in that mode,
+except the project you currently have open, while **Needs you** always shows every waiting thread
+regardless of the space.
 
 To reclassify an existing thread, open its menu and choose **Move to Work** or **Move to Code**.
 

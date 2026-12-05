@@ -20,7 +20,7 @@ Based on T3 Code 0.1.13, synced with upstream `main` on December 4, 2026.
 ### Work mode
 
 - A Work mode for non-coding work that hides diffs, terminals and branch controls.
-- All / Code / Work / Bots tabs in the sidebar.
+- A left rail for Code / Work / Bots / Library, with a collapsible sidebar.
 - Thread folders you name yourself.
 - A Library of the pages and files threads made, for everything or one project at a time.
 
