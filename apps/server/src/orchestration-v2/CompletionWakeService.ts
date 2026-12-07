@@ -357,18 +357,16 @@ const make = Effect.gen(function* () {
       if (event.type === "thread.deleted") {
         yield* childReactions.run(
           event.threadId,
-          Effect.sync(() => {
-            wakes.delete(event.threadId);
-          }),
+          Effect.suspend(() => (wakes.delete(event.threadId) ? persist : Effect.void)),
         );
         for (const childThreadId of Array.from(wakes.keys())) {
           yield* childReactions.run(
             childThreadId,
-            Effect.sync(() => {
+            Effect.suspend(() => {
               const byNotify = wakes.get(childThreadId);
-              if (byNotify === undefined) return;
-              byNotify.delete(event.threadId);
+              if (byNotify === undefined || !byNotify.delete(event.threadId)) return Effect.void;
               if (byNotify.size === 0) wakes.delete(childThreadId);
+              return persist;
             }),
           );
         }
@@ -379,7 +377,7 @@ const make = Effect.gen(function* () {
             deliveredKeys.delete(key);
           }
         }
-        return yield* persist;
+        return;
       }
 
       if (event.type !== "run.updated") return;
@@ -398,7 +396,7 @@ const make = Effect.gen(function* () {
           if (child !== undefined) {
             if (child.thread.deletedAt !== null) {
               wakes.delete(event.threadId);
-              return;
+              return yield* persist;
             }
             if (child.runs.some((run) => !isTerminalRunStatus(run.status))) {
               return;
@@ -415,9 +413,9 @@ const make = Effect.gen(function* () {
               runId: event.payload.id,
             });
           }
+          yield* persist;
         }),
       );
-      yield* persist;
     },
     (effect, event) =>
       effect.pipe(

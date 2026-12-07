@@ -135,6 +135,7 @@ function makeHarness(options?: {
   readonly onSend?: (input: SentMessage) => Effect.Effect<void>;
   readonly stateRoot?: string;
   readonly coordinatorByProject?: Readonly<Record<string, ThreadId>>;
+  readonly asyncRecords?: boolean;
 }) {
   const records = options?.records ?? new Map<ThreadId, ThreadRecordEntry>();
   const stateRoot =
@@ -168,26 +169,29 @@ function makeHarness(options?: {
               if (found === undefined) {
                 return Effect.fail(new Orchestrator.OrchestratorProjectionError({ threadId }));
               }
-              return Effect.succeed<OrchestrationV2ThreadProjection>({
-                thread: found.thread,
-                runs: found.runs,
-                attempts: [],
-                nodes: [],
-                subagents: [],
-                providerSessions: [],
-                providerThreads: [],
-                providerTurns: [],
-                runtimeRequests: [],
-                messages: [],
-                plans: [],
-                turnItems: [],
-                checkpointScopes: [],
-                checkpoints: [],
-                contextHandoffs: [],
-                contextTransfers: [],
-                visibleTurnItems: [],
-                updatedAt: NOW,
-              });
+              return Effect.andThen(
+                options?.asyncRecords === true ? Effect.yieldNow : Effect.void,
+                Effect.succeed<OrchestrationV2ThreadProjection>({
+                  thread: found.thread,
+                  runs: found.runs,
+                  attempts: [],
+                  nodes: [],
+                  subagents: [],
+                  providerSessions: [],
+                  providerThreads: [],
+                  providerTurns: [],
+                  runtimeRequests: [],
+                  messages: [],
+                  plans: [],
+                  turnItems: [],
+                  checkpointScopes: [],
+                  checkpoints: [],
+                  contextHandoffs: [],
+                  contextTransfers: [],
+                  visibleTurnItems: [],
+                  updatedAt: NOW,
+                }),
+              );
             },
             sendToThread: (input) =>
               Effect.gen(function* () {
@@ -317,6 +321,38 @@ describe("CompletionWakeService", () => {
       }).pipe(Effect.provide(after.layer));
       assert.lengthOf(after.sent, 1);
       assert.equal(after.sent[0]?.threadId, coordinatorId);
+    }),
+  );
+
+  it.effect("does not restore a consumed wake after a restart when thread reads are async", () =>
+    Effect.gen(function* () {
+      const coordinatorId = ThreadId.make("thread:coordinator-async");
+      const workerId = ThreadId.make("thread:worker-async");
+      const runId = RunId.make("run:async-1");
+      const before = yield* makeHarness({ asyncRecords: true });
+      before.records.set(coordinatorId, { thread: makeThread(coordinatorId), runs: [] });
+      before.records.set(workerId, {
+        thread: makeThread(workerId),
+        runs: [makeRun(runId, workerId, "running")],
+      });
+      const completed = makeRun(runId, workerId, "completed");
+      yield* Effect.gen(function* () {
+        const service = yield* CompletionWakeService.CompletionWakeService;
+        yield* service.registerWake({ childThreadId: workerId, notifyThreadId: coordinatorId });
+        before.records.set(workerId, { thread: makeThread(workerId), runs: [completed] });
+        yield* service.handle(makeRunUpdatedEvent(workerId, completed, 1));
+        // Queues behind the delivery on the same key, so the delivery has finished after this.
+        yield* service.isWakePending({ childThreadId: workerId, notifyThreadId: coordinatorId });
+      }).pipe(Effect.provide(before.layer));
+      assert.lengthOf(before.sent, 1);
+
+      const after = yield* makeHarness({ records: before.records, stateRoot: before.stateRoot });
+      yield* Effect.gen(function* () {
+        const service = yield* CompletionWakeService.CompletionWakeService;
+        assert.isFalse(
+          yield* service.isWakePending({ childThreadId: workerId, notifyThreadId: coordinatorId }),
+        );
+      }).pipe(Effect.provide(after.layer));
     }),
   );
 
