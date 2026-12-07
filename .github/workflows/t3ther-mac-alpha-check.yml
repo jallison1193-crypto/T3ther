@@ -1,0 +1,82 @@
+name: T3ther Apple Silicon build check
+
+on:
+  push:
+    branches: [ci/t3ther-mac-alpha-check]
+    paths: [.github/workflows/t3ther-mac-alpha-check.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-launch:
+    if: github.repository == 'jallison1193-crypto/T3ther'
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      - name: Check out the alpha source
+        env:
+          GIT_TERMINAL_PROMPT: "0"
+        run: |
+          set -euo pipefail
+          git init .
+          git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
+          git fetch --no-tags --depth=1 origin "$GITHUB_SHA"
+          git sparse-checkout set --no-cone '/*' '!/.repos/'
+          git checkout --detach FETCH_HEAD
+          test "$(uname -m)" = arm64
+          xcodebuild -version
+          rustup target add aarch64-apple-darwin
+
+      - name: Set up Vite+
+        uses: voidzero-dev/setup-vp@250f29ce396baf5e8f24498e17c0dfdebabc26eb # v1.15.0
+        with:
+          node-version-file: package.json
+          cache: false
+          run-install: false
+
+      - name: Install desktop build dependencies
+        run: vp install --frozen-lockfile --filter=t3... --filter=@t3tools/web... --filter=@t3tools/desktop... --filter=@t3tools/scripts...
+
+      - name: Package Apple Silicon test DMG
+        env:
+          T3CODE_TELEMETRY_CHANNEL: dev
+          T3CODE_TELEMETRY_ENABLED: "false"
+        run: vp run dist:desktop:dmg:arm64
+
+      - name: Launch the app and open a seeded thread
+        run: |
+          set -euo pipefail
+          dmgs=(release/*.dmg)
+          [[ ${#dmgs[@]} -eq 1 && -f "${dmgs[0]}" ]]
+          hdiutil verify "${dmgs[0]}"
+          mount="$RUNNER_TEMP/t3ther-launch-dmg"
+          hdiutil attach -nobrowse -readonly -mountpoint "$mount" "${dmgs[0]}"
+          trap 'hdiutil detach "$mount" -force >/dev/null || true' EXIT
+          apps=("$mount"/*.app)
+          [[ ${#apps[@]} -eq 1 && -d "${apps[0]}" ]]
+          binary=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "${apps[0]}/Contents/Info.plist")
+          executable="${apps[0]}/Contents/MacOS/$binary"
+          test "$(lipo -archs "$executable")" = arm64
+          node scripts/smoke-desktop-app.ts --executable "$executable" --artifacts-dir "$RUNNER_TEMP/desktop-launch-check"
+          shasum -a 256 "${dmgs[0]}" > release/SHA256SUMS.txt
+
+      - name: Upload the launch-verified DMG
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: T3ther-Apple-Silicon-test
+          path: |
+            release/*.dmg
+            release/SHA256SUMS.txt
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
+      - name: Upload diagnostics if launch fails
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: T3ther-Mac-launch-diagnostics
+          path: ${{ runner.temp }}/desktop-launch-check
+          if-no-files-found: ignore
+          retention-days: 3
