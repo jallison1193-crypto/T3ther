@@ -5,7 +5,13 @@ import { deriveTetherRunSnapshot, isTerminalTetherRunStatus } from "./TetherBar.
 
 describe("TetherBar.logic", () => {
   it("classifies terminal and non-terminal run statuses", () => {
-    for (const status of ["completed", "failed", "cancelled", "interrupted", "rolled_back"] as const) {
+    for (const status of [
+      "completed",
+      "failed",
+      "cancelled",
+      "interrupted",
+      "rolled_back",
+    ] as const) {
       expect(isTerminalTetherRunStatus(status)).toBe(true);
     }
     for (const status of ["preparing", "queued", "starting", "running", "waiting"] as const) {

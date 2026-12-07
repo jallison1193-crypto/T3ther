@@ -5,7 +5,6 @@ import * as NodePath from "node:path";
 
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import {
-  CommandId,
   DEFAULT_SERVER_SETTINGS,
   EventId,
   MessageId,
@@ -14,9 +13,11 @@ import {
   RunId,
   ThreadId,
   type OrchestrationV2AppThread,
+  type OrchestrationV2ConversationMessage,
   type OrchestrationV2DomainEvent,
   type OrchestrationV2Run,
   type OrchestrationV2RunStatus,
+  type OrchestrationV2ThreadProjection,
 } from "@t3tools/contracts";
 import { assert, describe, it } from "@effect/vitest";
 import * as DateTime from "effect/DateTime";
@@ -31,7 +32,10 @@ import { ServerConfig } from "../config.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as CompletionWakeService from "./CompletionWakeService.ts";
 import * as Orchestrator from "./Orchestrator.ts";
-import { ThreadManagementService } from "./ThreadManagementService.ts";
+import {
+  ThreadManagementService,
+  ThreadManagementThreadNotFoundError,
+} from "./ThreadManagementService.ts";
 
 const PROJECT_ID = ProjectId.make("project:completion-wake");
 const NOW = DateTime.makeUnsafe("2026-11-18T00:00:00.000Z");
@@ -44,20 +48,29 @@ function makeThread(
     id,
     projectId: PROJECT_ID,
     title: `Thread ${id}`,
+    createdBy: "user",
+    creationSource: "web",
+    providerInstanceId: ProviderInstanceId.make("codex"),
     modelSelection: {
       instanceId: ProviderInstanceId.make("codex"),
       model: "gpt-5.4",
     },
     runtimeMode: "full-access",
     interactionMode: "default",
+    activeProviderThreadId: null,
+    lineage: { parentThreadId: null, relationshipToParent: null, rootThreadId: id },
+    forkedFrom: null,
     branch: null,
     worktreePath: null,
     createdAt: NOW,
     updatedAt: NOW,
     archivedAt: null,
+    settledOverride: null,
+    settledAt: null,
+    lastVisitedAt: null,
     deletedAt: null,
     ...overrides,
-  } as unknown as OrchestrationV2AppThread;
+  };
 }
 
 function makeRun(
@@ -73,9 +86,16 @@ function makeRun(
     status,
     userMessageId: MessageId.make(`msg:${id}`),
     providerInstanceId: ProviderInstanceId.make("codex"),
-    createdAt: NOW,
-    updatedAt: NOW,
-  } as unknown as OrchestrationV2Run;
+    modelSelection: makeThread(threadId).modelSelection,
+    providerThreadId: null,
+    rootNodeId: null,
+    activeAttemptId: null,
+    requestedAt: NOW,
+    startedAt: NOW,
+    completedAt: null,
+    checkpointId: null,
+    contextHandoffId: null,
+  };
 }
 
 function makeRunUpdatedEvent(
@@ -84,36 +104,22 @@ function makeRunUpdatedEvent(
   sequence = 1,
 ): OrchestrationV2DomainEvent {
   return {
-    sequence,
-    eventId: EventId.make(`event:run-updated:${sequence}`),
-    aggregateKind: "thread",
-    aggregateId: threadId,
+    id: EventId.make(`event:run-updated:${sequence}`),
     threadId,
-    projectId: PROJECT_ID,
     occurredAt: NOW,
-    commandId: CommandId.make(`cmd:run-updated:${sequence}`),
-    causationEventId: null,
-    correlationId: null,
     type: "run.updated",
     payload: run,
-  } as unknown as OrchestrationV2DomainEvent;
+  };
 }
 
 function makeThreadDeletedEvent(threadId: ThreadId, sequence = 1): OrchestrationV2DomainEvent {
   return {
-    sequence,
-    eventId: EventId.make(`event:thread-deleted:${sequence}`),
-    aggregateKind: "thread",
-    aggregateId: threadId,
+    id: EventId.make(`event:thread-deleted:${sequence}`),
     threadId,
-    projectId: PROJECT_ID,
     occurredAt: NOW,
-    commandId: CommandId.make(`cmd:thread-deleted:${sequence}`),
-    causationEventId: null,
-    correlationId: null,
     type: "thread.deleted",
-    payload: { deletedAt: NOW },
-  } as unknown as OrchestrationV2DomainEvent;
+    payload: makeThread(threadId, { deletedAt: NOW }),
+  };
 }
 
 type ThreadRecordEntry = {
@@ -157,27 +163,69 @@ function makeHarness(options?: {
             }),
           }),
           Layer.mock(ThreadManagementService)({
-            getThreadRecords: ((threadId: ThreadId) => {
+            getThreadRecords: (threadId) => {
               const found = records.get(threadId);
               if (found === undefined) {
-                return Effect.fail(new Error(`Missing thread ${threadId}`) as never);
+                return Effect.fail(new Orchestrator.OrchestratorProjectionError({ threadId }));
               }
-              return Effect.succeed({
+              return Effect.succeed<OrchestrationV2ThreadProjection>({
                 thread: found.thread,
                 runs: found.runs,
-              } as never);
-            }) as ThreadManagementService["Service"]["getThreadRecords"],
-            sendToThread: ((input: SentMessage) =>
+                attempts: [],
+                nodes: [],
+                subagents: [],
+                providerSessions: [],
+                providerThreads: [],
+                providerTurns: [],
+                runtimeRequests: [],
+                messages: [],
+                plans: [],
+                turnItems: [],
+                checkpointScopes: [],
+                checkpoints: [],
+                contextHandoffs: [],
+                contextTransfers: [],
+                visibleTurnItems: [],
+                updatedAt: NOW,
+              });
+            },
+            sendToThread: (input) =>
               Effect.gen(function* () {
                 if (options?.sendError !== undefined) {
-                  return yield* Effect.fail(options.sendError as never);
+                  return yield* new ThreadManagementThreadNotFoundError({
+                    projectId: input.projectId,
+                    threadId: input.threadId,
+                  });
                 }
                 sent.push(input);
                 if (options?.onSend !== undefined) {
                   yield* options.onSend(input);
                 }
-                return {} as never;
-              })) as ThreadManagementService["Service"]["sendToThread"],
+                const thread = records.get(input.threadId)?.thread ?? makeThread(input.threadId);
+                const run = makeRun(RunId.make(`run:${input.messageId}`), input.threadId, "queued");
+                const message: OrchestrationV2ConversationMessage = {
+                  id: input.messageId,
+                  threadId: input.threadId,
+                  runId: run.id,
+                  nodeId: null,
+                  role: "user",
+                  text: input.text,
+                  attachments: [],
+                  streaming: false,
+                  createdBy: "agent",
+                  creationSource: "server",
+                  createdAt: NOW,
+                  updatedAt: NOW,
+                };
+                return {
+                  dispatch: { sequence: 1, storedEvents: [] },
+                  projection: { thread, runs: [run], messages: [message], turnItems: [] },
+                  message,
+                  run,
+                  turnItem: null,
+                  delivery: "queued",
+                };
+              }),
           }),
           ServerConfig.layerTest(stateRoot, stateRoot).pipe(Layer.provideMerge(NodeServices.layer)),
         ),
@@ -561,11 +609,8 @@ describe("CompletionWakeService", () => {
               notifyThreadId: secondNotifyId,
             }),
           );
-          // Cancelling an already-absent wake is a no-op.
           yield* service.cancelWake({ childThreadId: workerId, notifyThreadId: coordinatorId });
         }).pipe(Effect.provide(before.layer));
-
-        // Restart from the same state directory: cancelled wake stays gone, sibling survives.
         const after = yield* makeHarness({ records: before.records, stateRoot: before.stateRoot });
         const completed = makeRun(runId, workerId, "completed");
         after.records.set(workerId, {
@@ -593,7 +638,20 @@ describe("CompletionWakeService", () => {
               notifyThreadId: secondNotifyId,
             }),
           );
+          assert.equal(
+            NodeFS.readFileSync(
+              NodePath.join(after.stateRoot, "userdata", "coordinator", "completion-wakes.json"),
+              "utf8",
+            ),
+            "[]",
+          );
           yield* service.handle(makeRunUpdatedEvent(workerId, completed, 1));
+          assert.isFalse(
+            yield* service.isWakePending({
+              childThreadId: workerId,
+              notifyThreadId: coordinatorId,
+            }),
+          );
         }).pipe(Effect.provide(after.layer));
 
         assert.lengthOf(after.sent, 0);
@@ -610,7 +668,7 @@ describe("CompletionWakeService", () => {
       const runId = RunId.make("run:auth-1");
 
       const harness = yield* makeHarness({
-        coordinatorByProject: { [PROJECT_ID]: coordinatorId },
+        coordinatorByProject: { [PROJECT_ID]: coordinatorId, [otherProjectId]: coordinatorId },
       });
       harness.records.set(coordinatorId, { thread: makeThread(coordinatorId), runs: [] });
       harness.records.set(nonCoordinatorId, { thread: makeThread(nonCoordinatorId), runs: [] });
@@ -625,19 +683,17 @@ describe("CompletionWakeService", () => {
 
       yield* Effect.gen(function* () {
         const service = yield* CompletionWakeService.CompletionWakeService;
-
-        // Non-coordinator notifyThreadId is refused.
-        const nonCoordError = yield* service
-          .setCoordinatorWake({
-            childThreadId: workerId,
-            notifyThreadId: nonCoordinatorId,
-            tethered: true,
-          })
-          .pipe(Effect.flip);
-        assert.equal(nonCoordError._tag, "ThreadTetherError");
-        assert.equal(nonCoordError.reason, "not_coordinator");
-
-        // Child outside the coordinator's project is refused.
+        for (const tethered of [true, false]) {
+          const nonCoordError = yield* service
+            .setCoordinatorWake({
+              childThreadId: workerId,
+              notifyThreadId: nonCoordinatorId,
+              tethered,
+            })
+            .pipe(Effect.flip);
+          assert.equal(nonCoordError._tag, "ThreadTetherError");
+          assert.equal(nonCoordError.reason, "not_coordinator");
+        }
         const wrongProjectError = yield* service
           .setCoordinatorWake({
             childThreadId: otherProjectWorkerId,
@@ -646,8 +702,6 @@ describe("CompletionWakeService", () => {
           })
           .pipe(Effect.flip);
         assert.equal(wrongProjectError.reason, "not_coordinator");
-
-        // Self-tether is refused.
         const selfError = yield* service
           .setCoordinatorWake({
             childThreadId: coordinatorId,
@@ -656,8 +710,6 @@ describe("CompletionWakeService", () => {
           })
           .pipe(Effect.flip);
         assert.equal(selfError.reason, "same_thread");
-
-        // Missing child is refused.
         const missingExit = yield* service
           .setCoordinatorWake({
             childThreadId: ThreadId.make("thread:missing"),
@@ -666,8 +718,6 @@ describe("CompletionWakeService", () => {
           })
           .pipe(Effect.exit);
         assert.isTrue(Exit.isFailure(missingExit));
-
-        // Real coordinator registers wake with child title, then detaches.
         const armed = yield* service.setCoordinatorWake({
           childThreadId: workerId,
           notifyThreadId: coordinatorId,
@@ -687,6 +737,8 @@ describe("CompletionWakeService", () => {
         assert.isFalse(
           yield* service.isWakePending({ childThreadId: workerId, notifyThreadId: coordinatorId }),
         );
+        assert.equal(harness.records.get(workerId)?.runs[0]?.status, "running");
+        assert.lengthOf(harness.sent, 0);
       }).pipe(Effect.provide(harness.layer));
     }),
   );

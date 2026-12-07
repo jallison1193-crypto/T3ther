@@ -1,4 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
+import { coordinatorThreadIdOf } from "@t3tools/client-runtime/coordinator-thread";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import {
   isAtomCommandInterrupted,
@@ -13,12 +14,12 @@ import { useStableCallback } from "~/hooks/useStableCallback";
 import { useQuietThreadShell } from "~/state/entities";
 import { useConnectedEnvironmentIds } from "~/state/environments";
 import { threadTetherRead, threadTetherSet } from "~/state/orchestration";
+import { serverEnvironment } from "~/state/server";
 import { useEnvironmentThread } from "~/state/threads";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { useAtomQueryRunner } from "~/state/use-atom-query-runner";
 import { Button } from "../ui/button";
 import { stackedThreadToast, toastManager } from "../ui/toast";
-import { useIsProjectCoordinator } from "./CoordinatorHeaderTabs";
 import { deriveTetherRunSnapshot } from "./TetherBar.logic";
 
 export function TetherBar({
@@ -36,7 +37,8 @@ export function TetherBar({
   const detail = useEnvironmentThread(environmentId, threadId);
   const detailProjection = Option.getOrNull(detail.data);
   const projectId = shell?.projectId ?? detailProjection?.thread.projectId ?? null;
-  const isCoordinator = useIsProjectCoordinator(environmentId, projectId, notifyThreadId);
+  const settings = useAtomValue(serverEnvironment.settingsValueAtom(environmentId));
+  const isCoordinator = coordinatorThreadIdOf(settings, projectId) === notifyThreadId;
   const connectedIds = useConnectedEnvironmentIds();
   const canSetTether = useAtomValue(threadTetherSet.permissionAtom(environmentId));
   const readTether = useAtomQueryRunner(threadTetherRead, {
@@ -94,9 +96,9 @@ export function TetherBar({
     }
     void refresh();
     return () => {
-      activeRequest.current?.abort();
+      activeRequest.current?.abort(runSnapshot.signal);
     };
-  }, [eligible, connected, environmentId, notifyThreadId, threadId, runSnapshot.signal, refresh]);
+  }, [eligible, connected, runSnapshot.signal, refresh]);
 
   const handleSetTether = useStableCallback(async (nextTethered: boolean) => {
     if (mutating || !connected || !canSetTether || !eligible) return;
@@ -141,7 +143,7 @@ export function TetherBar({
     >
       {tethered ? (
         <>
-          <span className="inline-flex min-w-0 items-center gap-1.5 rounded-full border border-border bg-muted/50 px-2 py-0.5 text-[11px] text-foreground">
+          <span className="inline-flex min-w-0 items-center gap-1.5 rounded-full border border-border bg-muted/50 px-2 py-0.5 text-2xs text-foreground">
             <span className="truncate">
               <T>Tethered to coordinator · notify on finish</T>
             </span>
@@ -159,7 +161,7 @@ export function TetherBar({
         </>
       ) : (
         <>
-          <span className="min-w-0 truncate text-[11px] text-muted-foreground">
+          <span className="min-w-0 truncate text-2xs text-muted-foreground">
             <T>Not tethered</T>
           </span>
           {canSetTether && !runSnapshot.isLatestRunTerminal ? (

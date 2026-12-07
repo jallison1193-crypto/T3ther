@@ -12,6 +12,7 @@ import {
 } from "@t3tools/contracts";
 import * as KeyedLock from "@t3tools/shared/KeyedLock";
 import * as Context from "effect/Context";
+import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
@@ -96,7 +97,7 @@ const make = Effect.gen(function* () {
   const writes = yield* Semaphore.make(1);
   const stored = yield* fs.readFileString(storePath).pipe(
     Effect.flatMap(decodePendingWakes),
-    Effect.catchCause(() => Effect.succeed([] as ReadonlyArray<PendingWake>)),
+    Effect.catchCause(() => Effect.succeed<ReadonlyArray<PendingWake>>([])),
   );
   for (const entry of stored) {
     const byNotify = wakes.get(entry.childThreadId) ?? new Map<ThreadId, PendingWake>();
@@ -118,6 +119,16 @@ const make = Effect.gen(function* () {
       Effect.catchCause((cause) => Effect.logWarning("saving completion wakes failed", { cause })),
     ),
   );
+
+  // The runner queues work without awaiting it; RPCs need the completed reaction's result.
+  const runChildReaction = Effect.fn("CompletionWakeService.runChildReaction")(function* <A, E, R>(
+    childThreadId: ThreadId,
+    effect: Effect.Effect<A, E, R>,
+  ) {
+    const result = yield* Deferred.make<A, E>();
+    yield* childReactions.run(childThreadId, Deferred.complete(result, effect).pipe(Effect.asVoid));
+    return yield* Deferred.await(result);
+  });
 
   const recordDelivered = (key: string): boolean => {
     if (deliveredKeys.has(key)) return false;
@@ -185,63 +196,59 @@ const make = Effect.gen(function* () {
       );
   });
 
-  const registerWake: CompletionWakeService["Service"]["registerWake"] = Effect.fnUntraced(
-    function* (input) {
-      if (input.childThreadId === input.notifyThreadId) return;
-      yield* childReactions.run(
-        input.childThreadId,
-        Effect.gen(function* () {
-          const entry: PendingWake = {
-            childThreadId: input.childThreadId,
-            notifyThreadId: input.notifyThreadId,
-            ...(input.label === undefined ? {} : { label: input.label }),
-          };
-          const child = yield* threads
-            .getThreadRecords(input.childThreadId, ["runs"])
-            .pipe(Effect.catchCause(() => Effect.undefined));
-          if (child !== undefined) {
-            if (child.thread.deletedAt !== null) {
-              wakes.get(input.childThreadId)?.delete(input.notifyThreadId);
-              return;
-            }
-            const hasPendingRun = child.runs.some((run) => !isTerminalRunStatus(run.status));
-            const latestRun = child.runs.toSorted((a, b) => b.ordinal - a.ordinal)[0];
-            if (
-              !hasPendingRun &&
-              latestRun !== undefined &&
-              isTerminalRunStatus(latestRun.status)
-            ) {
-              const existing = wakes.get(input.childThreadId);
-              if (existing !== undefined) {
-                existing.delete(input.notifyThreadId);
-                if (existing.size === 0) wakes.delete(input.childThreadId);
-              }
-              yield* deliverWake({
-                childThread: child.thread,
-                entry,
-                outcome: latestRun.status,
-                runId: latestRun.id,
-              });
-              return;
-            }
+  const registerWake: CompletionWakeService["Service"]["registerWake"] = Effect.fn(
+    "CompletionWakeService.registerWake",
+  )(function* (input) {
+    if (input.childThreadId === input.notifyThreadId) return;
+    yield* runChildReaction(
+      input.childThreadId,
+      Effect.gen(function* () {
+        const entry: PendingWake = {
+          childThreadId: input.childThreadId,
+          notifyThreadId: input.notifyThreadId,
+          ...(input.label === undefined ? {} : { label: input.label }),
+        };
+        const child = yield* threads
+          .getThreadRecords(input.childThreadId, ["runs"])
+          .pipe(Effect.catchCause(() => Effect.undefined));
+        if (child !== undefined) {
+          if (child.thread.deletedAt !== null) {
+            wakes.get(input.childThreadId)?.delete(input.notifyThreadId);
+            return;
           }
+          const hasPendingRun = child.runs.some((run) => !isTerminalRunStatus(run.status));
+          const latestRun = child.runs.toSorted((a, b) => b.ordinal - a.ordinal)[0];
+          if (!hasPendingRun && latestRun !== undefined && isTerminalRunStatus(latestRun.status)) {
+            const existing = wakes.get(input.childThreadId);
+            if (existing !== undefined) {
+              existing.delete(input.notifyThreadId);
+              if (existing.size === 0) wakes.delete(input.childThreadId);
+            }
+            yield* deliverWake({
+              childThread: child.thread,
+              entry,
+              outcome: latestRun.status,
+              runId: latestRun.id,
+            });
+            return;
+          }
+        }
 
-          let byNotify = wakes.get(input.childThreadId);
-          if (byNotify === undefined) {
-            byNotify = new Map<ThreadId, PendingWake>();
-            wakes.set(input.childThreadId, byNotify);
-          }
-          byNotify.set(input.notifyThreadId, entry);
-        }),
-      );
-      yield* persist;
-    },
-  );
+        let byNotify = wakes.get(input.childThreadId);
+        if (byNotify === undefined) {
+          byNotify = new Map<ThreadId, PendingWake>();
+          wakes.set(input.childThreadId, byNotify);
+        }
+        byNotify.set(input.notifyThreadId, entry);
+      }),
+    );
+    yield* persist;
+  });
 
   const isWakePending: CompletionWakeService["Service"]["isWakePending"] = Effect.fn(
     "CompletionWakeService.isWakePending",
   )(function* (input) {
-    return yield* childReactions.run(
+    return yield* runChildReaction(
       input.childThreadId,
       Effect.sync(() => wakes.get(input.childThreadId)?.has(input.notifyThreadId) ?? false),
     );
@@ -250,7 +257,7 @@ const make = Effect.gen(function* () {
   const cancelWake: CompletionWakeService["Service"]["cancelWake"] = Effect.fn(
     "CompletionWakeService.cancelWake",
   )(function* (input) {
-    const removed = yield* childReactions.run(
+    const removed = yield* runChildReaction(
       input.childThreadId,
       Effect.sync(() => {
         const byNotify = wakes.get(input.childThreadId);

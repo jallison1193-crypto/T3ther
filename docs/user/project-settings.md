@@ -65,6 +65,8 @@ Add guidance in **Settings → Projects → Coordinator instructions**; only the
 
 Opening a project's home (**Open project home** in the command palette) goes to its coordinator, and creates one the first time if the project has none. In the coordinator, clicking a thread it launched or one of its subagents opens that thread beside the conversation, where you can follow and steer it. Use **Open full size** in that pane to switch to the thread.
 
+On web and desktop, the bar below that pane's header shows whether the thread will notify the coordinator when it finishes; choose **Detach** to stop that notification while the thread keeps running. Choose **Notify coordinator on finish** to turn notification back on while the thread is unfinished.
+
 The coordinator's **Threads** tab shows every thread in the project by state: Ready for review (finished since you last looked), Waiting on you (needs your approval or input, or failed and you have not opened it), Working, Idle, and Done (settled). The count on the tab leaves out Done threads. Click a thread to open it beside the coordinator.
 
 When threads finish, fail, or need your input while you are away, a **Since you were away** line above the board columns counts them, their cards get a status dot, and a dot appears on the **Threads** tab. Click **Mark all seen** to clear finished and failed threads while keeping threads that still need you.

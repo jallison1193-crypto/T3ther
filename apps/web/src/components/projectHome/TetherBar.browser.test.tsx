@@ -1,6 +1,7 @@
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import { EMPTY_ENVIRONMENT_THREAD_STATE } from "@t3tools/client-runtime/state/threads";
+import type { EnvironmentThreadState } from "@t3tools/client-runtime/state/threads";
 import {
   DEFAULT_SERVER_SETTINGS,
   EnvironmentId,
@@ -30,11 +31,11 @@ const childId = ThreadId.make("thread:child");
 const runId = RunId.make("run:1");
 
 const mocks = vi.hoisted(() => ({
-  shell: null as Pick<EnvironmentThreadShell, "projectId" | "latestRun" | "runtime"> | null,
-  detail: null as unknown,
-  connectedIds: [] as ReadonlyArray<EnvironmentId>,
-  settingsAtom: null as Atom.Atom<ServerSettings> | null,
-  permissionAtom: null as Atom.Atom<boolean> | null,
+  shell: vi.fn<() => Pick<EnvironmentThreadShell, "projectId" | "latestRun" | "runtime"> | null>(),
+  detail: vi.fn<() => EnvironmentThreadState>(),
+  connectedIds: vi.fn<() => ReadonlyArray<EnvironmentId>>(),
+  settingsAtom: vi.fn<() => Atom.Atom<ServerSettings>>(),
+  permissionAtom: vi.fn<() => Atom.Atom<boolean>>(),
   read: vi.fn<
     (
       target: { readonly environmentId: EnvironmentId; readonly input: Record<string, unknown> },
@@ -42,43 +43,38 @@ const mocks = vi.hoisted(() => ({
       family?: unknown,
     ) => Promise<unknown>
   >(),
-  command: vi.fn<
-    (
-      target: { readonly environmentId: EnvironmentId; readonly input: Record<string, unknown> },
-      call?: { readonly signal?: AbortSignal },
-      command?: unknown,
-    ) => Promise<unknown>
-  >(),
+  command:
+    vi.fn<
+      (
+        target: { readonly environmentId: EnvironmentId; readonly input: Record<string, unknown> },
+        call?: { readonly signal?: AbortSignal },
+        command?: unknown,
+      ) => Promise<unknown>
+    >(),
 }));
 
 vi.mock("~/state/entities", () => ({
-  useQuietThreadShell: () => mocks.shell,
+  useQuietThreadShell: () => mocks.shell(),
 }));
 
 vi.mock("~/state/threads", () => ({
-  useEnvironmentThread: () => mocks.detail,
+  useEnvironmentThread: () => mocks.detail(),
 }));
 
 vi.mock("~/state/environments", () => ({
-  useConnectedEnvironmentIds: () => mocks.connectedIds,
+  useConnectedEnvironmentIds: () => mocks.connectedIds(),
 }));
 
 vi.mock("~/state/server", () => ({
   serverEnvironment: {
-    settingsValueAtom: () => mocks.settingsAtom!,
+    settingsValueAtom: () => mocks.settingsAtom(),
   },
 }));
 
-vi.mock("~/state/orchestration", async (original) => {
-  const actual = await original<typeof import("~/state/orchestration")>();
-  return {
-    ...actual,
-    threadTetherSet: {
-      ...actual.threadTetherSet,
-      permissionAtom: () => mocks.permissionAtom!,
-    },
-  };
-});
+vi.mock("~/state/orchestration", () => ({
+  threadTetherRead: vi.fn(),
+  threadTetherSet: { permissionAtom: () => mocks.permissionAtom() },
+}));
 
 vi.mock("~/state/use-atom-query-runner", () => ({
   useAtomQueryRunner:
@@ -100,7 +96,9 @@ vi.mock("~/state/use-atom-command", () => ({
       mocks.command(target, call, command),
 }));
 
-function makeShell(status: OrchestrationV2RunStatus): NonNullable<typeof mocks.shell> {
+function makeShell(
+  status: OrchestrationV2RunStatus,
+): Pick<EnvironmentThreadShell, "projectId" | "latestRun" | "runtime"> {
   const isActive = status === "running" || status === "queued" || status === "starting";
   return {
     projectId,
@@ -130,19 +128,21 @@ function setup(options?: {
 }) {
   mocks.read.mockReset();
   mocks.command.mockReset();
-  mocks.shell = makeShell(options?.runStatus ?? "running");
-  mocks.detail = { ...EMPTY_ENVIRONMENT_THREAD_STATE, data: Option.none() };
-  mocks.connectedIds = [envId];
+  mocks.shell.mockReturnValue(makeShell(options?.runStatus ?? "running"));
+  mocks.detail.mockReturnValue({ ...EMPTY_ENVIRONMENT_THREAD_STATE, data: Option.none() });
+  mocks.connectedIds.mockReturnValue([envId]);
   const configuredCoordinator =
     options?.coordinatorThreadId === undefined ? coordinatorId : options.coordinatorThreadId;
-  mocks.settingsAtom = Atom.make({
-    ...DEFAULT_SERVER_SETTINGS,
-    projectSettingsOverrides:
-      configuredCoordinator === null
-        ? {}
-        : { [projectId]: { coordinatorThreadId: configuredCoordinator } },
-  });
-  mocks.permissionAtom = Atom.make(options?.canSetTether ?? true);
+  mocks.settingsAtom.mockReturnValue(
+    Atom.make({
+      ...DEFAULT_SERVER_SETTINGS,
+      projectSettingsOverrides:
+        configuredCoordinator === null
+          ? {}
+          : { [projectId]: { coordinatorThreadId: configuredCoordinator } },
+    }),
+  );
+  mocks.permissionAtom.mockReturnValue(Atom.make(options?.canSetTether ?? true));
 }
 
 describe("TetherBar", () => {
@@ -214,9 +214,8 @@ describe("TetherBar", () => {
     await expect.element(bar.getByText("Tethered to coordinator · notify on finish")).toBeVisible();
     const readsBeforeFinish = mocks.read.mock.calls.length;
 
-    // Simulate child run completion consuming the wake on the server.
     pending = false;
-    mocks.shell = makeShell("completed");
+    mocks.shell.mockReturnValue(makeShell("completed"));
     await screen.rerender(<TetherBar parentRef={parentRef} threadId={childId} />);
 
     await expect.element(bar.getByText("Not tethered")).toBeVisible();

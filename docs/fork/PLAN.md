@@ -220,7 +220,7 @@ Rules for every slice: new fork files instead of growing upstream's `Sidebar.tsx
 2. Inbox: a drawer with every thread and bot run that needs you, across projects. Code and Work drawers get a one-line "N waiting on you" link to it. The Needs you setting keeps working. Done 2026-12-05.
 3. Bots drawer: bot cards with status, the next run and daily run and token meters. Done 2026-12-05.
 4. Library space: opens the global Library; the drawer lists pinned and recent items. Done 2026-12-05.
-5. Tethered pane: the thread beside the coordinator gets a "Tethered to coordinator" bar showing notify-on-finish and a way to detach it.
+5. Tethered pane: the thread beside the coordinator gets a "Tethered to coordinator" bar showing notify-on-finish and a way to detach it. Done 2026-12-05.
 6. Inset canvas: the main pane as a rounded inset over the shell, using existing surface tokens.
 7. README screenshots retaken.
 
