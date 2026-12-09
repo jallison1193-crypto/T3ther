@@ -13790,6 +13790,29 @@
   "d10ead238d982c99": "Notifier le coordinateur à la fin",
   "fa3d306522ef2b8e": "Ouvrir en taille réelle",
   "97ef817cf428fd96": "Fermer le fil",
+  "3a16e63273d7d383": "Projets",
+  "40988a11adcd6145": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " en attente de votre action"],
+        "other": [["count"], " en attente de votre action"]
+      }
+    ]
+  ],
+  "981cb47b93cc6bda": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " en cours"],
+        "other": [["count"], " en cours"]
+      }
+    ]
+  ],
+  "2b9bc0c6a51dc3e9": "Aucun fil actif",
+  "72ca169263b5e3f4": "Ajoutez un projet pour ouvrir son fil coordinateur et suivre les fils ensemble.",
   "261991dd979b4b5a": "Impossible de copier le lien du prompt",
   "38227f5b6b4c543f": "Ouvrir ce prompt",
   "167cf684e9d85641": "Il s’ouvre en brouillon. Rien ne s’exécute tant que vous n’appuyez pas sur Envoyer.",
@@ -17773,7 +17796,7 @@
   "e0d3d1518b158237": "Pull request : copier le lien ou le fil",
   "df733a9d1f7de590": "Fil : ouvrir la fenêtre compagnon",
   "7becdc6f3255bcdb": "Barre latérale : afficher/masquer",
-  "7dc9638869c0bad7": "Aller à la boîte de réception",
+  "033a74898d423678": "Aller à Projets",
   "234686f74ecaca16": "Aller à Code",
   "6746c1510169efb5": "Aller à Travail",
   "69c130b90b9121d4": "Aller à Bots",
@@ -21921,7 +21944,6 @@
   "d05f56d2129e990b": "Rechercher",
   "4887ae05d309022d": "Aucun projet avec des fils Travail",
   "a80a56355259e66f": "Aucun projet avec des fils Code",
-  "2b9bc0c6a51dc3e9": "Aucun fil actif",
   "7b690d97bd62fdc9": "Ouvrir les fils",
   "26f12fdfc5efc3f7": "Regroupez des fils de n’importe quel projet.",
   "b4a57013f40abc76": "Renommer le dossier",
@@ -22534,18 +22556,14 @@
     " depuis le bouton de mise à jour."
   ],
   "9e415f0ae5ad30e1": "Mise à jour du fournisseur interrompue",
-  "3159c4f6f80940f4": "Boîte de réception",
-  "ad5d0ff0c5b4309a": "Rien ne nécessite votre attention pour le moment.",
-  "6e273cbecdaed47a": [["count"], " en attente de votre réponse"],
   "458f4e3dc6450aae": "Il n’y a encore rien dans la Bibliothèque.",
   "7de5fd46f39c7a7a": "Ouvrir la Bibliothèque",
-  "d7fd5405856262ab": "Boîte de réception",
   "809387cca456d3c8": "Bibliothèque",
   "41f15351cf357553": "Espaces",
   "73b6454844173fb7": ["Masquer la barre latérale ", ["space"]],
   "ef5c532c17b3790b": ["Afficher la barre latérale ", ["space"]],
   "4537902f73ad3e03": ["Aller à ", ["space"]],
-  "a4922e24a2d45f0c": ["Boîte de réception (", ["count"], ")"],
+  "88f8181b3ffe413a": [["space"], " (en attente de votre action)"],
   "aed147971ae54e39": "Échec de la copie",
   "6f1987ad33d55517": ["Saturation et luminosité de ", ["label"]],
   "7370efcc114209eb": ["Saturation de ", ["label"]],
@@ -22940,6 +22958,7 @@
   "42db5ac20ca78625": "Aucune question ne correspond au filtre.",
   "cf89c8609f7d9be1": "Questions",
   "ddb4eff81475fcdd": "Fermée ailleurs",
+  "6e273cbecdaed47a": [["count"], " en attente de votre réponse"],
   "eea200a1bede92b3": [["count"], " en attente"],
   "417e75621733422e": [["count"], " répondues"],
   "63b544ca065ab8d5": "Masquer les éléments ignorés",

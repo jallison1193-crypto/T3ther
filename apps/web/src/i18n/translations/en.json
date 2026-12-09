@@ -13505,6 +13505,29 @@
   "d10ead238d982c99": "Notify coordinator on finish",
   "fa3d306522ef2b8e": "Open full size",
   "97ef817cf428fd96": "Close thread",
+  "3a16e63273d7d383": "Projects",
+  "40988a11adcd6145": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " waiting on you"],
+        "other": [["count"], " waiting on you"]
+      }
+    ]
+  ],
+  "981cb47b93cc6bda": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " working"],
+        "other": [["count"], " working"]
+      }
+    ]
+  ],
+  "2b9bc0c6a51dc3e9": "No active threads",
+  "72ca169263b5e3f4": "Add a project to open its coordinator chat and track threads together.",
   "261991dd979b4b5a": "Could not copy the prompt link",
   "38227f5b6b4c543f": "Open this prompt",
   "167cf684e9d85641": "It opens as a draft. Nothing runs until you press Send.",
@@ -17477,7 +17500,7 @@
   "e0d3d1518b158237": "Pull Request: Copy Link or Thread",
   "df733a9d1f7de590": "Thread: Open Companion Window",
   "7becdc6f3255bcdb": "Sidebar: Toggle",
-  "7dc9638869c0bad7": "Go to Inbox",
+  "033a74898d423678": "Go to Projects",
   "234686f74ecaca16": "Go to Code",
   "6746c1510169efb5": "Go to Work",
   "69c130b90b9121d4": "Go to Bots",
@@ -21531,7 +21554,6 @@
   "d05f56d2129e990b": "Search",
   "4887ae05d309022d": "No projects with Work threads",
   "a80a56355259e66f": "No projects with Code threads",
-  "2b9bc0c6a51dc3e9": "No active threads",
   "7b690d97bd62fdc9": "Open Threads",
   "26f12fdfc5efc3f7": "Group threads from any project.",
   "b4a57013f40abc76": "Rename folder",
@@ -22136,18 +22158,14 @@
     " again from the update button."
   ],
   "9e415f0ae5ad30e1": "Provider update interrupted",
-  "3159c4f6f80940f4": "Inbox",
-  "ad5d0ff0c5b4309a": "Nothing needs you right now.",
-  "6e273cbecdaed47a": [["count"], " waiting on you"],
   "458f4e3dc6450aae": "Nothing in the Library yet.",
   "7de5fd46f39c7a7a": "Open Library",
-  "d7fd5405856262ab": "Inbox",
   "809387cca456d3c8": "Library",
   "41f15351cf357553": "Spaces",
   "73b6454844173fb7": ["Hide ", ["space"], " sidebar"],
   "ef5c532c17b3790b": ["Show ", ["space"], " sidebar"],
   "4537902f73ad3e03": ["Go to ", ["space"]],
-  "a4922e24a2d45f0c": ["Inbox (", ["count"], ")"],
+  "88f8181b3ffe413a": [["space"], " (waiting on you)"],
   "aed147971ae54e39": "Failed to copy",
   "6f1987ad33d55517": [["label"], " saturation and brightness"],
   "7370efcc114209eb": [["label"], " saturation"],
@@ -22534,6 +22552,7 @@
   "42db5ac20ca78625": "No question matches the filter.",
   "cf89c8609f7d9be1": "Questions",
   "ddb4eff81475fcdd": "Closed elsewhere",
+  "6e273cbecdaed47a": [["count"], " waiting on you"],
   "eea200a1bede92b3": [["count"], " waiting"],
   "417e75621733422e": [["count"], " answered"],
   "63b544ca065ab8d5": "Hide skipped",

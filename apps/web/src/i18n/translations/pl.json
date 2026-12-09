@@ -14830,6 +14830,33 @@
   "d10ead238d982c99": "Powiadom koordynatora po zakończeniu",
   "fa3d306522ef2b8e": "Otwórz w pełnym rozmiarze",
   "97ef817cf428fd96": "Zamknij wątek",
+  "3a16e63273d7d383": "Projekty",
+  "40988a11adcd6145": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " czeka na Ciebie"],
+        "few": [["count"], " czekają na Ciebie"],
+        "many": [["count"], " czeka na Ciebie"],
+        "other": [["count"], " czeka na Ciebie"]
+      }
+    ]
+  ],
+  "981cb47b93cc6bda": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " pracuje"],
+        "few": [["count"], " pracują"],
+        "many": [["count"], " pracuje"],
+        "other": [["count"], " pracuje"]
+      }
+    ]
+  ],
+  "2b9bc0c6a51dc3e9": "Brak aktywnych wątków",
+  "72ca169263b5e3f4": "Dodaj projekt, aby otworzyć czat koordynatora i śledzić wątki w jednym miejscu.",
   "261991dd979b4b5a": "Nie udało się skopiować linku do promptu",
   "38227f5b6b4c543f": "Otwórz ten prompt",
   "167cf684e9d85641": "Otwiera się jako wersja robocza. Nic nie zostanie uruchomione, dopóki nie naciśniesz Wyślij.",
@@ -19117,7 +19144,7 @@
   "e0d3d1518b158237": "Pull request: Kopiuj link lub wątek",
   "df733a9d1f7de590": "Wątek: Otwórz okno towarzyszące",
   "7becdc6f3255bcdb": "Panel boczny: Przełącz",
-  "7dc9638869c0bad7": "Przejdź do skrzynki odbiorczej",
+  "033a74898d423678": "Przejdź do Projektów",
   "234686f74ecaca16": "Przejdź do Kodu",
   "6746c1510169efb5": "Przejdź do Pracy",
   "69c130b90b9121d4": "Przejdź do Botów",
@@ -23328,7 +23355,6 @@
   "d05f56d2129e990b": "Szukaj",
   "4887ae05d309022d": "Brak projektów z wątkami Praca",
   "a80a56355259e66f": "Brak projektów z wątkami Kod",
-  "2b9bc0c6a51dc3e9": "Brak aktywnych wątków",
   "7b690d97bd62fdc9": "Otwórz Wątki",
   "26f12fdfc5efc3f7": "Grupuj wątki z dowolnego projektu.",
   "b4a57013f40abc76": "Zmień nazwę folderu",
@@ -24055,18 +24081,14 @@
     " ponownie z przycisku aktualizacji."
   ],
   "9e415f0ae5ad30e1": "Aktualizacja dostawcy przerwana",
-  "3159c4f6f80940f4": "Skrzynka odbiorcza",
-  "ad5d0ff0c5b4309a": "Nic teraz nie wymaga Twojej uwagi.",
-  "6e273cbecdaed47a": [["count"], " czeka na ciebie"],
   "458f4e3dc6450aae": "W Bibliotece jeszcze nic nie ma.",
   "7de5fd46f39c7a7a": "Otwórz Bibliotekę",
-  "d7fd5405856262ab": "Skrzynka odbiorcza",
   "809387cca456d3c8": "Biblioteka",
   "41f15351cf357553": "Przestrzenie",
   "73b6454844173fb7": ["Ukryj panel boczny ", ["space"]],
   "ef5c532c17b3790b": ["Pokaż panel boczny ", ["space"]],
   "4537902f73ad3e03": ["Przejdź do ", ["space"]],
-  "a4922e24a2d45f0c": ["Skrzynka odbiorcza (", ["count"], ")"],
+  "88f8181b3ffe413a": [["space"], " (czeka na Ciebie)"],
   "aed147971ae54e39": "Nie udało się skopiować",
   "6f1987ad33d55517": ["Nasycenie i jasność: ", ["label"]],
   "7370efcc114209eb": ["Nasycenie: ", ["label"]],
@@ -24456,6 +24478,7 @@
   "42db5ac20ca78625": "Żadne pytanie nie pasuje do filtra.",
   "cf89c8609f7d9be1": "Pytania",
   "ddb4eff81475fcdd": "Zamknięte gdzie indziej",
+  "6e273cbecdaed47a": [["count"], " czeka na ciebie"],
   "eea200a1bede92b3": [["count"], " oczekuje"],
   "417e75621733422e": [["count"], " z odpowiedzią"],
   "63b544ca065ab8d5": "Ukryj pominięte",

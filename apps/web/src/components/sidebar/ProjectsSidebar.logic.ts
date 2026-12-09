@@ -13,7 +13,7 @@ import type { SidebarModeFilter } from "@t3tools/contracts/settings";
 
 import { isBotProjectGroup, type BotSettingsLookup } from "../../bots/bots.logic";
 
-import { needsYouThreads } from "../spaceRail/InboxDrawer.logic";
+import { needsYouThreads } from "../spaceRail/needsYou.logic";
 
 export const OTHER_THREADS_LIMIT = 10;
 const PROJECTS_SIDEBAR_EXPANDED_STORAGE_KEY = "t3code:projects-sidebar-expanded-projects";

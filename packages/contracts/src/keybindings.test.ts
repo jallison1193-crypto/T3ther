@@ -2,7 +2,7 @@ import { assert, it } from "@effect/vitest";
 import * as Schema from "effect/Schema";
 import * as Effect from "effect/Effect";
 
-import { ResolvedKeybindingsConfig } from "./keybindings.ts";
+import { KeybindingRule, ResolvedKeybindingsConfig } from "./keybindings.ts";
 
 const decode = <S extends Schema.Top>(
   schema: S,
@@ -13,6 +13,8 @@ const decode = <S extends Schema.Top>(
     Schema.SchemaError,
     never
   >;
+
+const encodeKeybindingRule = Schema.encodeEffect(KeybindingRule);
 
 const shortcut = {
   key: "p",
@@ -64,4 +66,27 @@ it.effect("drops malformed resolved rule entries", () =>
       ["terminal.toggle"],
     );
   }),
+);
+
+it.effect(
+  "maps legacy space.inbox keybindings to space.projects and encodes as space.projects",
+  () =>
+    Effect.gen(function* () {
+      const decodedRule = yield* decode(KeybindingRule, {
+        key: "mod+alt+1",
+        command: "space.inbox",
+        when: "!terminalFocus",
+      });
+      assert.equal(decodedRule.command, "space.projects");
+      const encodedRule = yield* encodeKeybindingRule(decodedRule);
+      assert.equal(encodedRule.command, "space.projects");
+
+      const resolved = yield* decode(ResolvedKeybindingsConfig, [
+        { command: "space.inbox", shortcut },
+      ]);
+      assert.deepEqual(
+        resolved.map((rule) => rule.command),
+        ["space.projects"],
+      );
+    }),
 );

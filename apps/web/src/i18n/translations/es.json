@@ -13718,6 +13718,29 @@
   "d10ead238d982c99": "Notificar al coordinador al finalizar",
   "fa3d306522ef2b8e": "Abrir a tamaño completo",
   "97ef817cf428fd96": "Cerrar hilo",
+  "3a16e63273d7d383": "Proyectos",
+  "40988a11adcd6145": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " esperándote"],
+        "other": [["count"], " esperándote"]
+      }
+    ]
+  ],
+  "981cb47b93cc6bda": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " trabajando"],
+        "other": [["count"], " trabajando"]
+      }
+    ]
+  ],
+  "2b9bc0c6a51dc3e9": "No hay hilos activos",
+  "72ca169263b5e3f4": "Añade un proyecto para abrir su chat coordinador y seguir los hilos juntos.",
   "261991dd979b4b5a": "No se pudo copiar el enlace del prompt",
   "38227f5b6b4c543f": "Abrir este prompt",
   "167cf684e9d85641": "Se abre como borrador. No se ejecuta nada hasta que pulses Enviar.",
@@ -17677,7 +17700,7 @@
   "e0d3d1518b158237": "Pull request: copiar enlace o hilo",
   "df733a9d1f7de590": "Hilo: abrir ventana complementaria",
   "7becdc6f3255bcdb": "Barra lateral: alternar",
-  "7dc9638869c0bad7": "Ir a la bandeja de entrada",
+  "033a74898d423678": "Ir a Proyectos",
   "234686f74ecaca16": "Ir a Código",
   "6746c1510169efb5": "Ir a Trabajo",
   "69c130b90b9121d4": "Ir a Bots",
@@ -21794,7 +21817,6 @@
   "d05f56d2129e990b": "Buscar",
   "4887ae05d309022d": "No hay proyectos con hilos de Trabajo",
   "a80a56355259e66f": "No hay proyectos con hilos de Código",
-  "2b9bc0c6a51dc3e9": "No hay hilos activos",
   "7b690d97bd62fdc9": "Abrir Hilos",
   "26f12fdfc5efc3f7": "Agrupa hilos de cualquier proyecto.",
   "b4a57013f40abc76": "Cambiar el nombre de la carpeta",
@@ -22406,18 +22428,14 @@
     " desde el botón de actualizar."
   ],
   "9e415f0ae5ad30e1": "Actualización del proveedor interrumpida",
-  "3159c4f6f80940f4": "Bandeja de entrada",
-  "ad5d0ff0c5b4309a": "Nada requiere tu atención ahora mismo.",
-  "6e273cbecdaed47a": [["count"], " esperan tu respuesta"],
   "458f4e3dc6450aae": "Todavía no hay nada en la Biblioteca.",
   "7de5fd46f39c7a7a": "Abrir Biblioteca",
-  "d7fd5405856262ab": "Bandeja de entrada",
   "809387cca456d3c8": "Biblioteca",
   "41f15351cf357553": "Espacios",
   "73b6454844173fb7": ["Ocultar barra lateral de ", ["space"]],
   "ef5c532c17b3790b": ["Mostrar barra lateral de ", ["space"]],
   "4537902f73ad3e03": ["Ir a ", ["space"]],
-  "a4922e24a2d45f0c": ["Bandeja de entrada (", ["count"], ")"],
+  "88f8181b3ffe413a": [["space"], " (esperándote)"],
   "aed147971ae54e39": "No se pudo copiar",
   "6f1987ad33d55517": ["Saturación y brillo de ", ["label"]],
   "7370efcc114209eb": ["Saturación de ", ["label"]],
@@ -22818,6 +22836,7 @@
   "42db5ac20ca78625": "Ninguna pregunta coincide con el filtro.",
   "cf89c8609f7d9be1": "Preguntas",
   "ddb4eff81475fcdd": "Cerrada en otro lugar",
+  "6e273cbecdaed47a": [["count"], " esperan tu respuesta"],
   "eea200a1bede92b3": [["count"], " en espera"],
   "417e75621733422e": [["count"], " respondidas"],
   "63b544ca065ab8d5": "Ocultar omitidos",

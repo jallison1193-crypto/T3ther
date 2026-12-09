@@ -1,4 +1,5 @@
 import * as Schema from "effect/Schema";
+import * as SchemaTransformation from "effect/SchemaTransformation";
 import { ForwardCompatibleArray, TrimmedString } from "./baseSchemas.ts";
 
 const MAX_KEYBINDING_VALUE_LENGTH = 64;
@@ -60,7 +61,7 @@ export const STATIC_KEYBINDING_COMMANDS = [
   "workspace.focusNext",
   "workspace.focusPrevious",
   "sidebar.toggle",
-  "space.inbox",
+  "space.projects",
   "space.code",
   "space.work",
   "space.bots",
@@ -157,8 +158,20 @@ export const PLUGIN_PANEL_COMMAND_PATTERN = Schema.TemplateLiteral([
   PLUGIN_KEYBINDING_SEGMENT,
 ]);
 
+// Keep saved user keybindings that still name the removed Inbox space working as Projects.
+const LegacySpaceInboxCommand = Schema.Literal("space.inbox").pipe(
+  Schema.decodeTo(
+    Schema.Literal("space.projects"),
+    SchemaTransformation.transform({
+      decode: () => "space.projects" as const,
+      encode: () => "space.inbox" as const,
+    }),
+  ),
+);
+
 export const KeybindingCommand = Schema.Union([
   Schema.Literals(STATIC_KEYBINDING_COMMANDS),
+  LegacySpaceInboxCommand,
   SCRIPT_RUN_COMMAND_PATTERN,
   PLUGIN_COMMAND_PATTERN,
   PLUGIN_PANEL_COMMAND_PATTERN,

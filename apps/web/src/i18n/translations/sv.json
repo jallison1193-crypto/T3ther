@@ -13654,6 +13654,29 @@
   "d10ead238d982c99": "Meddela samordnaren vid slutförande",
   "fa3d306522ef2b8e": "Öppna i full storlek",
   "97ef817cf428fd96": "Stäng tråd",
+  "3a16e63273d7d383": "Projekt",
+  "40988a11adcd6145": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " väntar på dig"],
+        "other": [["count"], " väntar på dig"]
+      }
+    ]
+  ],
+  "981cb47b93cc6bda": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " arbetar"],
+        "other": [["count"], " arbetar"]
+      }
+    ]
+  ],
+  "2b9bc0c6a51dc3e9": "Inga aktiva trådar",
+  "72ca169263b5e3f4": "Lägg till ett projekt för att öppna dess koordinatorchatt och följa trådar tillsammans.",
   "261991dd979b4b5a": "Kunde inte kopiera promptlänken",
   "38227f5b6b4c543f": "Öppna den här prompten",
   "167cf684e9d85641": "Den öppnas som ett utkast. Ingenting körs förrän du trycker på Skicka.",
@@ -17593,7 +17616,7 @@
   "e0d3d1518b158237": "Pull request: kopiera länk eller tråd",
   "df733a9d1f7de590": "Tråd: öppna följefönstret",
   "7becdc6f3255bcdb": "Sidofält: växla",
-  "7dc9638869c0bad7": "Gå till inkorgen",
+  "033a74898d423678": "Gå till Projekt",
   "234686f74ecaca16": "Gå till Kod",
   "6746c1510169efb5": "Gå till Arbete",
   "69c130b90b9121d4": "Gå till Bots",
@@ -21686,7 +21709,6 @@
   "d05f56d2129e990b": "Sök",
   "4887ae05d309022d": "Inga projekt med arbetstrådar",
   "a80a56355259e66f": "Inga projekt med kodtrådar",
-  "2b9bc0c6a51dc3e9": "Inga aktiva trådar",
   "7b690d97bd62fdc9": "Öppna Trådar",
   "26f12fdfc5efc3f7": "Gruppera trådar från valfritt projekt.",
   "b4a57013f40abc76": "Byt namn på mappen",
@@ -22292,18 +22314,14 @@
     " igen med uppdateringsknappen."
   ],
   "9e415f0ae5ad30e1": "Leverantörsuppdateringen avbröts",
-  "3159c4f6f80940f4": "Inkorg",
-  "ad5d0ff0c5b4309a": "Inget behöver din uppmärksamhet just nu.",
-  "6e273cbecdaed47a": [["count"], " väntar på dig"],
   "458f4e3dc6450aae": "Det finns inget i Biblioteket än.",
   "7de5fd46f39c7a7a": "Öppna Bibliotek",
-  "d7fd5405856262ab": "Inkorg",
   "809387cca456d3c8": "Bibliotek",
   "41f15351cf357553": "Utrymmen",
   "73b6454844173fb7": ["Dölj sidofältet för ", ["space"]],
   "ef5c532c17b3790b": ["Visa sidofältet för ", ["space"]],
   "4537902f73ad3e03": ["Gå till ", ["space"]],
-  "a4922e24a2d45f0c": ["Inkorg (", ["count"], ")"],
+  "88f8181b3ffe413a": [["space"], " (väntar på dig)"],
   "aed147971ae54e39": "Kunde inte kopiera",
   "6f1987ad33d55517": ["Mättnad och ljusstyrka för ", ["label"]],
   "7370efcc114209eb": ["Mättnad för ", ["label"]],
@@ -22669,6 +22687,7 @@
   "42db5ac20ca78625": "Ingen fråga matchar filtret.",
   "cf89c8609f7d9be1": "Frågor",
   "ddb4eff81475fcdd": "Stängd någon annanstans",
+  "6e273cbecdaed47a": [["count"], " väntar på dig"],
   "eea200a1bede92b3": [["count"], " väntar"],
   "417e75621733422e": [["count"], " besvarade"],
   "63b544ca065ab8d5": "Dölj överhoppade",

@@ -56,7 +56,6 @@ import {
   readableThreadFolderSourcesAtom,
   threadFolderHomesAtom,
 } from "./threadFoldersState";
-import { InboxLink } from "../spaceRail/InboxLink";
 import { ThreadNavRow, ThreadFolderMemberControls } from "./ThreadNavRow";
 import { useSidebarModeTabs } from "./useSidebarModeTabs";
 
@@ -184,8 +183,6 @@ export function ProjectsSidebar() {
         </div>
       </SidebarGroup>
       <SidebarContent>
-        <InboxLink />
-
         {effectiveModeFilter === "bots" ? (
           <BotsSidebarSection
             bots={botEntries}

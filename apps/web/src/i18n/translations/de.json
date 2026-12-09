@@ -13851,6 +13851,29 @@
   "d10ead238d982c99": "Koordinator bei Abschluss benachrichtigen",
   "fa3d306522ef2b8e": "In voller Größe öffnen",
   "97ef817cf428fd96": "Thread schließen",
+  "3a16e63273d7d383": "Projekte",
+  "40988a11adcd6145": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " wartet auf dich"],
+        "other": [["count"], " warten auf dich"]
+      }
+    ]
+  ],
+  "981cb47b93cc6bda": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " arbeitet"],
+        "other": [["count"], " arbeiten"]
+      }
+    ]
+  ],
+  "2b9bc0c6a51dc3e9": "Keine aktiven Threads",
+  "72ca169263b5e3f4": "Füge ein Projekt hinzu, um seinen Koordinator-Chat zu öffnen und Threads gemeinsam zu verfolgen.",
   "261991dd979b4b5a": "Der Prompt-Link konnte nicht kopiert werden",
   "38227f5b6b4c543f": "Diesen Prompt öffnen",
   "167cf684e9d85641": "Er öffnet sich als Entwurf. Nichts läuft, bevor du auf Senden drückst.",
@@ -17764,7 +17787,7 @@
   "e0d3d1518b158237": "Pull Request: Link oder Thread kopieren",
   "df733a9d1f7de590": "Thread: Begleitfenster öffnen",
   "7becdc6f3255bcdb": "Seitenleiste: Umschalten",
-  "7dc9638869c0bad7": "Zum Posteingang",
+  "033a74898d423678": "Zu Projekte wechseln",
   "234686f74ecaca16": "Zu Code wechseln",
   "6746c1510169efb5": "Zu Arbeit wechseln",
   "69c130b90b9121d4": "Zu Bots wechseln",
@@ -21876,7 +21899,6 @@
   "d05f56d2129e990b": "Suchen",
   "4887ae05d309022d": "Keine Projekte mit Arbeits-Threads",
   "a80a56355259e66f": "Keine Projekte mit Code-Threads",
-  "2b9bc0c6a51dc3e9": "Keine aktiven Threads",
   "7b690d97bd62fdc9": "Threads öffnen",
   "26f12fdfc5efc3f7": "Gruppiere Threads aus beliebigen Projekten.",
   "b4a57013f40abc76": "Ordner umbenennen",
@@ -22494,18 +22516,14 @@
     " erneut über die Update-Schaltfläche."
   ],
   "9e415f0ae5ad30e1": "Anbieter-Update unterbrochen",
-  "3159c4f6f80940f4": "Posteingang",
-  "ad5d0ff0c5b4309a": "Im Moment braucht dich nichts.",
-  "6e273cbecdaed47a": [["count"], " warten auf dich"],
   "458f4e3dc6450aae": "Noch nichts in der Bibliothek.",
   "7de5fd46f39c7a7a": "Bibliothek öffnen",
-  "d7fd5405856262ab": "Posteingang",
   "809387cca456d3c8": "Bibliothek",
   "41f15351cf357553": "Bereiche",
   "73b6454844173fb7": ["Seitenleiste ", ["space"], " ausblenden"],
   "ef5c532c17b3790b": ["Seitenleiste ", ["space"], " anzeigen"],
   "4537902f73ad3e03": ["Zu ", ["space"], " wechseln"],
-  "a4922e24a2d45f0c": ["Posteingang (", ["count"], ")"],
+  "88f8181b3ffe413a": [["space"], " (wartet auf dich)"],
   "aed147971ae54e39": "Kopieren fehlgeschlagen",
   "6f1987ad33d55517": ["Sättigung und Helligkeit von ", ["label"]],
   "7370efcc114209eb": ["Sättigung von ", ["label"]],
@@ -22895,6 +22913,7 @@
   "42db5ac20ca78625": "Keine Frage passt zum Filter.",
   "cf89c8609f7d9be1": "Fragen",
   "ddb4eff81475fcdd": "Anderswo geschlossen",
+  "6e273cbecdaed47a": [["count"], " warten auf dich"],
   "eea200a1bede92b3": [["count"], " wartend"],
   "417e75621733422e": [["count"], " beantwortet"],
   "63b544ca065ab8d5": "Übersprungene ausblenden",

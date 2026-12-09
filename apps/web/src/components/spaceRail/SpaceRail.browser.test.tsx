@@ -1,23 +1,26 @@
 import { DEFAULT_CLIENT_SETTINGS } from "@t3tools/contracts/settings";
-import { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
+import type { EnvironmentServerConfig } from "@t3tools/client-runtime/connection";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
 import "~/index.css";
 
-import { act, render } from "../../../test/render";
-import { __setClientSettingsForTests, persistClientSettingsPatch } from "~/hooks/useSettings";
+import { render } from "../../../test/render";
+import { __setClientSettingsForTests } from "~/hooks/useSettings";
+import type { SidebarProjectSnapshot } from "~/sidebarProjectGrouping";
+import { makeThreadFixture } from "~/test-fixtures";
 import { useSidebarModeTabs } from "../sidebar/useSidebarModeTabs";
 import { AppSidebarLayout } from "../AppSidebarLayout";
 import { useSidebarModeStore } from "./sidebarModeStore";
 import { useSpacePaletteItems } from "./useSpacePaletteItems";
-import { InboxLink } from "./InboxLink";
-import { makeThreadFixture } from "~/test-fixtures";
 
 const mocks = vi.hoisted(() => ({
   botsEnabled: true,
   threads: [] as ReadonlyArray<EnvironmentThreadShell>,
+  serverConfigs: new Map<EnvironmentId, EnvironmentServerConfig>(),
+  projectGroups: [] as SidebarProjectSnapshot[],
 }));
 vi.mock(import("~/bots/useBots"), () => ({ useAnyBotsEnabled: () => mocks.botsEnabled }));
 vi.mock(import("~/hooks/useSettings"), async (original) => {
@@ -33,22 +36,17 @@ vi.mock(import("~/state/entities"), async (original) => ({
   ...(await original()),
   useQuietThreadShell: () => null,
   useQuietThreadShells: () => mocks.threads,
-  useServerConfigs: () => new Map(),
+  useServerConfigs: () => mocks.serverConfigs,
 }));
 vi.mock(import("../settings/useSettingsProjectGroups"), () => ({
-  useSettingsProjectGroups: () => [],
+  useSettingsProjectGroups: () => mocks.projectGroups,
 }));
 vi.mock(import("../Sidebar"), () => ({ default: TestDrawer }));
 vi.mock(import("../sidebar/ProjectsSidebar"), () => ({ ProjectsSidebar: TestDrawer }));
 
 function TestDrawer() {
   const { effectiveModeFilter } = useSidebarModeTabs();
-  return (
-    <>
-      <InboxLink />
-      <p data-testid="drawer-mode">{effectiveModeFilter}</p>
-    </>
-  );
+  return <p data-testid="drawer-mode">{effectiveModeFilter}</p>;
 }
 
 function PaletteActions() {
@@ -60,9 +58,43 @@ function PaletteActions() {
   ));
 }
 
+function makeProjectGroupSnapshot(
+  projectKey: string,
+  title: string,
+  id: ProjectId,
+  environmentId: EnvironmentId = EnvironmentId.make("environment-local"),
+): SidebarProjectSnapshot {
+  const project = {
+    id,
+    environmentId,
+    title,
+    workspaceRoot: `/repo/${title}`,
+    defaultModelSelection: null,
+    scripts: [],
+    createdAt: "2026-01-01T00:00:00.000Z",
+    updatedAt: "2026-01-01T00:00:00.000Z",
+  };
+  return {
+    ...project,
+    projectKey,
+    displayName: title,
+    groupedProjectCount: 1,
+    environmentPresence: "local-only",
+    allRemoteMembersAreDesktopLocal: false,
+    allRemoteMembersAreWsl: false,
+    memberProjects: [{ ...project, physicalProjectKey: projectKey, environmentLabel: null }],
+    memberProjectRefs: [{ environmentId, projectId: id }],
+    remoteEnvironmentLabels: [],
+    pinned: false,
+    archived: false,
+  };
+}
+
 function setup(layout: "threads" | "projects" = "threads") {
   mocks.botsEnabled = true;
   mocks.threads = [];
+  mocks.serverConfigs = new Map();
+  mocks.projectGroups = [];
   localStorage.removeItem("chat_thread_sidebar_open");
   useSidebarModeStore.setState(useSidebarModeStore.getInitialState(), true);
   __setClientSettingsForTests({
@@ -76,9 +108,12 @@ function setup(layout: "threads" | "projects" = "threads") {
 
 describe("SpaceRail", () => {
   it.each(["threads", "projects"] as const)(
-    "switches the %s drawer, collapses and reopens it, and navigates through Library and palette actions",
+    "switches the %s drawer, navigates Projects and Library, and has no Inbox space",
     async (layout) => {
       setup(layout);
+      mocks.projectGroups = [
+        makeProjectGroupSnapshot("repo-alpha", "Alpha", ProjectId.make("alpha")),
+      ];
       await page.viewport(1280, 800);
       using _platform = vi.spyOn(navigator, "platform", "get").mockReturnValue("Win32");
       await using screen = await render(
@@ -90,6 +125,7 @@ describe("SpaceRail", () => {
       );
       const rail = screen.getByRole("navigation", { name: "Spaces" });
       const work = rail.getByRole("button", { name: "Work", exact: true });
+      const projects = rail.getByRole("button", { name: "Projects", exact: true });
       const drawer = screen.getByTestId("drawer-mode");
       const wrapper = screen.container.querySelector('[data-slot="sidebar-wrapper"]')!;
       const container = screen.container.querySelector('[data-slot="sidebar-container"]')!;
@@ -97,9 +133,15 @@ describe("SpaceRail", () => {
       expect(railElement.getBoundingClientRect().width).toBe(52);
       expect(container.getBoundingClientRect().left).toBe(52);
       await expect.element(drawer).toHaveTextContent("code");
+      await expect.element(rail.getByRole("button", { name: /Inbox/ })).not.toBeInTheDocument();
       await expect
         .element(rail.getByRole("button", { name: "All", exact: true }))
         .not.toBeInTheDocument();
+
+      const spaceButtons = Array.from(railElement.querySelectorAll("button[aria-pressed]")).map(
+        (button) => button.getAttribute("aria-label"),
+      );
+      expect(spaceButtons).toEqual(["Projects", "Code", "Work", "Bots", "Library"]);
 
       await work.click();
       await expect.element(drawer).toHaveTextContent("work");
@@ -114,6 +156,17 @@ describe("SpaceRail", () => {
       await expect.element(drawer).toHaveTextContent("bots");
       expect(wrapper.getAttribute("data-sidebar-state")).toBe("expanded");
 
+      await projects.click();
+      await vi.waitFor(() => expect(screen.router!.state.location.pathname).toBe("/projects"));
+      await expect.element(projects).toHaveAttribute("aria-pressed", "true");
+      await expect
+        .element(screen.getByRole("heading", { name: "Projects", exact: true }))
+        .toBeVisible();
+      await screen.getByRole("button", { name: "Alpha", exact: true }).click();
+      await vi.waitFor(() =>
+        expect(screen.router!.state.location.pathname).toBe("/projects/repo-alpha"),
+      );
+
       await rail.getByRole("button", { name: "Library", exact: true }).click();
       await vi.waitFor(() => expect(screen.router!.state.location.pathname).toBe("/library"));
       await expect
@@ -122,119 +175,108 @@ describe("SpaceRail", () => {
       await expect
         .element(screen.getByRole("heading", { name: "Library", exact: true }))
         .toBeVisible();
-      await expect
-        .element(screen.getByRole("link", { name: "Open Library", exact: true }))
-        .toHaveAttribute("href", "/library");
-      await rail.getByRole("button", { name: "Inbox (0)", exact: true }).click();
-      await expect
-        .element(screen.getByRole("heading", { name: "Inbox", exact: true }))
-        .toBeVisible();
-      await rail.getByRole("button", { name: "Library", exact: true }).click();
-      await expect
-        .element(screen.getByRole("heading", { name: "Library", exact: true }))
-        .toBeVisible();
+
+      await screen.getByRole("button", { name: "Go to Projects", exact: true }).click();
+      await vi.waitFor(() => expect(screen.router!.state.location.pathname).toBe("/projects"));
+      await expect.element(projects).toHaveAttribute("aria-pressed", "true");
+
       await screen.getByRole("button", { name: "Go to Work", exact: true }).click();
       await vi.waitFor(() => expect(screen.router!.state.location.pathname).toBe("/"));
       await expect.element(drawer).toHaveTextContent("work");
+
+      await userEvent.keyboard("{Control>}{Alt>}1{/Alt}{/Control}");
+      await vi.waitFor(() => expect(screen.router!.state.location.pathname).toBe("/projects"));
       await userEvent.keyboard("{Control>}{Alt>}2{/Alt}{/Control}");
+      await vi.waitFor(() => expect(screen.router!.state.location.pathname).toBe("/"));
       await expect.element(drawer).toHaveTextContent("code");
       expect(screen.container.querySelectorAll('[aria-label="Settings"]')).toHaveLength(1);
     },
   );
 
-  it.each(["threads", "projects"] as const)(
-    "opens the Inbox from the %s drawer, keeps it selected on thread navigation, and handles counts and empty states",
-    async (layout) => {
-      setup(layout);
-      const remote = EnvironmentId.make("remote");
-      const id = ThreadId.make("waiting");
-      const workThread = makeThreadFixture({
-        id,
-        environmentId: remote,
-        title: "Waiting remote",
-        hasPendingUserInput: true,
-        updatedAt: "2026-01-02T00:00:00Z",
-      });
-      mocks.threads = [
-        makeThreadFixture({ id, title: "Waiting local", hasPendingApprovals: true }),
-        { ...workThread, source: { ...workThread.source, tags: ["mode:work"] } },
-        makeThreadFixture({ id: ThreadId.make("idle"), title: "Idle thread" }),
-      ];
-      await page.viewport(1280, 800);
-      await using screen = await render(
-        <AppSidebarLayout>
-          <main>
-            <PaletteActions />
-          </main>
-        </AppSidebarLayout>,
-      );
-      const rail = screen.getByRole("navigation", { name: "Spaces" });
-      const inbox = rail.getByRole("button", { name: "Inbox (2)", exact: true });
-      await expect.element(inbox).toBeVisible();
-      await expect.element(rail.getByText("2", { exact: true })).toBeVisible();
-      await screen.getByRole("button", { name: "2 waiting on you", exact: true }).click();
-      await expect.element(inbox).toHaveAttribute("aria-pressed", "true");
-      await expect.element(screen.getByRole("button", { name: /Waiting local/ })).toBeVisible();
-      await expect
-        .element(screen.getByRole("button", { name: /Idle thread/ }))
-        .not.toBeInTheDocument();
-      const rows = screen.container.querySelectorAll('[data-slot="sidebar-menu-button"]');
-      const titles = Array.from(rows)
-        .map((row) => row.textContent)
-        .filter((title) => title?.includes("Waiting"));
-      expect(titles).toEqual([
-        expect.stringContaining("Waiting remote"),
-        expect.stringContaining("Waiting local"),
-      ]);
-      await screen.getByRole("button", { name: /Waiting remote/ }).click();
-      await vi.waitFor(() =>
-        expect(screen.router!.state.location.pathname).toBe("/remote/waiting"),
-      );
-      await expect.element(inbox).toHaveAttribute("aria-pressed", "true");
-      await expect
-        .element(screen.getByRole("heading", { name: "Inbox", exact: true }))
-        .toBeVisible();
+  it("shows waiting dots and accessible labels on Code, Work, and Bots icons without counts", async () => {
+    setup("threads");
+    const local = EnvironmentId.make("environment-local");
+    const botProject = ProjectId.make("bot-project");
+    mocks.serverConfigs = new Map([
+      [
+        local,
+        {
+          settings: {
+            botsEnabled: true,
+            projectSettingsOverrides: {
+              [botProject]: { bot: {} },
+            },
+          },
+        } as unknown as EnvironmentServerConfig,
+      ],
+    ]);
+    const workBase = makeThreadFixture({
+      id: ThreadId.make("work-waiting"),
+      environmentId: local,
+      hasPendingUserInput: true,
+    });
+    mocks.threads = [
+      makeThreadFixture({
+        id: ThreadId.make("code-waiting"),
+        environmentId: local,
+        hasPendingApprovals: true,
+      }),
+      { ...workBase, source: { ...workBase.source, tags: ["mode:work"] } },
+      makeThreadFixture({
+        id: ThreadId.make("bot-waiting"),
+        environmentId: local,
+        projectId: botProject,
+        hasPendingApprovals: true,
+      }),
+    ];
 
-      await rail.getByRole("button", { name: "Work", exact: true }).click();
-      await expect.element(screen.getByTestId("drawer-mode")).toHaveTextContent("work");
-      await userEvent.keyboard("{Control>}{Alt>}1{/Alt}{/Control}");
-      await expect.element(inbox).toHaveAttribute("aria-pressed", "true");
-      await rail.getByRole("button", { name: "Work", exact: true }).click();
-      await screen.getByRole("button", { name: "Go to Inbox", exact: true }).click();
-      await expect.element(inbox).toHaveAttribute("aria-pressed", "true");
-      await act(() => useSidebarModeStore.setState(useSidebarModeStore.getInitialState(), true));
-      await expect.element(screen.getByTestId("drawer-mode")).toHaveTextContent("work");
+    await page.viewport(1280, 800);
+    await using screen = await render(
+      <AppSidebarLayout>
+        <main />
+      </AppSidebarLayout>,
+    );
+    const rail = screen.getByRole("navigation", { name: "Spaces" });
+    await expect
+      .element(rail.getByRole("button", { name: "Code (waiting on you)", exact: true }))
+      .toBeVisible();
+    await expect
+      .element(rail.getByRole("button", { name: "Work (waiting on you)", exact: true }))
+      .toBeVisible();
+    await expect
+      .element(rail.getByRole("button", { name: "Bots (waiting on you)", exact: true }))
+      .toBeVisible();
+    await expect.element(rail.getByRole("button", { name: "Projects", exact: true })).toBeVisible();
+    await expect.element(rail.getByRole("button", { name: "Library", exact: true })).toBeVisible();
 
-      await act(() => persistClientSettingsPatch({ sidebarNeedsYouEnabled: false }));
-      await expect
-        .element(screen.getByRole("button", { name: "2 waiting on you", exact: true }))
-        .not.toBeInTheDocument();
-      await inbox.click();
-      mocks.threads = Array.from({ length: 12 }, (_, index) =>
-        makeThreadFixture({ id: ThreadId.make(`waiting-${index}`), hasPendingApprovals: true }),
-      );
-      await screen.rerender(
-        <AppSidebarLayout key="many-waiting">
-          <main />
-        </AppSidebarLayout>,
-      );
-      await expect.element(rail.getByText("9+", { exact: true })).toBeVisible();
-      await expect
-        .element(rail.getByRole("button", { name: "Inbox (12)", exact: true }))
-        .toBeVisible();
-      mocks.threads = [];
-      await screen.rerender(
-        <AppSidebarLayout key="empty-inbox">
-          <main />
-        </AppSidebarLayout>,
-      );
-      await expect.element(screen.getByText("Nothing needs you right now.")).toBeVisible();
-      await expect.element(rail.getByText("9+", { exact: true })).not.toBeInTheDocument();
-      await expect
-        .element(rail.getByRole("button", { name: "Inbox (0)", exact: true }))
-        .toHaveAttribute("aria-pressed", "true");
-    },
-  );
+    const dots = screen.container.querySelectorAll("[data-space-rail] [data-waiting-dot]");
+    expect(dots).toHaveLength(3);
+    for (const dot of dots) {
+      expect(dot.textContent).toBe("");
+    }
+
+    mocks.threads = [
+      makeThreadFixture({
+        id: ThreadId.make("work-only"),
+        environmentId: local,
+        hasPendingApprovals: true,
+        source: { ...workBase.source, tags: ["mode:work"] },
+      }),
+    ];
+    await screen.rerender(
+      <AppSidebarLayout key="work-only">
+        <main />
+      </AppSidebarLayout>,
+    );
+    await expect.element(rail.getByRole("button", { name: "Code", exact: true })).toBeVisible();
+    await expect
+      .element(rail.getByRole("button", { name: "Work (waiting on you)", exact: true }))
+      .toBeVisible();
+    await expect.element(rail.getByRole("button", { name: "Bots", exact: true })).toBeVisible();
+    expect(screen.container.querySelectorAll("[data-space-rail] [data-waiting-dot]")).toHaveLength(
+      1,
+    );
+  });
 
   it("puts the rail inside a narrow sidebar sheet", async () => {
     setup();
@@ -248,6 +290,7 @@ describe("SpaceRail", () => {
     const rail = page.getByRole("navigation", { name: "Spaces" });
     await expect.element(rail).toBeVisible();
     expect(rail.element().closest('[data-mobile="true"]')).not.toBeNull();
+    await expect.element(rail.getByRole("button", { name: "Projects", exact: true })).toBeVisible();
     await rail.getByRole("button", { name: "Work", exact: true }).click();
     await expect.element(page.getByTestId("drawer-mode")).toHaveTextContent("work");
   });
@@ -262,6 +305,7 @@ describe("SpaceRail", () => {
       </AppSidebarLayout>,
     );
     const rail = screen.getByRole("navigation", { name: "Spaces" });
+    await expect.element(rail.getByRole("button", { name: "Projects", exact: true })).toBeVisible();
     await expect.element(rail.getByRole("button", { name: "Work", exact: true })).toBeVisible();
     await expect
       .element(rail.getByRole("button", { name: "Bots", exact: true }))
