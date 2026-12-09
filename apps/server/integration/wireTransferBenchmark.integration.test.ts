@@ -215,6 +215,12 @@ import * as WorkspaceEntries from "../src/workspace/WorkspaceEntries.ts";
 import * as WorkspaceFileSystem from "../src/workspace/WorkspaceFileSystem.ts";
 import * as WorkspaceFolders from "../src/workspace/WorkspaceFolders.ts";
 import * as WorkspacePaths from "../src/workspace/WorkspacePaths.ts";
+import * as BotService from "../src/bots/BotService.ts";
+import * as CompletionWakeService from "../src/orchestration-v2/CompletionWakeService.ts";
+import * as PluginRegistry from "../src/plugins/PluginRegistry.ts";
+import * as PluginStateStore from "../src/plugins/PluginStateStore.ts";
+import * as PluginWorkerSupervisor from "../src/plugins/PluginWorkerSupervisor.ts";
+import * as ProjectMemoryStore from "../src/projectMemory/ProjectMemoryStore.ts";
 import * as Ws from "../src/ws.ts";
 import {
   diffWebSocketTransferTotals,
@@ -305,6 +311,7 @@ const CLIENT_SERVER_CONFIG_OPT_INS = {
   sparseSettings: true,
   settingsDefaultsDigest: SERVER_SETTINGS_DEFAULTS_DIGEST,
   environmentThemes: true,
+  environmentPlugins: false,
   usageLimitSources: true,
   hostPressure: true,
   usageLimitsCommand: true,
@@ -1368,6 +1375,12 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
         Layer.mock(PullRequestReviewGuideService.PullRequestReviewGuideService)({}),
         Layer.mock(IssueService.IssueService)({}),
         Layer.mock(AgentMcpServers.AgentMcpServers)({}),
+        Layer.mock(BotService.BotService)({}),
+        Layer.mock(CompletionWakeService.CompletionWakeService)({}),
+        Layer.mock(PluginRegistry.PluginRegistry)({}),
+        Layer.mock(PluginStateStore.PluginStateStore)({}),
+        Layer.mock(PluginWorkerSupervisor.PluginWorkerSupervisor)({}),
+        Layer.mock(ProjectMemoryStore.ProjectMemoryStore)({}),
         Layer.mock(ThreadIssueService.ThreadIssueService)({}),
         Layer.mock(IssueTrackerConnections.IssueTrackerConnections)({}),
         Layer.mock(PullRequestSyncReactor.PullRequestSyncReactor)({}),

@@ -579,6 +579,8 @@ it.effect("pauses and resumes frame streaming over the wire for read-only viewer
     });
     const browser = ServerBrowser.ServerBrowser.of({
       clearProfile: () => Effect.void,
+      clearBotProfile: () => Effect.void,
+      signInEnded: Stream.empty,
       profileReporter: Effect.succeed(() => Effect.void),
       openDownload: () => Effect.succeedNone,
       answerFileChooser: () => Effect.succeed(false),

@@ -878,11 +878,13 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
     Layer.provideMerge(SecretResolver.layer),
     // Above the settings and project store they read and write.
     Layer.provideMerge(
-      PluginStateStore.layer.pipe(
-        Layer.provideMerge(Layer.merge(EnvironmentTheme.layer, PluginRegistry.layer)),
+      Layer.mergeAll(
+        PluginStateStore.layer.pipe(
+          Layer.provideMerge(Layer.merge(EnvironmentTheme.layer, PluginRegistry.layer)),
+        ),
+        CodexInstallation.CodexInstallation.layer,
+        VendorCliInstallation.layer,
       ),
-      CodexInstallation.CodexInstallation.layer,
-      VendorCliInstallation.layer,
     ),
     Layer.provideMerge(Layer.merge(ProjectStore.layer, ProjectMemoryStore.layer)),
   )

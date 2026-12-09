@@ -1227,6 +1227,7 @@ const runBotConformanceProbe = Effect.fn("BotConformance.runProbe")(function* (i
         layerProviderEventIngestor,
         layerStores,
         ProviderInstallationGate.layer,
+        ThreadCommandExecutor.layer,
       ),
     ),
   );
