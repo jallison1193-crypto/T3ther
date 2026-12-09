@@ -49,6 +49,7 @@ import { DraftHeroProjectHeading } from "./DraftHeroProjectHeading";
 import { TriageDraftHero } from "./TriageDraftHero";
 
 const ADD_PROJECT_VALUE = "add-project";
+const NO_PROJECT_VALUE = "no-project";
 
 interface PickerItem {
   readonly value: string;
@@ -134,10 +135,14 @@ export function DraftHeroHeadline({
   const isScratchDraft =
     activeProject !== null &&
     isScratchProject(activeProject, scratchWorkspaceRootFor(activeProject.environmentId));
+  const noProjectLabel = gt`No project`;
 
   // Pinning from a row keeps rows in place while the picker is open.
   const pickerItems: readonly PickerItem[] = useOrderWhileOpen(
     [
+      ...(scratchWorkspaceRoot === null
+        ? []
+        : [{ value: NO_PROJECT_VALUE, label: noProjectLabel }]),
       ...menuEntries.map(({ group }) => ({ value: group.projectKey, label: group.displayName })),
       { value: ADD_PROJECT_VALUE, label: gt`Add project` },
     ],
@@ -153,7 +158,8 @@ export function DraftHeroHeadline({
             item.value !== ADD_PROJECT_VALUE &&
             pickerFilter.contains(item, pickerSearch, (candidate) => candidate.label),
         );
-  const selectedPickerItem = pickerItems.find((item) => item.value === activeProjectKey) ?? null;
+  const selectedPickerValue = isScratchDraft ? NO_PROJECT_VALUE : activeProjectKey;
+  const selectedPickerItem = pickerItems.find((item) => item.value === selectedPickerValue) ?? null;
 
   // The picker can change the draft's target while the no-project home is
   // still being opened; a stale continuation must not retarget it again. Picking
@@ -210,6 +216,10 @@ export function DraftHeroHeadline({
       onValueChange={(item) => {
         if (!item) return;
         setPickerOpen(false);
+        if (item.value === NO_PROJECT_VALUE) {
+          void startScratch();
+          return;
+        }
         if (item.value === ADD_PROJECT_VALUE) {
           openAddProject();
           return;
@@ -232,7 +242,7 @@ export function DraftHeroHeadline({
           }
         >
           <DraftProjectName
-            value={isScratchDraft ? gt`No project` : (activeProjectTitle ?? gt`Choose a project`)}
+            value={isScratchDraft ? noProjectLabel : (activeProjectTitle ?? gt`Choose a project`)}
             singleLine
           />
         </TooltipTrigger>

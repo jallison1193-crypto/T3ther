@@ -7,7 +7,11 @@ import { expect, it, vi } from "vite-plus/test";
 
 import { render } from "../../../test/render";
 import "../../index.css";
-import { ensureClientSettingsHydrated, persistClientSettingsPatch } from "../../hooks/useSettings";
+import {
+  ensureClientSettingsHydrated,
+  getClientSettings,
+  persistClientSettingsPatch,
+} from "../../hooks/useSettings";
 import { buildSidebarProjectSnapshots } from "../../sidebarProjectGrouping";
 import type { EnvironmentPresentation } from "../../state/environments";
 import type { Project } from "../../types";
@@ -110,7 +114,7 @@ const [group] = buildSidebarProjectSnapshots({
   resolveEnvironmentLabel: () => "Desk",
 });
 
-it("shows Boring sidebar device preferences read-only while a project is selected", async () => {
+it("omits the Boring sidebar controls and ignores attempts to enable the old preference", async () => {
   await ensureClientSettingsHydrated();
   await persistClientSettingsPatch(
     { boringSidebarEnabled: true, boringSidebarMultilineRows: false },
@@ -123,7 +127,8 @@ it("shows Boring sidebar device preferences read-only while a project is selecte
     { router: "/settings/labs" },
   );
 
-  for (const name of ["Boring sidebar (group by project)", "Two-line folder rows"]) {
-    expect(screen.getByRole("switch", { name }).element().closest("[inert]")).not.toBeNull();
-  }
+  await expect.element(screen.getByRole("heading", { name: "Beta" })).toBeVisible();
+  expect(screen.getByText("Boring sidebar (group by project)", { exact: true }).query()).toBeNull();
+  expect(screen.getByText("Two-line folder rows", { exact: true }).query()).toBeNull();
+  expect(getClientSettings().boringSidebarEnabled).toBe(false);
 });

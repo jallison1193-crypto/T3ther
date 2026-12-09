@@ -35,7 +35,9 @@ export function PinnedProjectRow({
           onClick={onOpen}
         >
           <ProjectFavicon project={group} className="size-4 shrink-0" />
-          <span className="min-w-0 flex-1 truncate">{group.displayName}</span>
+          <span className="min-w-0 flex-1 truncate text-sidebar-foreground">
+            {group.displayName}
+          </span>
           {activity ? (
             <span
               role="img"

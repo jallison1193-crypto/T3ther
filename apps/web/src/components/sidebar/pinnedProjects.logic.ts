@@ -1,7 +1,10 @@
 import { coordinatorThreadIdOf } from "@t3tools/client-runtime/coordinator-thread";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { projectThreadBoardColumn } from "@t3tools/client-runtime/project-thread-board";
-import { toSortableTimestamp } from "@t3tools/client-runtime/state/thread-sort";
+import {
+  resolveThreadActivityTimestamp,
+  toSortableTimestamp,
+} from "@t3tools/client-runtime/state/thread-sort";
 import type { ScopedThreadRef } from "@t3tools/contracts";
 
 import { isBotProjectGroup, type BotSettingsLookup } from "~/bots/bots.logic";
@@ -57,10 +60,32 @@ export function sidebarProjectActivity(
   return working ? "working" : null;
 }
 
-export function sortSidebarRecents<T extends Pick<ProjectsSidebarThread, "updatedAt">>(
-  threads: readonly T[],
-) {
-  return threads.toSorted(
-    (a, b) => (toSortableTimestamp(b.updatedAt) ?? 0) - (toSortableTimestamp(a.updatedAt) ?? 0),
+type SidebarRecentThread = Parameters<typeof resolveThreadActivityTimestamp>[0] & {
+  readonly createdAt: string;
+};
+
+export function sidebarRecentActivityTimestamp(thread: SidebarRecentThread): number {
+  return (
+    toSortableTimestamp(resolveThreadActivityTimestamp(thread, thread.createdAt) ?? undefined) ?? 0
   );
+}
+
+export function sortSidebarRecents<
+  T extends SidebarRecentThread & {
+    readonly environmentId: string;
+    readonly id: string;
+  },
+>(threads: readonly T[]) {
+  return threads
+    .map((thread) => ({
+      thread,
+      activity: sidebarRecentActivityTimestamp(thread),
+    }))
+    .sort(
+      (left, right) =>
+        right.activity - left.activity ||
+        left.thread.id.localeCompare(right.thread.id) ||
+        left.thread.environmentId.localeCompare(right.thread.environmentId),
+    )
+    .map(({ thread }) => thread);
 }

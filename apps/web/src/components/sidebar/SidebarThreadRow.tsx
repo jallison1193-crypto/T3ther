@@ -1506,9 +1506,18 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         {runningSubagents}
       </SharedTooltipTrigger>
     ) : null;
+  const snoozeWakeStatus =
+    variantAction === "unsnooze" && props.snoozeWakeLabelText !== null ? (
+      <span className="inline-flex items-center gap-1 text-xs text-info-foreground tabular-nums">
+        <AlarmClockIcon aria-hidden className="size-3" />
+        {props.snoozeWakeLabelText}
+      </span>
+    ) : null;
   // The status takes the time's place, wherever the layout puts the time.
   const statusNode = pendingSync ? (
     <PendingSyncLabel />
+  ) : snoozeWakeStatus !== null ? (
+    snoozeWakeStatus
   ) : topStatus ? (
     isWokeStatus ? (
       <SharedTooltipTrigger
@@ -1842,12 +1851,8 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                     <span className="text-xs">
                       <PendingSyncLabel />
                     </span>
-                  ) : variantAction === "unsnooze" && props.snoozeWakeLabelText !== null ? (
-                    <span className="inline-flex items-center gap-1 text-xs text-info-foreground tabular-nums">
-                      {/* The clock tells a wake time from an age at a glance. */}
-                      <AlarmClockIcon aria-hidden className="size-3" />
-                      {props.snoozeWakeLabelText}
-                    </span>
+                  ) : snoozeWakeStatus !== null ? (
+                    snoozeWakeStatus
                   ) : (inFolder ? isWokeStatus : isWoke) ? (
                     <SharedTooltipTrigger
                       holdPositionOnExit
@@ -1985,6 +1990,15 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     );
   }
 
+  const cardAction =
+    variantAction === "unsnooze"
+      ? { label: gt`Wake thread now`, onClick: handleUnsnoozeClick, icon: AlarmClockOffIcon }
+      : variantAction === "unsettle"
+        ? { label: gt`Un-settle thread`, onClick: handleUnsettleClick, icon: Undo2Icon }
+        : { label: gt`Settle thread`, onClick: handleSettleClick, icon: CheckIcon };
+  const showCardAction =
+    variantAction === "unsnooze" ? props.snoozeSupported : props.settlementSupported;
+  const showCardSnoozeMenu = variantAction === "settle" && showSnoozeButton;
   return (
     <li
       data-thread-item={threadKey}
@@ -2085,7 +2099,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                     <RelativeTimeLabel timestamp={resolveThreadActivityTimestamp(thread)} />
                   ) : null}
                 </span>
-                {props.settlementSupported || showSnoozeButton || hasUnsentDraft ? (
+                {showCardAction || showCardSnoozeMenu || hasUnsentDraft ? (
                   <span
                     className={cn(
                       // Mouse clicks leave Settle focused; focus-within would pin controls over
@@ -2113,7 +2127,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                         <XIcon className="size-3.5" />
                       </SharedTooltipTrigger>
                     ) : null}
-                    {showSnoozeButton ? (
+                    {showCardSnoozeMenu ? (
                       <SnoozeMenuButton
                         open={snoozeMenuOpen}
                         onOpenChange={setSnoozeMenuOpen}
@@ -2122,26 +2136,22 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                         environmentId={thread.environmentId}
                       />
                     ) : null}
-                    {props.settlementSupported ? (
+                    {showCardAction ? (
                       <SharedTooltipTrigger
                         side="right"
                         render={
                           <button
                             type="button"
-                            aria-label={gt`Settle thread`}
-                            onClick={handleSettleClick}
+                            aria-label={cardAction.label}
+                            onClick={cardAction.onClick}
                             onPointerDown={handleActionPointerDown}
                             className="-mr-1 inline-flex cursor-pointer items-center gap-1 rounded-md bg-transparent px-1.5 text-xs text-muted-foreground hover:text-foreground"
                           />
                         }
-                        label={
-                          <>
-                            <T>Settle thread</T>
-                          </>
-                        }
+                        label={variantAction === "settle" ? <T>Settle thread</T> : cardAction.label}
                       >
-                        <CheckIcon className="size-3.5" />
-                        <T>Settle</T>
+                        <cardAction.icon className="size-3.5" />
+                        {variantAction === "settle" ? <T>Settle</T> : null}
                       </SharedTooltipTrigger>
                     ) : null}
                   </span>

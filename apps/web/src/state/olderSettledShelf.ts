@@ -25,7 +25,7 @@ export function useOlderSettledShelf(input: {
   readonly scopes: ReadonlyArray<OlderSettledScope>;
   /** A collapsed shelf mounts no pages, so a reconnect reads none; expanding restores them. */
   readonly expanded: boolean;
-  /** Rows the shelf shows; pages are read until it lists that many. */
+  /** Rows the list shows; pages are read until it lists that many. */
   readonly visibleCount: number;
 }) {
   const scopes = sortOlderSettledScopes(input.scopes);
@@ -63,6 +63,7 @@ export function useOlderSettledShelf(input: {
   const loaded = shelfScopes.filter(({ pages }) => pages > 0);
   return {
     environments: shelf,
+    frontier,
     visibleCount: input.expanded ? input.visibleCount : 0,
     pages,
     grow: (next: ReadonlyMap<EnvironmentId, number>) => setRequested({ scopeKey, pages: next }),
@@ -83,12 +84,12 @@ export function useOlderSettledShelf(input: {
 /** Reads the next pages while the shelf lists fewer rows than it shows. */
 export function useOlderSettledShelfGrowth(
   shelf: ReturnType<typeof useOlderSettledShelf>,
-  listedSettledThreads: ReadonlyArray<EnvironmentThreadShell>,
+  listedCount: number,
 ) {
   const wanted = wantedOlderSettledPages({
     requested: shelf.pages,
     environments: shelf.environments,
-    listedCount: listedSettledThreads.length,
+    listedCount,
     visibleCount: shelf.visibleCount,
   });
   const { grow, pages } = shelf;
