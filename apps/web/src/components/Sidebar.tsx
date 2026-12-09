@@ -280,7 +280,6 @@ import { isSidebarUtilityPage } from "./sidebar/mainAppLocation";
 import { SidebarHeaderIconButton, SidebarThreadHeader } from "./sidebar/SidebarThreadHeader";
 import { ThreadSidebarBotsPanel } from "./sidebar/ThreadSidebarBotsPanel";
 import { filterThreadSidebarThreads } from "./sidebar/sidebarMode.logic";
-import { InboxLink } from "./spaceRail/InboxLink";
 import { useSidebarModeTabs } from "./sidebar/useSidebarModeTabs";
 import { TooltipScrollDismissArea } from "./ui/tooltip";
 import {
@@ -3296,7 +3295,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   return (
     <SidebarFolderDrop>
       <SidebarChromeHeader isElectron={isElectron} />
-      <InboxLink />
       <SidebarContent
         ref={sidebarContentRef}
         className="min-h-full"

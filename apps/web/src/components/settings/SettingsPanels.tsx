@@ -558,7 +558,7 @@ export function useSettingsRestore(onRestored?: () => void) {
       ? [gt`Projects sidebar`]
       : []),
     ...(settings.sidebarNeedsYouEnabled !== DEFAULT_UNIFIED_SETTINGS.sidebarNeedsYouEnabled
-      ? [gt`Waiting on you link`]
+      ? [gt`Waiting on you dots`]
       : []),
     ...(settings.appMode !== DEFAULT_UNIFIED_SETTINGS.appMode ? [gt`Work mode`] : []),
     ...(settings.sidebarAutoSettleAfterDays !== DEFAULT_UNIFIED_SETTINGS.sidebarAutoSettleAfterDays
@@ -1073,14 +1073,13 @@ export function GeneralSettingsPanel() {
           {...setting("needs-you-section")}
           description={
             <T>
-              Show a link to the Inbox with the number of threads waiting for you in the Code and
-              Work sidebars.
+              Show a dot on the Code, Work and Bots icons when a thread there is waiting for you.
             </T>
           }
           resetAction={
             settings.sidebarNeedsYouEnabled !== DEFAULT_UNIFIED_SETTINGS.sidebarNeedsYouEnabled ? (
               <SettingResetButton
-                ariaLabel={gt`Reset Waiting on you link to default`}
+                ariaLabel={gt`Reset Waiting on you dots to default`}
                 onClick={() =>
                   updateSettings({
                     sidebarNeedsYouEnabled: DEFAULT_UNIFIED_SETTINGS.sidebarNeedsYouEnabled,
@@ -1095,7 +1094,7 @@ export function GeneralSettingsPanel() {
               onCheckedChange={(checked) =>
                 updateSettings({ sidebarNeedsYouEnabled: Boolean(checked) })
               }
-              aria-label={gt`Waiting on you link`}
+              aria-label={gt`Waiting on you dots`}
             />
           }
         />

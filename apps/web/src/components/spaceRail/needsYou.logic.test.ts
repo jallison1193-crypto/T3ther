@@ -2,7 +2,7 @@ import { EnvironmentId, ProjectId, RunId, ThreadId } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
 import { makeThreadFixture } from "~/test-fixtures";
-import { inboxBadgeLabel, needsYouThreads } from "./InboxDrawer.logic";
+import { needsYouThreads, waitingSpacesForNeedsYou } from "./needsYou.logic";
 
 describe("needsYouThreads", () => {
   it("includes waiting reasons across modes and environments, newest first, with the existing visibility rules", () => {
@@ -87,12 +87,48 @@ describe("needsYouThreads", () => {
   });
 });
 
-describe("inboxBadgeLabel", () => {
-  it.each([
-    [0, null],
-    [1, "1"],
-    [9, "9"],
-    [10, "9+"],
-    [150, "9+"],
-  ] as const)("formats %i as %s", (count, label) => expect(inboxBadgeLabel(count)).toBe(label));
+describe("waitingSpacesForNeedsYou", () => {
+  it("classifies waiting threads into code, work, and bots using existing mode and bot rules", () => {
+    const remote = EnvironmentId.make("remote");
+    const botProject = ProjectId.make("bot");
+    const codeWaiting = makeThreadFixture({
+      id: ThreadId.make("code-1"),
+      hasPendingApprovals: true,
+    });
+    const workWaitingBase = makeThreadFixture({
+      id: ThreadId.make("work-1"),
+      hasPendingUserInput: true,
+    });
+    const workWaiting = {
+      ...workWaitingBase,
+      source: { ...workWaitingBase.source, tags: ["mode:work"] },
+    };
+    const botWaiting = makeThreadFixture({
+      id: ThreadId.make("bot-1"),
+      projectId: botProject,
+      hasPendingApprovals: true,
+    });
+    const disabledRemoteBotWaiting = makeThreadFixture({
+      id: ThreadId.make("bot-remote"),
+      environmentId: remote,
+      projectId: botProject,
+      hasPendingApprovals: true,
+    });
+    const idleThread = makeThreadFixture({ id: ThreadId.make("idle-1") });
+    const getSettings = (environmentId: EnvironmentId) => ({
+      botsEnabled: environmentId !== remote,
+      projectSettingsOverrides: {
+        [botProject]: { bot: {} },
+      },
+    });
+
+    expect([...waitingSpacesForNeedsYou([idleThread], getSettings)]).toEqual([]);
+    expect([...waitingSpacesForNeedsYou([codeWaiting], getSettings)]).toEqual(["code"]);
+    expect([...waitingSpacesForNeedsYou([workWaiting], getSettings)]).toEqual(["work"]);
+    expect([...waitingSpacesForNeedsYou([botWaiting], getSettings)]).toEqual(["bots"]);
+    expect([...waitingSpacesForNeedsYou([disabledRemoteBotWaiting], getSettings)]).toEqual([]);
+    expect(
+      [...waitingSpacesForNeedsYou([codeWaiting, workWaiting, botWaiting], getSettings)].toSorted(),
+    ).toEqual(["bots", "code", "work"]);
+  });
 });

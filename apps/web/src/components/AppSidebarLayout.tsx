@@ -44,11 +44,11 @@ import { HistorySwipeNavigation } from "./HistorySwipeNavigation";
 import ThreadSidebar from "./Sidebar";
 import { ProjectsSidebar } from "./sidebar/ProjectsSidebar";
 import { SidebarBrandWidthProbe } from "./sidebar/SidebarChrome";
+import { ProjectsDrawer } from "./projects/ProjectsDrawer";
+import { isProjectsRoute } from "./projects/projectsPage.logic";
 import { SpaceRail, SPACE_RAIL_WIDTH } from "./spaceRail/SpaceRail";
-import { InboxDrawer } from "./spaceRail/InboxDrawer";
 import { LibraryDrawer } from "./spaceRail/LibraryDrawer";
 import { isLibraryRoute } from "./spaceRail/LibraryDrawer.logic";
-import { useSidebarModeStore } from "./spaceRail/sidebarModeStore";
 import { isAppModalPage } from "./sidebar/mainAppLocation";
 import type { SidebarRouteReveal } from "./sidebar/routeReveal";
 import {
@@ -426,7 +426,9 @@ export function AppSidebarLayout({
   const gt = useGT();
   const sidebarArea = workspaceAreaProps("sidebar", 0, gt`Threads`);
   const sidebarLayout = useClientSettings((settings) => settings.sidebarLayout);
-  const inboxSelected = useSidebarModeStore((state) => state.inboxSelected);
+  const onProjectsRoute = useLocation({
+    select: (location) => isProjectsRoute(location.pathname),
+  });
   const onLibraryRoute = useLocation({
     select: (location) => isLibraryRoute(location.pathname),
   });
@@ -513,8 +515,8 @@ export function AppSidebarLayout({
               <div className="flex h-full min-h-0">
                 <SpaceRail placement="sheet" />
                 <div className="flex min-w-0 flex-1 flex-col">
-                  {inboxSelected ? (
-                    <InboxDrawer />
+                  {onProjectsRoute ? (
+                    <ProjectsDrawer />
                   ) : onLibraryRoute ? (
                     <LibraryDrawer />
                   ) : sidebarLayout === "projects" ? (

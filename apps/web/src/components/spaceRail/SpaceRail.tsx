@@ -1,27 +1,33 @@
 import { useLocation, useNavigate } from "@tanstack/react-router";
 import { useGT } from "gt-react";
-import { BotIcon, BriefcaseBusinessIcon, CodeXmlIcon, InboxIcon, LibraryIcon } from "lucide-react";
+import {
+  BotIcon,
+  BriefcaseBusinessIcon,
+  CodeXmlIcon,
+  FolderKanbanIcon,
+  LibraryIcon,
+} from "lucide-react";
 import { useState } from "react";
 
 import { useAnyBotsEnabled } from "~/bots/useBots";
 import { dispatchCommandPalette } from "~/commandPaletteStore";
-import { persistClientSettingsPatch } from "~/hooks/useSettings";
+import { persistClientSettingsPatch, useClientSettings } from "~/hooks/useSettings";
 import { useStableCallback } from "~/hooks/useStableCallback";
 import { cn } from "~/lib/utils";
 import { registerCommands } from "~/shortcuts/dispatcher";
+import { useQuietThreadShells, useServerConfigs } from "~/state/entities";
+import { isProjectsRoute } from "../projects/projectsPage.logic";
 import { SidebarUtilityMenu } from "../sidebar/SidebarChrome";
 import { useNavigateToMainApp } from "../sidebar/mainAppLocation";
 import { useSidebarModeTabs } from "../sidebar/useSidebarModeTabs";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { SidebarMenu, SidebarMenuButton, SidebarMenuItem, useSidebar } from "../ui/sidebar";
-import { registerSpaceNavigation, type Space } from "./spaceNavigation";
-import { inboxBadgeLabel } from "./InboxDrawer.logic";
 import { isLibraryRoute } from "./LibraryDrawer.logic";
-import { useSidebarModeStore } from "./sidebarModeStore";
-import { useInboxThreads } from "./useInboxThreads";
+import { waitingSpacesForNeedsYou, type WaitingDotSpace } from "./needsYou.logic";
+import { registerSpaceNavigation, type Space } from "./spaceNavigation";
 
 export const SPACE_RAIL_WIDTH = 52;
-// oxlint-disable-next-line shadcn/no-raw-colors -- Inbox uses the existing project board waiting status amber.
+// oxlint-disable-next-line shadcn/no-raw-colors -- Waiting dots use the existing project board waiting status amber.
 const WAITING_BADGE_CLASS = "bg-amber-500 dark:bg-amber-300/90";
 
 export function SpaceRail({ placement }: { readonly placement: "desktop" | "sheet" }) {
@@ -33,20 +39,32 @@ export function SpaceRail({ placement }: { readonly placement: "desktop" | "shee
 function SpaceRailContent() {
   const gt = useGT();
   const botsEnabled = useAnyBotsEnabled();
-  const inboxSelected = useSidebarModeStore((state) => state.inboxSelected);
-  const selectInbox = useSidebarModeStore((state) => state.selectInbox);
-  const inboxCount = useInboxThreads().length;
-  const badge = inboxBadgeLabel(inboxCount);
+  const threads = useQuietThreadShells();
+  const serverConfigs = useServerConfigs();
+  const waitingDotsEnabled = useClientSettings((settings) => settings.sidebarNeedsYouEnabled);
+  const waitingSpaces = waitingDotsEnabled
+    ? waitingSpacesForNeedsYou(
+        threads,
+        (environmentId) => serverConfigs.get(environmentId)?.settings,
+      )
+    : new Set<WaitingDotSpace>();
   const { effectiveModeFilter, selectMode } = useSidebarModeTabs();
   const navigate = useNavigate();
   const navigateToMainApp = useNavigateToMainApp();
+  const onProjectsRoute = useLocation({
+    select: (location) => isProjectsRoute(location.pathname),
+  });
   const onLibraryRoute = useLocation({
     select: (location) => isLibraryRoute(location.pathname),
   });
   const { isMobile, open, openMobile, setOpen, setOpenMobile } = useSidebar();
   const drawerOpen = isMobile ? openMobile : open;
   const setDrawerOpen = isMobile ? setOpenMobile : setOpen;
-  const activeSpace = inboxSelected ? "inbox" : onLibraryRoute ? "library" : effectiveModeFilter;
+  const activeSpace = onProjectsRoute
+    ? "projects"
+    : onLibraryRoute
+      ? "library"
+      : effectiveModeFilter;
   const selectSidebarMode = useStableCallback(selectMode);
 
   const goToSpace = useStableCallback(async (space: Space, toggle = false) => {
@@ -56,15 +74,17 @@ function SpaceRailContent() {
       return;
     }
     setDrawerOpen(true);
-    selectInbox(space === "inbox");
-    if (space === "inbox") return;
+    if (space === "projects") {
+      await navigate({ to: "/projects" });
+      return;
+    }
     if (space === "library") {
       await navigate({ to: "/library" });
       return;
     }
     selectSidebarMode(space);
     void persistClientSettingsPatch({ sidebarModeFilter: space });
-    if (onLibraryRoute) {
+    if (onProjectsRoute || onLibraryRoute) {
       await navigateToMainApp();
       selectSidebarMode(space);
     }
@@ -84,7 +104,7 @@ function SpaceRailContent() {
     const command = (space: Space) => (event: KeyboardEvent) => handleShortcut(space, event);
     const disposeCommands = registerCommands(
       {
-        "space.inbox": command("inbox"),
+        "space.projects": command("projects"),
         "space.code": command("code"),
         "space.work": command("work"),
         "space.bots": command("bots"),
@@ -98,7 +118,7 @@ function SpaceRailContent() {
     };
   });
   const spaces = [
-    { space: "inbox", label: gt`Inbox`, icon: InboxIcon },
+    { space: "projects", label: gt`Projects`, icon: FolderKanbanIcon },
     { space: "code", label: gt`Code`, icon: CodeXmlIcon },
     { space: "work", label: gt`Work`, icon: BriefcaseBusinessIcon },
     ...(botsEnabled ? ([{ space: "bots", label: gt`Bots`, icon: BotIcon }] as const) : []),
@@ -119,6 +139,10 @@ function SpaceRailContent() {
         <SidebarMenu>
           {spaces.map(({ space, label, icon: Icon }) => {
             const active = activeSpace === space;
+            const hasWaiting =
+              space === "code" || space === "work" || space === "bots"
+                ? waitingSpaces.has(space)
+                : false;
             const tooltip = active
               ? drawerOpen
                 ? gt`Hide ${{ space: label }} sidebar`
@@ -131,7 +155,7 @@ function SpaceRailContent() {
                     <SidebarMenuButton
                       size="icon"
                       isActive={active}
-                      aria-label={space === "inbox" ? gt`Inbox (${{ count: inboxCount }})` : label}
+                      aria-label={hasWaiting ? gt`${{ space: label }} (waiting on you)` : label}
                       aria-pressed={active}
                       aria-expanded={active && drawerOpen}
                       onClick={() => void goToSpace(space, true)}
@@ -142,16 +166,15 @@ function SpaceRailContent() {
                   label={tooltip}
                   side="right"
                 />
-                {space === "inbox" && badge !== null ? (
+                {hasWaiting ? (
                   <span
                     aria-hidden="true"
+                    data-waiting-dot=""
                     className={cn(
-                      "pointer-events-none absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full px-0.5 text-3xs font-medium tabular-nums text-foreground dark:text-background",
+                      "pointer-events-none absolute right-0.5 top-0.5 size-2 rounded-full ring-2 ring-sidebar",
                       WAITING_BADGE_CLASS,
                     )}
-                  >
-                    {badge}
-                  </span>
+                  />
                 ) : null}
               </SidebarMenuItem>
             );

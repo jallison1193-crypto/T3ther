@@ -24,6 +24,7 @@ import { Route as ChatPullRequestsRouteImport } from './routes/_chat.pull-reques
 import { Route as ChatNewRouteImport } from './routes/_chat.new'
 import { Route as ChatLibraryRouteImport } from './routes/_chat.library'
 import { Route as ChatIssuesRouteImport } from './routes/_chat.issues'
+import { Route as ChatProjectsIndexRouteImport } from './routes/_chat.projects.index'
 import { Route as ThreadsEnvironmentIdThreadIdRouteImport } from './routes/threads.$environmentId.$threadId'
 import { Route as CompanionEnvironmentIdThreadIdRouteImport } from './routes/companion.$environmentId.$threadId'
 import { Route as ChatSettingsWorktreesRouteImport } from './routes/_chat.settings.worktrees'
@@ -134,6 +135,11 @@ const ChatLibraryRoute = ChatLibraryRouteImport.update({
 const ChatIssuesRoute = ChatIssuesRouteImport.update({
   id: '/issues',
   path: '/issues',
+  getParentRoute: () => ChatRoute,
+} as any)
+const ChatProjectsIndexRoute = ChatProjectsIndexRouteImport.update({
+  id: '/projects/',
+  path: '/projects/',
   getParentRoute: () => ChatRoute,
 } as any)
 const ThreadsEnvironmentIdThreadIdRoute =
@@ -383,6 +389,7 @@ export interface FileRoutesByFullPath {
   '/settings/worktrees': typeof ChatSettingsWorktreesRoute
   '/companion/$environmentId/$threadId': typeof CompanionEnvironmentIdThreadIdRoute
   '/threads/$environmentId/$threadId': typeof ThreadsEnvironmentIdThreadIdRoute
+  '/projects/': typeof ChatProjectsIndexRoute
   '/projects/$projectKey/library': typeof ChatProjectsProjectKeyLibraryRoute
   '/projects/$projectKey/threads': typeof ChatProjectsProjectKeyThreadsRoute
   '/linked/$viaEnvironmentId/$linkedEnvironmentId/$linkedThreadId': typeof ChatLinkedViaEnvironmentIdLinkedEnvironmentIdLinkedThreadIdRoute
@@ -436,6 +443,7 @@ export interface FileRoutesByTo {
   '/settings/worktrees': typeof ChatSettingsWorktreesRoute
   '/companion/$environmentId/$threadId': typeof CompanionEnvironmentIdThreadIdRoute
   '/threads/$environmentId/$threadId': typeof ThreadsEnvironmentIdThreadIdRoute
+  '/projects': typeof ChatProjectsIndexRoute
   '/projects/$projectKey/library': typeof ChatProjectsProjectKeyLibraryRoute
   '/projects/$projectKey/threads': typeof ChatProjectsProjectKeyThreadsRoute
   '/linked/$viaEnvironmentId/$linkedEnvironmentId/$linkedThreadId': typeof ChatLinkedViaEnvironmentIdLinkedEnvironmentIdLinkedThreadIdRoute
@@ -491,6 +499,7 @@ export interface FileRoutesById {
   '/_chat/settings/worktrees': typeof ChatSettingsWorktreesRoute
   '/companion/$environmentId/$threadId': typeof CompanionEnvironmentIdThreadIdRoute
   '/threads/$environmentId/$threadId': typeof ThreadsEnvironmentIdThreadIdRoute
+  '/_chat/projects/': typeof ChatProjectsIndexRoute
   '/_chat/projects/$projectKey_/library': typeof ChatProjectsProjectKeyLibraryRoute
   '/_chat/projects/$projectKey_/threads': typeof ChatProjectsProjectKeyThreadsRoute
   '/_chat/linked/$viaEnvironmentId/$linkedEnvironmentId/$linkedThreadId': typeof ChatLinkedViaEnvironmentIdLinkedEnvironmentIdLinkedThreadIdRoute
@@ -546,6 +555,7 @@ export interface FileRouteTypes {
     | '/settings/worktrees'
     | '/companion/$environmentId/$threadId'
     | '/threads/$environmentId/$threadId'
+    | '/projects/'
     | '/projects/$projectKey/library'
     | '/projects/$projectKey/threads'
     | '/linked/$viaEnvironmentId/$linkedEnvironmentId/$linkedThreadId'
@@ -599,6 +609,7 @@ export interface FileRouteTypes {
     | '/settings/worktrees'
     | '/companion/$environmentId/$threadId'
     | '/threads/$environmentId/$threadId'
+    | '/projects'
     | '/projects/$projectKey/library'
     | '/projects/$projectKey/threads'
     | '/linked/$viaEnvironmentId/$linkedEnvironmentId/$linkedThreadId'
@@ -653,6 +664,7 @@ export interface FileRouteTypes {
     | '/_chat/settings/worktrees'
     | '/companion/$environmentId/$threadId'
     | '/threads/$environmentId/$threadId'
+    | '/_chat/projects/'
     | '/_chat/projects/$projectKey_/library'
     | '/_chat/projects/$projectKey_/threads'
     | '/_chat/linked/$viaEnvironmentId/$linkedEnvironmentId/$linkedThreadId'
@@ -775,6 +787,13 @@ declare module '@tanstack/react-router' {
       path: '/issues'
       fullPath: '/issues'
       preLoaderRoute: typeof ChatIssuesRouteImport
+      parentRoute: typeof ChatRoute
+    }
+    '/_chat/projects/': {
+      id: '/_chat/projects/'
+      path: '/projects'
+      fullPath: '/projects/'
+      preLoaderRoute: typeof ChatProjectsIndexRouteImport
       parentRoute: typeof ChatRoute
     }
     '/threads/$environmentId/$threadId': {
@@ -1119,6 +1138,7 @@ interface ChatRouteChildren {
   ChatEnvironmentIdThreadIdRoute: typeof ChatEnvironmentIdThreadIdRoute
   ChatDraftDraftIdRoute: typeof ChatDraftDraftIdRoute
   ChatProjectsProjectKeyRoute: typeof ChatProjectsProjectKeyRoute
+  ChatProjectsIndexRoute: typeof ChatProjectsIndexRoute
   ChatProjectsProjectKeyLibraryRoute: typeof ChatProjectsProjectKeyLibraryRoute
   ChatProjectsProjectKeyThreadsRoute: typeof ChatProjectsProjectKeyThreadsRoute
   ChatLinkedViaEnvironmentIdLinkedEnvironmentIdLinkedThreadIdRoute: typeof ChatLinkedViaEnvironmentIdLinkedEnvironmentIdLinkedThreadIdRoute
@@ -1136,6 +1156,7 @@ const ChatRouteChildren: ChatRouteChildren = {
   ChatEnvironmentIdThreadIdRoute: ChatEnvironmentIdThreadIdRoute,
   ChatDraftDraftIdRoute: ChatDraftDraftIdRoute,
   ChatProjectsProjectKeyRoute: ChatProjectsProjectKeyRoute,
+  ChatProjectsIndexRoute: ChatProjectsIndexRoute,
   ChatProjectsProjectKeyLibraryRoute: ChatProjectsProjectKeyLibraryRoute,
   ChatProjectsProjectKeyThreadsRoute: ChatProjectsProjectKeyThreadsRoute,
   ChatLinkedViaEnvironmentIdLinkedEnvironmentIdLinkedThreadIdRoute:

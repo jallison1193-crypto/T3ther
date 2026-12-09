@@ -1,10 +1,13 @@
 import { coordinatorThreadIdOf } from "@t3tools/client-runtime/coordinator-thread";
 import { projectThreadBoardColumn } from "@t3tools/client-runtime/project-thread-board";
+import { threadModeOf } from "@t3tools/client-runtime/state/thread-mode";
 import { toSortableTimestamp } from "@t3tools/client-runtime/state/thread-sort";
-import { isListedThreadLineage } from "@t3tools/contracts";
+import { isBotProject, isListedThreadLineage } from "@t3tools/contracts";
 
 import { isBotThreadVisibleInNeedsYou, type BotSettingsLookup } from "~/bots/bots.logic";
 import type { ProjectsSidebarThread } from "../sidebar/ProjectsSidebar.logic";
+
+export type WaitingDotSpace = "code" | "work" | "bots";
 
 export function needsYouThreads<T extends ProjectsSidebarThread>(
   threads: ReadonlyArray<T>,
@@ -26,6 +29,20 @@ export function needsYouThreads<T extends ProjectsSidebarThread>(
     );
 }
 
-export function inboxBadgeLabel(count: number): string | null {
-  return count > 9 ? "9+" : count > 0 ? String(count) : null;
+export function waitingSpacesForNeedsYou<T extends ProjectsSidebarThread>(
+  threads: ReadonlyArray<T>,
+  getServerSettings: BotSettingsLookup,
+): ReadonlySet<WaitingDotSpace> {
+  const waiting = new Set<WaitingDotSpace>();
+  for (const thread of needsYouThreads(threads, getServerSettings)) {
+    const space: WaitingDotSpace = isBotProject(
+      getServerSettings(thread.environmentId),
+      thread.projectId,
+    )
+      ? "bots"
+      : threadModeOf(thread);
+    waiting.add(space);
+    if (waiting.size === 3) break;
+  }
+  return waiting;
 }
