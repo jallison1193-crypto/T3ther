@@ -178,15 +178,15 @@ function makeHarness(options?: {
     const eventQueue = yield* Queue.unbounded<OrchestrationV2DomainEvent>();
 
     const baseDeps = Layer.mergeAll(
-      Layer.mock(Orchestrator.OrchestratorV2)({
-        streamStoredEventsFrom: () =>
+      Layer.mock(EventSink.EventSinkV2)({
+        latestSequence: () => Effect.succeed(0),
+        stream: () =>
           Stream.map(Stream.fromQueue(eventQueue), (event) => ({
             event,
             sequence: 1,
             commandId: null,
           })),
       }),
-      Layer.mock(EventSink.EventSinkV2)({ latestSequence: () => Effect.succeed(0) }),
       Layer.mock(ServerSettings.ServerSettingsService)({
         getSettings: Effect.sync(() => ({
           ...DEFAULT_SERVER_SETTINGS,

@@ -35,7 +35,6 @@ import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import { forkParked } from "../serverActivation.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as EventSink from "./EventSink.ts";
-import * as Orchestrator from "./Orchestrator.ts";
 import {
   ACTIVE_RUN_STATUSES,
   isTerminalRunStatus,
@@ -202,7 +201,6 @@ const formatWakeText = (input: {
 };
 
 const make = Effect.gen(function* () {
-  const engine = yield* Orchestrator.OrchestratorV2;
   const eventSink = yield* EventSink.EventSinkV2;
   const threads = yield* ThreadManagementService;
   const serverSettings = yield* ServerSettings.ServerSettingsService;
@@ -982,9 +980,10 @@ const make = Effect.gen(function* () {
       yield* forkParked(
         Effect.gen(function* () {
           // Consume events committed during recovery as well as subsequent live events.
+          // The unbounded internal stream: a bounded RPC stream can drop under load.
           const afterSequence = yield* eventSink.latestSequence();
           yield* recoverCoordinatorTethers();
-          yield* Stream.runForEach(engine.streamStoredEventsFrom({ afterSequence }), ({ event }) =>
+          yield* Stream.runForEach(eventSink.stream({ afterSequence }), ({ event }) =>
             handle(event),
           );
         }).pipe(
