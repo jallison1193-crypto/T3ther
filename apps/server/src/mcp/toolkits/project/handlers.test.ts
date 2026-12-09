@@ -40,6 +40,7 @@ import * as TestClock from "effect/testing/TestClock";
 
 import * as DocumentText from "../../../provider/DocumentText.ts";
 import * as CompletionWake from "../../../orchestration-v2/CompletionWakeService.ts";
+import * as EventSink from "../../../orchestration-v2/EventSink.ts";
 import * as Orchestrator from "../../../orchestration-v2/Orchestrator.ts";
 import { OrchestratorRuntimeModeAboveCeilingError } from "../../../orchestration-v2/Orchestrator.ts";
 import * as ThreadImportService from "../../../orchestration-v2/ThreadImportService.ts";
@@ -1813,6 +1814,7 @@ it.effect(
 
         const wakeDeps = Layer.mergeAll(
           harness.dependencies,
+          Layer.mock(EventSink.EventSinkV2)({}),
           Layer.mock(Orchestrator.OrchestratorV2)({
             streamDomainEvents: Stream.empty,
           }),

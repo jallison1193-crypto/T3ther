@@ -23,6 +23,7 @@ import {
 import { providerOptionDescriptors, refuseAgentModePick } from "../../delegatedTaskModes.ts";
 import { firstLineTitle } from "../../firstLineTitle.ts";
 import * as ProviderRegistry from "../../../provider/ProviderRegistry.ts";
+import * as CompletionWake from "../../../orchestration-v2/CompletionWakeService.ts";
 import type * as ThreadManagement from "../../../orchestration-v2/ThreadManagementService.ts";
 import * as ThreadMessageIntake from "../../../orchestration-v2/ThreadMessageIntake.ts";
 import * as ThreadSearch from "../../../orchestration-v2/ThreadSearch.ts";
@@ -397,12 +398,18 @@ export const layer = McpToolAccess.toLayer(ThreadToolkit, {
           }
           case "promote_to_steer": {
             const targetRunId = yield* required(input.targetRunId, "targetRunId");
-            return yield* dispatch(input.threadId, (common) => ({
-              ...common,
-              type: "queued-message.promote-to-steer",
-              queuedRunId: runId,
-              targetRunId,
-            }));
+            const { threads, caller, projection } = yield* readThread(input.threadId);
+            yield* CompletionWake.tetherDirectedThread(caller, projection.thread);
+            const result = yield* threads
+              .dispatch({
+                type: "queued-message.promote-to-steer",
+                commandId: yield* newCommandId(),
+                threadId: projection.thread.id,
+                queuedRunId: runId,
+                targetRunId,
+              })
+              .pipe(Effect.mapError(dispatchFailure));
+            return { sequence: result.sequence };
           }
           default:
             return yield* dispatch(input.threadId, (common) => ({

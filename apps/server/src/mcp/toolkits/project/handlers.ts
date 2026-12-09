@@ -551,8 +551,14 @@ export const layer = McpToolAccess.toLayer(ProjectToolkit, {
         const thread = result.projection.thread;
         const run = result.projection.runs.find((run) => run.userMessageId === messageId);
         const completionWake = yield* Effect.serviceOption(CompletionWake.CompletionWakeService);
+        if (Option.isSome(completionWake) && input.notifyOnFinish === false && !replaying) {
+          yield* completionWake.value.optOutCoordinatorTether(
+            thread.id,
+            projectCoordinatorThreadId,
+          );
+        }
         if (Option.isSome(completionWake) && input.notifyOnFinish !== false) {
-          if (projectCoordinatorThreadId !== undefined && thread.delegatedFrom === undefined) {
+          if (projectCoordinatorThreadId !== undefined && thread.delegatedFrom == null) {
             yield* completionWake.value.registerCoordinatorTether({
               childThreadId: thread.id,
               projectId: thread.projectId,

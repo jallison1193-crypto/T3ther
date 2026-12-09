@@ -5,6 +5,7 @@ import { describe, expect, it } from "@effect/vitest";
 import {
   CommandId,
   EnvironmentId,
+  EventId,
   isProviderNativeSubagentThread,
   MessageId,
   type ModelSelection,
@@ -16,6 +17,7 @@ import {
   ProviderDriverKind,
   ProviderInstanceId,
   type ProviderOptionDescriptor,
+  RunId,
   type ServerProvider,
   ThreadId,
 } from "@t3tools/contracts";
@@ -24,6 +26,7 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as HandoffTestkit from "../peer/handoff/ThreadHandoff.testkit.ts";
 import * as Option from "effect/Option";
+import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as Tracer from "effect/Tracer";
@@ -31,6 +34,23 @@ import { McpSchema, McpServer } from "effect/ai";
 
 import { CodexOrchestratorReplayHarness } from "../orchestration-v2/Adapters/CodexAdapterV2.testkit.ts";
 import * as CommandReceiptStore from "../orchestration-v2/CommandReceiptStore.ts";
+import * as CompletionWake from "../orchestration-v2/CompletionWakeService.ts";
+import * as EventSink from "../orchestration-v2/EventSink.ts";
+import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
+import * as ServerConfig from "../config.ts";
+import * as CheckpointStore from "../checkpointing/CheckpointStore.ts";
+import * as GitWorkflow from "../git/GitWorkflowService.ts";
+import * as ManagedProjectFolders from "../project/ManagedProjectFolders.ts";
+import * as ProjectCloneTracker from "../project/ProjectCloneTracker.ts";
+import * as ProjectSetupScriptRunner from "../project/ProjectSetupScriptRunner.ts";
+import * as WorktreeSetupTracker from "../project/WorktreeSetupTracker.ts";
+import * as Repositories from "../sourceControl/SourceControlRepositoryService.ts";
+import * as TerminalManager from "../terminal/Manager.ts";
+import * as TextGeneration from "../textGeneration/TextGeneration.ts";
+import * as TaskFolders from "../workspace/TaskFolders.ts";
+import * as DocumentText from "../provider/DocumentText.ts";
+import * as ThreadImportService from "../orchestration-v2/ThreadImportService.ts";
+import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
 import * as ThreadLaunchService from "../orchestration-v2/ThreadLaunchService.ts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
@@ -206,6 +226,330 @@ const layerUnusedScheduledTaskStub = Layer.succeed(
 );
 
 describe("orchestrator MCP toolkit", () => {
+  it.live("reports coordinator-directed work through persistent tethers", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const cwd = yield* fs.makeTempDirectoryScoped({ prefix: "t3-report-back-" });
+      const oldThreadId = ThreadId.make("thread:mcp-report-back-old");
+      const layerSettings = ServerSettings.layerTest({
+        projectSettingsOverrides: { [projectId]: { coordinatorThreadId: parentThreadId } },
+      });
+      const rawTranscript = yield* readDelegatedTaskStatusTranscript(queuedFollowupResult);
+      const transcript = yield* CodexOrchestratorReplayHarness.decodeTranscript(
+        materializeReplayTranscriptWorkspace(rawTranscript, cwd),
+      );
+      const layerRegistry =
+        CodexOrchestratorReplayHarness.makeProviderAdapterRegistryLayer(transcript);
+      const layerDatabase = SqlitePersistence.layerFromPath(path.join(cwd, "statev2.sqlite")).pipe(
+        Layer.provide(NodeServices.layer),
+      );
+      const layerReceipts = CommandReceiptStore.layer.pipe(Layer.provide(layerDatabase));
+      const layerRuntime = ProviderReplayHarness.layerWithRegistry(
+        { name: "completion-wake" },
+        layerRegistry,
+        { databaseLayer: layerDatabase, runEffectWorker: false },
+      );
+      const layerThreads = ThreadManagementService.layer.pipe(
+        Layer.provideMerge(layerRuntime),
+        Layer.provide(layerReceipts),
+        Layer.provide(layerSettings),
+      );
+      const layerWake = CompletionWake.layer.pipe(
+        Layer.provideMerge(layerThreads),
+        Layer.provideMerge(layerSettings),
+        Layer.provideMerge(ServerConfig.layerTest(cwd, cwd)),
+      );
+      const project = {
+        id: projectId,
+        title: "Report back",
+        workspaceRoot: cwd,
+        repositoryIdentity: null,
+        faviconPath: null,
+        defaultModelSelection: codexSelection,
+        defaultThreadEnvMode: null,
+        scripts: [],
+        trackedFolders: [],
+        pinnedAt: null,
+        archivedAt: null,
+        createdAt: "2026-12-09T00:00:00.000Z",
+        updatedAt: "2026-12-09T00:00:00.000Z",
+        deletedAt: null,
+      };
+      const layerProviderRegistry = ProviderRegistryMock.layer([
+        makeProviderSnapshot({
+          instanceId: codexInstanceId,
+          driver: ProviderDriverKind.make("codex"),
+          model: codexModel,
+        }),
+      ]);
+      const layerLaunchDependencies = Layer.mergeAll(
+        Layer.mock(ProjectService.ProjectService)({ getById: () => Effect.succeedSome(project) }),
+        WorktreeSetupTracker.layer,
+        Layer.mock(ProjectCloneTracker.ProjectCloneTracker)({ get: () => Effect.succeed(null) }),
+        Layer.mock(TerminalManager.TerminalManager)({}),
+        Layer.mock(CheckpointStore.CheckpointStore)({
+          isGitRepository: () => Effect.succeed(false),
+        }),
+        Layer.mock(GitWorkflow.GitWorkflowService)({ currentBranch: () => Effect.succeed(null) }),
+        Layer.mock(ProjectSetupScriptRunner.ProjectSetupScriptRunner)({}),
+        Layer.mock(TextGeneration.TextGeneration)({}),
+        Layer.mock(TaskFolders.TaskFolders)({ plan: () => Effect.succeed(null) }),
+        Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({
+          namedProjectsRoot: cwd,
+          isScratchProject: () => Effect.succeed(false),
+          folderForThread: () => Effect.succeedNone,
+        }),
+        ProjectionStore.layer.pipe(Layer.provide(layerDatabase)),
+        layerReceipts,
+        IdAllocator.layer,
+        layerProviderRegistry,
+        layerWake,
+      );
+      const layerLaunch = ThreadLaunchService.layer.pipe(
+        Layer.provideMerge(layerLaunchDependencies),
+      );
+      const layerTest = Layer.merge(
+        McpHttpServer.layerOrchestratorToolkit,
+        McpHttpServer.layerProjectRegistration,
+      ).pipe(
+        Layer.provideMerge(McpHttpServer.layerInProcessMcpServer),
+        Layer.provideMerge(layerLaunch),
+        Layer.provide(layerRegistry.pipe(Layer.provide(McpProviderSessions.layer))),
+        Layer.provide(layerUnusedScheduledTaskStub),
+        Layer.provide(Layer.mock(GitVcsDriver.GitVcsDriver)({})),
+        Layer.provide(Layer.mock(DocumentText.DocumentText)({})),
+        Layer.provide(Layer.mock(Repositories.SourceControlRepositoryService)({})),
+        Layer.provide(Layer.mock(ThreadImportService.ThreadImportService)({})),
+        Layer.provide(Layer.mock(PeerForwarding.PeerForwarding)({})),
+        Layer.provide(Layer.mock(PeerLinkRequests.PeerLinkRequests)({})),
+        Layer.provide(Layer.mock(PeerLinks.PeerLinks)({})),
+        Layer.provide(Layer.mock(SecretRequests.SecretRequests)({})),
+        Layer.provide(Layer.mock(RemoteDelegation.RemoteDelegation)({})),
+        Layer.provide(HandoffTestkit.layerUnused),
+      );
+
+      const invoke = Effect.fnUntraced(function* (
+        caller: ThreadId,
+        name: string,
+        args: Record<string, unknown>,
+      ) {
+        const server = yield* McpServer.McpServer;
+        const result = yield* server.callTool({ name, arguments: args }).pipe(
+          Effect.provideService(McpInvocationContext.McpInvocationContext, {
+            environmentId: EnvironmentId.make("environment:mcp-report-back"),
+            requestNamespace: caller,
+            thread: {
+              threadId: caller,
+              providerSessionId: caller,
+              providerInstanceId: codexInstanceId,
+            },
+            client: undefined,
+            capabilities: new Set(["orchestration"] as const),
+            issuedAt: 1,
+          }),
+          Effect.provideService(McpSchema.McpServerClient, client),
+        );
+        expect(result.isError, JSON.stringify(result.content)).toBe(false);
+        return result.structuredContent;
+      });
+      const send = (threadId: ThreadId, message: string) =>
+        invoke(parentThreadId, "t3_thread_send", { threadId, message }).pipe(
+          Effect.flatMap(decodeThreadSendResult),
+        );
+
+      const { childId, restartRun } = yield* Effect.scoped(
+        Effect.gen(function* () {
+          const orchestrator = yield* Orchestrator.OrchestratorV2;
+          const sink = yield* EventSink.EventSinkV2;
+          const wake = yield* CompletionWake.CompletionWakeService;
+          const createThread = (threadId: ThreadId, title: string) =>
+            orchestrator.dispatch({
+              type: "thread.create",
+              createdBy: "user",
+              creationSource: "web",
+              commandId: CommandId.make(`command:${threadId}:create`),
+              threadId,
+              projectId,
+              title,
+              modelSelection: codexSelection,
+              runtimeMode: "full-access",
+              interactionMode: "default",
+              branch: null,
+              worktreePath: cwd,
+            });
+          yield* createThread(parentThreadId, "Coordinator");
+          yield* createThread(oldThreadId, "Existing thread");
+          const start = Effect.fnUntraced(function* (threadId: ThreadId, text: string) {
+            const messageId = MessageId.make(`message:${threadId}:${text}`);
+            yield* orchestrator.dispatch({
+              type: "message.dispatch",
+              createdBy: "user",
+              creationSource: "web",
+              commandId: CommandId.make(messageId),
+              threadId,
+              messageId,
+              text,
+              attachments: [],
+              dispatchMode: { type: "start_immediately" },
+            });
+            const { runs } = yield* orchestrator.getThreadProjection(threadId);
+            const run = runs.find((candidate) => candidate.userMessageId === messageId);
+            if (run === undefined) return yield* Effect.die("The user message did not start a run");
+            return run.id;
+          });
+          const finish = Effect.fnUntraced(function* (
+            threadId: ThreadId,
+            runId: RunId,
+            deliver = true,
+          ) {
+            const { runs } = yield* orchestrator.getThreadProjection(threadId);
+            const run = runs.find((candidate) => candidate.id === runId);
+            if (run === undefined)
+              return yield* Effect.die("The thread did not start the expected run");
+            const completedAt = run.requestedAt;
+            const terminal = {
+              id: EventId.make(`event:report-back:${run.id}`),
+              type: "run.updated" as const,
+              threadId,
+              occurredAt: completedAt,
+              payload: { ...run, status: "completed" as const, completedAt },
+            };
+            yield* sink.write({ events: [terminal] });
+            if (deliver) {
+              yield* wake.handle(terminal);
+              yield* wake.isWakePending({
+                childThreadId: threadId,
+                notifyThreadId: parentThreadId,
+              });
+            }
+            return terminal;
+          });
+          const launch = (caller: ThreadId, title: string, notifyOnFinish?: boolean) =>
+            invoke(caller, "t3_thread_launch", {
+              title,
+              message: `Finish ${title}`,
+              ...(notifyOnFinish === undefined ? {} : { notifyOnFinish }),
+            }).pipe(
+              Effect.flatMap(
+                Schema.decodeUnknownEffect(Schema.Struct({ threadId: ThreadId, runId: RunId })),
+              ),
+            );
+          const reports = (threadId: ThreadId) =>
+            orchestrator
+              .getThreadProjection(parentThreadId)
+              .pipe(
+                Effect.map(({ messages }) =>
+                  messages.filter(
+                    (message) =>
+                      message.senderThreadId === threadId && message.creationSource === "server",
+                  ),
+                ),
+              );
+
+          yield* start(parentThreadId, "Coordinate report-back work");
+          yield* finish(oldThreadId, yield* start(oldThreadId, "Work before tethering"));
+          const directed = yield* send(oldThreadId, "Finish the existing work");
+          expect(yield* reports(oldThreadId)).toHaveLength(0);
+          yield* finish(oldThreadId, directed.runId);
+          const existingReports = yield* reports(oldThreadId);
+          expect(
+            existingReports,
+            "An existing thread should report to the coordinator after t3_thread_send",
+          ).toHaveLength(1);
+          expect(existingReports[0]?.text).toContain("Started by: the coordinator.");
+
+          const child = yield* launch(parentThreadId, "Child");
+          const grandchild = yield* launch(child.threadId, "Grandchild");
+          yield* finish(child.threadId, child.runId);
+          expect(yield* reports(child.threadId)).toHaveLength(1);
+          yield* finish(child.threadId, yield* start(child.threadId, "Second run"));
+          expect(yield* reports(child.threadId)).toHaveLength(2);
+          yield* finish(grandchild.threadId, grandchild.runId);
+          expect(yield* reports(grandchild.threadId)).toHaveLength(1);
+          expect(
+            (yield* orchestrator.getThreadProjection(child.threadId)).messages.some(
+              (message) => message.senderThreadId === grandchild.threadId,
+            ),
+          ).toBe(false);
+
+          const optedOut = yield* launch(parentThreadId, "Opted out", false);
+          yield* finish(optedOut.threadId, optedOut.runId);
+          yield* finish(
+            optedOut.threadId,
+            (yield* send(optedOut.threadId, "Stay opted out")).runId,
+          );
+          expect(yield* reports(optedOut.threadId)).toHaveLength(0);
+
+          expect(
+            yield* wake.setCoordinatorWake({
+              childThreadId: oldThreadId,
+              notifyThreadId: parentThreadId,
+              tethered: false,
+            }),
+          ).toEqual({ tethered: false });
+          yield* finish(oldThreadId, (yield* send(oldThreadId, "Stay detached")).runId);
+          expect(yield* reports(oldThreadId)).toHaveLength(1);
+
+          const restartRun = yield* finish(
+            child.threadId,
+            yield* start(child.threadId, "Restart before delivery"),
+            false,
+          );
+          expect(yield* reports(child.threadId)).toHaveLength(2);
+          return { childId: child.threadId, restartRun };
+        }).pipe(Effect.provide(layerTest)),
+      );
+
+      yield* Effect.scoped(
+        Effect.gen(function* () {
+          const orchestrator = yield* Orchestrator.OrchestratorV2;
+          const wake = yield* CompletionWake.CompletionWakeService;
+          const beforeRecovery = yield* orchestrator.getThreadEventSequence(parentThreadId);
+          yield* wake.start();
+          const expectedMessageId = MessageId.make(
+            `message:completion-wake:${childId}:${parentThreadId}:${restartRun.payload.id}`,
+          );
+          const report = yield* orchestrator
+            .streamStoredEventsFrom({
+              threadId: parentThreadId,
+              afterSequence: beforeRecovery,
+              eventType: "message.updated",
+            })
+            .pipe(
+              Stream.filter(
+                ({ event }) =>
+                  event.type === "message.updated" && event.payload.id === expectedMessageId,
+              ),
+              Stream.runHead,
+            );
+          expect(Option.isSome(report)).toBe(true);
+          yield* wake.handle(restartRun);
+          expect(
+            yield* wake.isWakePending({ childThreadId: childId, notifyThreadId: parentThreadId }),
+          ).toBe(true);
+          yield* send(oldThreadId, "Stay detached after the restart");
+          expect(
+            yield* wake.isWakePending({
+              childThreadId: oldThreadId,
+              notifyThreadId: parentThreadId,
+            }),
+          ).toBe(false);
+          const { messages } = yield* orchestrator.getThreadProjection(parentThreadId);
+          expect(messages.filter((message) => message.senderThreadId === childId)).toHaveLength(3);
+          expect(messages.filter((message) => message.id === expectedMessageId)).toHaveLength(1);
+          expect(
+            yield* wake.setCoordinatorWake({
+              childThreadId: oldThreadId,
+              notifyThreadId: parentThreadId,
+              tethered: true,
+            }),
+          ).toEqual({ tethered: true });
+        }).pipe(Effect.provide(layerTest)),
+      );
+    }).pipe(Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
+  );
+
   it.live.each([
     { label: "distinct", result: queuedFollowupResult, latestSummary: queuedFollowupResult },
     { label: "identical", result: delegatedResult, latestSummary: null },

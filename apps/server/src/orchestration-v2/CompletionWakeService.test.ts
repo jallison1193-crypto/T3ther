@@ -34,6 +34,7 @@ import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as CompletionWakeService from "./CompletionWakeService.ts";
 import * as Orchestrator from "./Orchestrator.ts";
+import * as EventSink from "./EventSink.ts";
 import {
   ThreadManagementService,
   ThreadManagementThreadNotFoundError,
@@ -178,8 +179,14 @@ function makeHarness(options?: {
 
     const baseDeps = Layer.mergeAll(
       Layer.mock(Orchestrator.OrchestratorV2)({
-        streamDomainEvents: Stream.fromQueue(eventQueue),
+        streamStoredEventsFrom: () =>
+          Stream.map(Stream.fromQueue(eventQueue), (event) => ({
+            event,
+            sequence: 1,
+            commandId: null,
+          })),
       }),
+      Layer.mock(EventSink.EventSinkV2)({ latestSequence: () => Effect.succeed(0) }),
       Layer.mock(ServerSettings.ServerSettingsService)({
         getSettings: Effect.sync(() => ({
           ...DEFAULT_SERVER_SETTINGS,
@@ -563,46 +570,44 @@ describe("CompletionWakeService", () => {
     }),
   );
 
-  it.effect(
-    "start() subscribes to OrchestratorV2.streamDomainEvents and wakes on terminal event",
-    () =>
-      Effect.gen(function* () {
-        const woken = yield* Deferred.make<SentMessage>();
-        const coordinatorId = ThreadId.make("thread:coordinator-stream");
-        const workerId = ThreadId.make("thread:worker-stream");
-        const runId = RunId.make("run:stream-1");
+  it.effect("start() subscribes to stored domain events and wakes on terminal event", () =>
+    Effect.gen(function* () {
+      const woken = yield* Deferred.make<SentMessage>();
+      const coordinatorId = ThreadId.make("thread:coordinator-stream");
+      const workerId = ThreadId.make("thread:worker-stream");
+      const runId = RunId.make("run:stream-1");
 
-        const harness = yield* makeHarness({
-          onSend: (msg) => Deferred.succeed(woken, msg).pipe(Effect.asVoid),
-        });
-        harness.records.set(coordinatorId, { thread: makeThread(coordinatorId), runs: [] });
-        harness.records.set(workerId, {
-          thread: makeThread(workerId, { title: "Stream Worker" }),
-          runs: [makeRun(runId, workerId, "running")],
-        });
+      const harness = yield* makeHarness({
+        onSend: (msg) => Deferred.succeed(woken, msg).pipe(Effect.asVoid),
+      });
+      harness.records.set(coordinatorId, { thread: makeThread(coordinatorId), runs: [] });
+      harness.records.set(workerId, {
+        thread: makeThread(workerId, { title: "Stream Worker" }),
+        runs: [makeRun(runId, workerId, "running")],
+      });
 
-        yield* Effect.scoped(
-          Effect.gen(function* () {
-            const service = yield* CompletionWakeService.CompletionWakeService;
-            yield* service.start();
-            yield* service.registerWake({
-              childThreadId: workerId,
-              notifyThreadId: coordinatorId,
-            });
+      yield* Effect.scoped(
+        Effect.gen(function* () {
+          const service = yield* CompletionWakeService.CompletionWakeService;
+          yield* service.start();
+          yield* service.registerWake({
+            childThreadId: workerId,
+            notifyThreadId: coordinatorId,
+          });
 
-            const completed = makeRun(runId, workerId, "completed");
-            harness.records.set(workerId, {
-              thread: makeThread(workerId, { title: "Stream Worker" }),
-              runs: [completed],
-            });
-            yield* Queue.offer(harness.eventQueue, makeRunUpdatedEvent(workerId, completed, 1));
+          const completed = makeRun(runId, workerId, "completed");
+          harness.records.set(workerId, {
+            thread: makeThread(workerId, { title: "Stream Worker" }),
+            runs: [completed],
+          });
+          yield* Queue.offer(harness.eventQueue, makeRunUpdatedEvent(workerId, completed, 1));
 
-            const sent = yield* Deferred.await(woken);
-            assert.equal(sent.threadId, coordinatorId);
-            assert.include(sent.text, "Stream Worker");
-          }),
-        ).pipe(Effect.provide(harness.layer));
-      }),
+          const sent = yield* Deferred.await(woken);
+          assert.equal(sent.threadId, coordinatorId);
+          assert.include(sent.text, "Stream Worker");
+        }),
+      ).pipe(Effect.provide(harness.layer));
+    }),
   );
 
   it.effect("reports pending status via isWakePending and clears it once consumed", () =>

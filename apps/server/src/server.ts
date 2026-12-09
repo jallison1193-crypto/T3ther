@@ -819,7 +819,10 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
       const service = yield* CompletionWakeService.CompletionWakeService;
       yield* service.start();
     }),
-  ).pipe(Layer.provideMerge(CompletionWakeService.layer)),
+  ).pipe(
+    Layer.provideMerge(CompletionWakeService.layer),
+    Layer.provide(RuntimeLayer.layerEventSink),
+  ),
   Layer.effectDiscard(
     Effect.gen(function* () {
       const service = yield* BotSignInWake.BotSignInWake;
