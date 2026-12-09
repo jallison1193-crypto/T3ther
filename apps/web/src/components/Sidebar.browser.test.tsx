@@ -359,7 +359,7 @@ it("shows 30 recent threads from a long history and reveals the next 30 in place
       .map((thread) => scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id)));
   expect(recentRows()).toEqual(newestKeys(30));
   const firstRow = screen.container.querySelector("[data-thread-item]");
-  await screen.getByRole("button", { name: "Show 30 more", exact: true }).click();
+  await screen.getByRole("button", { name: "Show more", exact: true }).click();
   expect(recentRows()).toEqual(newestKeys(60));
   expect(screen.container.querySelector("[data-thread-item]")).toBe(firstRow);
 });
@@ -477,9 +477,15 @@ it("keeps Recents flat when dragging an active row across a settled row", async 
     });
   await act(() => source.dispatchEvent(pointer("pointerdown", start)));
   await act(() => document.dispatchEvent(pointer("pointermove", end)));
-  await expect.element(screen.getByTestId("sidebar-pinned-header")).toHaveTextContent("Pinned");
+  const pinnedHeading = screen.getByTestId("sidebar-pinned-header");
+  await expect.element(pinnedHeading).toHaveTextContent("Pinned");
+  expect(pinnedHeading.element().getBoundingClientRect().height).toBeGreaterThan(0);
+  expect(screen.getByTestId("sidebar-pinned-divider").query()).toBeNull();
   const showedSettledHeader = screen.getByTestId("sidebar-settled-header").query() !== null;
-  await act(() => document.dispatchEvent(pointer("pointerup", end, 0)));
+  const currentTargetBox = target.getBoundingClientRect();
+  const dropY = currentTargetBox.top + currentTargetBox.height / 2;
+  await act(() => document.dispatchEvent(pointer("pointermove", dropY)));
+  await act(() => document.dispatchEvent(pointer("pointerup", dropY, 0)));
 
   expect({ showedSettledHeader, mutations: operation.mock.calls }).toEqual({
     showedSettledHeader: false,
@@ -1175,6 +1181,31 @@ describe("sidebar selection menu", () => {
 });
 
 describe("sidebar Recents pagination", () => {
+  it("does not offer Show more in an empty Work view with older Code threads", async () => {
+    using stack = new DisposableStack();
+    const previous = getClientSettings();
+    stack.defer(() => __setClientSettingsForTests(previous));
+    __setClientSettingsForTests({ ...DEFAULT_CLIENT_SETTINGS, sidebarModeFilter: "work" });
+    const parent = project("code-only");
+    vi.mocked(useProjects).mockReturnValue([parent]);
+    vi.mocked(useQuietThreadShells).mockReturnValue([threadShell(parent.id, 1)]);
+    vi.mocked(useThreadRouteTarget).mockReturnValue(null);
+    const originalShelf = vi.mocked(shelfHooks.useOlderSettledShelf).getMockImplementation()!;
+    using _shelf = vi.spyOn(shelfHooks, "useOlderSettledShelf").mockImplementation((input) => ({
+      ...originalShelf(input),
+      unloadedCount: () => 60,
+    }));
+
+    await using screen = await render(
+      <SidebarProvider>
+        <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+      </SidebarProvider>,
+    );
+    expect(screen.container.querySelector("[data-thread-item]")).toBeNull();
+    expect(screen.container.querySelector('[data-sidebar-row="recents:more"]')).toBeNull();
+    await expect.element(screen.getByText("No Work threads yet")).toBeVisible();
+  });
+
   it("keeps the viewport in place while loading older threads", async () => {
     using stack = new DisposableStack();
     const style = document.createElement("style");
@@ -1241,7 +1272,7 @@ describe("sidebar Recents pagination", () => {
         <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
       </SidebarProvider>,
     );
-    const more = screen.getByRole("button", { name: "Show 30 more", exact: true });
+    const more = screen.getByRole("button", { name: "Show more", exact: true });
     await expect.element(more).toBeInTheDocument();
     const moreButton = more.element() as HTMLButtonElement;
     const viewport = moreButton.closest<HTMLElement>('[data-slot="scroll-area-viewport"]')!;
@@ -1266,14 +1297,13 @@ describe("sidebar Recents pagination", () => {
 
   it("retries a failed page without revealing another one", async () => {
     // Simulate the older-thread stream after an initial page request fails.
-    let loaded = 30;
+    let loaded = 31;
     const total = 70;
     const originalShelf = vi.mocked(shelfHooks.useOlderSettledShelf).getMockImplementation()!;
     using _shelf = vi.spyOn(shelfHooks, "useOlderSettledShelf").mockImplementation((input) => {
       const [, setVersion] = useState(0);
       return {
         ...originalShelf(input),
-        unloadedCount: () => total - loaded,
         failed: input.visibleCount > loaded,
         retry: () => {
           if (input.visibleCount <= loaded) return;
@@ -1317,14 +1347,14 @@ describe("sidebar Recents pagination", () => {
       name: "Could not load older threads. Retry",
       exact: true,
     });
-    const moreButton = screen.getByRole("button", { name: /^Show \d+ more$/ });
+    const moreButton = screen.getByRole("button", { name: "Show more", exact: true });
 
     await expect.element(moreButton).toBeInTheDocument();
     expect(settledRows()).toBe(30);
 
     await act(() => (moreButton.element() as HTMLButtonElement).click());
     await expect.element(retryButton).toBeInTheDocument();
-    expect(settledRows()).toBe(30);
+    expect(settledRows()).toBe(31);
     await act(() => (retryButton.element() as HTMLButtonElement).click());
     await expect.element(moreButton).toBeInTheDocument();
     expect(settledRows()).toBe(60);
