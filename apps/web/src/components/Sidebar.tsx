@@ -2304,16 +2304,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     previousShelfExpansionKeyRef.current = shelfExpansionKey;
     listMotionRef.current?.update(listMotionPass.animate && shelvesUnchanged);
   }, [listMotionPass, shelfExpansionKey]);
-  const handleThreadDragOver = (event: DragOverEvent) => {
-    const target = event.over
-      ? resolveSidebarDropTarget(sidebarListItems, String(event.active.id), String(event.over.id))
-      : null;
-    setDragState((current) =>
-      current === null || current.activeKey !== String(event.active.id)
-        ? current
-        : { ...current, targetSection: target?.section ?? null },
-    );
-  };
   const displayListItemsFresh = boringSidebarEnabled
     ? sidebarListItems
     : [
@@ -2328,11 +2318,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           const key = threadShellKey(thread);
           return { kind: "thread", key, section: sectionByThreadKey.get(key) ?? "active" } as const;
         }),
-        ...sidebarListItems.filter(
-          (item) =>
-            item.kind === "marker" &&
-            (item.marker === "settled-header" || item.marker === "settled-placeholder"),
-        ),
       ];
   const displayListKey = displayListItemsFresh
     .map((item) => (item.kind === "thread" ? item.section + ":" + item.key : item.marker))
@@ -2347,6 +2332,31 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     setDisplayList({ key: displayListKey, items: displayListItemsFresh });
   }
   const sortableIds = displayListItems.map(sidebarListItemId);
+  const resolveDropTarget = (activeKey: string, overId: string) => {
+    const target = resolveSidebarDropTarget(displayListItems, activeKey, overId);
+    if (boringSidebarEnabled || target?.section !== "active") return target;
+    const source = sectionByThreadKey.get(activeKey);
+    const over = sectionByThreadKey.get(overId);
+    if ((source === "settled" || source === "snoozed") && over !== undefined && over !== "active") {
+      return null;
+    }
+    return {
+      ...target,
+      activeOrder: target.activeOrder.filter(
+        (key) => key === activeKey || sectionByThreadKey.get(key) === "active",
+      ),
+    };
+  };
+  const handleThreadDragOver = (event: DragOverEvent) => {
+    const target = event.over
+      ? resolveDropTarget(String(event.active.id), String(event.over.id))
+      : null;
+    setDragState((current) =>
+      current === null || current.activeKey !== String(event.active.id)
+        ? current
+        : { ...current, targetSection: target?.section ?? null },
+    );
+  };
   // Keep non-drag orders constant to preserve sorting strategy and row identity during streaming.
   const { settledOrder: draggedSettledOrder, activeOrder: draggedActiveOrder } =
     dragState === null
@@ -2379,7 +2389,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     if (source === undefined) return createSidebarCollisionDetection(() => false);
     return createSidebarCollisionDetection(
       (id) => {
-        const target = resolveSidebarDropTarget(sidebarListItems, draggedThreadKey, id);
+        const target = resolveDropTarget(draggedThreadKey, id);
         if (target === null) return false;
         return (
           planSidebarThreadDrop({
@@ -2400,7 +2410,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         );
       },
       {
-        items: sidebarListItems,
+        items: displayListItems,
         activationY: dragActivationY ?? null,
       },
     );
@@ -2409,10 +2419,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     if (projectFolders !== null) return;
     const activeKey = String(event.active.id);
     const activeSection = sectionByThreadKey.get(activeKey);
-    const target =
-      event.over === null
-        ? null
-        : resolveSidebarDropTarget(sidebarListItems, activeKey, String(event.over.id));
+    const target = event.over === null ? null : resolveDropTarget(activeKey, String(event.over.id));
     const activeThread = threadByKey.get(activeKey);
     if (activeSection === undefined || target === null || activeThread === undefined) return;
     const threadRef = scopeThreadRef(activeThread.environmentId, activeThread.id);
@@ -3699,7 +3706,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                 </Combobox>
               }
               onNewThread={handleNewThreadClick}
-              newThreadDisabled={projects.length === 0}
               newThreadShortcutLabel={newThreadShortcutLabel}
               newThreadInProjectShortcutLabel={newThreadInProjectShortcutLabel}
               showNewThreadInProjectHint={
@@ -3915,7 +3921,10 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                         scopeThreadRef(thread.environmentId, thread.id),
                       );
                       const isCard =
-                        section === "active" || section === "pinned" || section === "working";
+                        (!boringSidebarEnabled && compactRowLayout) ||
+                        section === "active" ||
+                        section === "pinned" ||
+                        section === "working";
                       const organizedChild =
                         pinnedProject || folderRow?.startsWith("thread-folder:");
                       const rowVariant =
@@ -4083,6 +4092,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                         items.push(renderThreadRow(threadByKey.get(item.key)!, item.section));
                         continue;
                       }
+                      if (item.marker === "active-placeholder") items.push(folderSection);
                       if (projectFolders !== null && item.marker === "active-placeholder") {
                         for (const folder of projectFolders) {
                           const folderRow = sidebarFolderRowId(folder.group.projectKey);
@@ -4208,7 +4218,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                           );
                           break;
                         case "active-placeholder":
-                          items.push(folderSection);
                           if (
                             from === null &&
                             (recentThreads.length > 0 ||
@@ -4272,7 +4281,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                           );
                           break;
                         case "settled-header":
-                          if (!boringSidebarEnabled && from === null) break;
                           items.push(
                             <SidebarSectionHeader
                               key="settled-shelf-header"

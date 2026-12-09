@@ -17,7 +17,6 @@ export interface SidebarThreadHeaderProps {
   hasProjects: boolean;
   projectScope: ReactNode;
   onNewThread: (event: ReactMouseEvent) => void;
-  newThreadDisabled: boolean;
   newThreadShortcutLabel: string | null | undefined;
   newThreadInProjectShortcutLabel: string | null | undefined;
   showNewThreadInProjectHint: boolean;
@@ -35,7 +34,6 @@ export function SidebarThreadHeader({
   hasProjects,
   projectScope,
   onNewThread,
-  newThreadDisabled,
   newThreadShortcutLabel,
   newThreadInProjectShortcutLabel,
   showNewThreadInProjectHint,
@@ -114,7 +112,6 @@ export function SidebarThreadHeader({
               newThreadLabel
             )
           }
-          disabled={newThreadDisabled}
           onClick={onNewThread}
         >
           <SquarePenIcon />
