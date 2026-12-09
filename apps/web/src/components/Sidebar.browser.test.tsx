@@ -320,6 +320,95 @@ function threadShell(projectId: ProjectId, index: number): EnvironmentThreadShel
   });
 }
 
+it("shows 30 recent threads from a long history and reveals the next 30 in place", async () => {
+  const parent = project("recents");
+  const threads = Array.from({ length: 100 }, (_, index) => {
+    const activityAt = new Date(Date.UTC(2026, 0, index + 1)).toISOString();
+    return {
+      ...threadShell(parent.id, index),
+      latestUserMessageAt: activityAt,
+      ...(index % 4 !== 0 && {
+        settledOverride: "settled" as const,
+        settledAt: "2026-05-01T00:00:00.000Z",
+      }),
+    };
+  });
+  vi.mocked(useProjects).mockReturnValue([parent]);
+  vi.mocked(useQuietThreadShells).mockReturnValue(threads);
+  vi.mocked(useThreadRouteTarget).mockReturnValue(null);
+  using _configs = vi
+    .spyOn(await import("../state/entities"), "useServerConfigs")
+    .mockReturnValue(
+      new Map([
+        [parent.environmentId, { environment: { capabilities: {} } } as EnvironmentServerConfig],
+      ]),
+    );
+  await using screen = await render(
+    <SidebarProvider>
+      <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+    </SidebarProvider>,
+  );
+  const recentRows = () =>
+    [...screen.container.querySelectorAll<HTMLElement>("[data-thread-item]")].map(
+      (row) => row.dataset.threadItem,
+    );
+  const newestKeys = (count: number) =>
+    threads
+      .slice(-count)
+      .reverse()
+      .map((thread) => scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id)));
+  expect(recentRows()).toEqual(newestKeys(30));
+  const firstRow = screen.container.querySelector("[data-thread-item]");
+  await screen.getByRole("button", { name: "Show 30 more", exact: true }).click();
+  expect(recentRows()).toEqual(newestKeys(60));
+  expect(screen.container.querySelector("[data-thread-item]")).toBe(firstRow);
+});
+
+it("keeps a snoozed thread out of Recents until its wake time", async () => {
+  const parent = project("snoozed-recents");
+  const now = "2026-12-09T00:00:00.000Z";
+  using _timers = fakeTimers({ now: new Date(now) });
+  const newest = {
+    ...threadShell(parent.id, 1),
+    latestUserMessageAt: "2026-12-08T00:00:00.000Z",
+  };
+  const snoozed = {
+    ...threadShell(parent.id, 2),
+    latestUserMessageAt: "2026-12-07T00:00:00.000Z",
+    updatedAt: now,
+    snoozedAt: now,
+    snoozedUntil: "2026-12-09T00:00:05.000Z",
+  };
+  vi.mocked(useProjects).mockReturnValue([parent]);
+  vi.mocked(useQuietThreadShells).mockReturnValue([newest, snoozed]);
+  vi.mocked(useThreadRouteTarget).mockReturnValue(null);
+  using _configs = vi
+    .spyOn(await import("../state/entities"), "useServerConfigs")
+    .mockReturnValue(
+      new Map([
+        [parent.environmentId, { environment: { capabilities: {} } } as EnvironmentServerConfig],
+      ]),
+    );
+  await using screen = await render(
+    <SidebarProvider>
+      <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+    </SidebarProvider>,
+  );
+  const snoozedSection = screen.getByTestId("sidebar-snoozed-shelf-toggle");
+  const snoozedRow = screen.getByRole("button", { name: /Thread 2/ });
+  await expect.element(snoozedSection).toHaveAttribute("aria-expanded", "false");
+  await expect.element(snoozedRow).not.toBeInTheDocument();
+  const toggle = snoozedSection.element() as HTMLElement;
+  await act(() => toggle.click());
+  await expect.element(snoozedRow).toBeInTheDocument();
+  await act(() => toggle.click());
+  await expect.element(snoozedRow).not.toBeInTheDocument();
+  await act(() => vi.advanceTimersByTime(5000));
+  await expect.element(snoozedSection).not.toBeInTheDocument();
+  await expect.element(snoozedRow).toBeInTheDocument();
+  expect(screen.container.querySelector("[data-thread-item]")?.textContent).toContain(newest.title);
+});
+
 it("keeps Recents flat when dragging an active row across a settled row", async () => {
   await using _viewport = await useDesktopViewport();
   using stack = new DisposableStack();
@@ -1085,8 +1174,8 @@ describe("sidebar selection menu", () => {
   });
 });
 
-describe("sidebar settled pagination", () => {
-  it("keeps the viewport in place when showing more settled threads", async () => {
+describe("sidebar Recents pagination", () => {
+  it("keeps the viewport in place while loading older threads", async () => {
     using stack = new DisposableStack();
     const style = document.createElement("style");
     style.textContent = appCss;
@@ -1152,7 +1241,7 @@ describe("sidebar settled pagination", () => {
         <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
       </SidebarProvider>,
     );
-    const more = screen.getByRole("button", { name: "Show 25 more", exact: true });
+    const more = screen.getByRole("button", { name: "Show 30 more", exact: true });
     await expect.element(more).toBeInTheDocument();
     const moreButton = more.element() as HTMLButtonElement;
     const viewport = moreButton.closest<HTMLElement>('[data-slot="scroll-area-viewport"]')!;
@@ -1176,26 +1265,25 @@ describe("sidebar settled pagination", () => {
   });
 
   it("retries a failed page without revealing another one", async () => {
-    // Threads below `loaded` are listed; a page past them fails while `failing` is set.
-    let loaded = 0;
-    let failing = false;
+    // Simulate the older-thread stream after an initial page request fails.
+    let loaded = 30;
+    const total = 70;
     const originalShelf = vi.mocked(shelfHooks.useOlderSettledShelf).getMockImplementation()!;
     using _shelf = vi.spyOn(shelfHooks, "useOlderSettledShelf").mockImplementation((input) => {
       const [, setVersion] = useState(0);
-      if (!failing) loaded = Math.max(loaded, input.visibleCount);
       return {
         ...originalShelf(input),
-        isListed: (thread) => Number(thread.id.split("-")[1]) < loaded,
+        unloadedCount: () => total - loaded,
         failed: input.visibleCount > loaded,
         retry: () => {
           if (input.visibleCount <= loaded) return;
-          failing = false;
+          loaded = input.visibleCount;
           setVersion((version) => version + 1);
         },
       };
     });
     const activeProject = project("active");
-    const threads = Array.from({ length: 70 }, (_, index) =>
+    const threads = Array.from({ length: total }, (_, index) =>
       makeThreadFixture({
         environmentId: activeProject.environmentId,
         projectId: activeProject.id,
@@ -1206,7 +1294,7 @@ describe("sidebar settled pagination", () => {
       }),
     );
     vi.mocked(useProjects).mockReturnValue([activeProject]);
-    vi.mocked(useQuietThreadShells).mockReturnValue(threads);
+    vi.mocked(useQuietThreadShells).mockImplementation(() => threads.slice(0, loaded));
     vi.mocked(useServerConfigs).mockReturnValue(
       new Map([
         [
@@ -1232,15 +1320,14 @@ describe("sidebar settled pagination", () => {
     const moreButton = screen.getByRole("button", { name: /^Show \d+ more$/ });
 
     await expect.element(moreButton).toBeInTheDocument();
-    expect(settledRows()).toBe(10);
+    expect(settledRows()).toBe(30);
 
-    failing = true;
     await act(() => (moreButton.element() as HTMLButtonElement).click());
     await expect.element(retryButton).toBeInTheDocument();
-    expect(settledRows()).toBe(10);
+    expect(settledRows()).toBe(30);
     await act(() => (retryButton.element() as HTMLButtonElement).click());
     await expect.element(moreButton).toBeInTheDocument();
-    expect(settledRows()).toBe(35);
+    expect(settledRows()).toBe(60);
   });
 });
 

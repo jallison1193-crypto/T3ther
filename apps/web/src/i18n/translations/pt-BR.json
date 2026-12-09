@@ -8113,6 +8113,8 @@
   "90ed733a01d81862": ["Nenhuma thread ativa em ", ["project"]],
   "88ebc386a522f422": "Ainda não há threads nestes projetos",
   "cbe7b2d6bc34a814": ["Ainda não há threads em ", ["project"]],
+  "3fa8f2db539948b2": "Carregando",
+  "b655b62eded46c1a": "Não foi possível carregar threads mais antigas. Tentar novamente",
   "9d9449dceadb1b2c": [
     [
       "count",
@@ -8129,8 +8131,6 @@
   "abfca5724188e907": "Trabalhando",
   "738ac7479292dfc6": "Adiadas",
   "663f4b255cfd45d7": "Concluídas",
-  "3fa8f2db539948b2": "Carregando",
-  "b655b62eded46c1a": "Não foi possível carregar threads mais antigas. Tentar novamente",
   "08ff4b5e32bc46b8": "Nenhum projeto correspondente.",
   "6392f9e0f61ae70c": "Nenhum projeto ainda",
   "19df05d390e2c3ae": "Mostrar todos os projetos",
@@ -13725,9 +13725,17 @@
   "6e72b92e66f4b7a5": "Coordenador",
   "d1def024f139f121": "Pronto para revisão",
   "26ea1bc60a71e117": "Aguardando você",
-  "5d3f3a28f69cdfe2": "{count, plural, one {{count} precisa de você} other {{count} precisam de você}}",
-  "25fd5afa494438d2": "{count, plural, one {{count} com falha} other {{count} com falha}}",
-  "5eef5337721fcece": "{count, plural, one {{count} concluída} other {{count} concluídas}}",
+  "eb61a3b5f74c6a29": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " precisa da sua atenção"],
+        "other": [["count"], " precisam da sua atenção"]
+      }
+    ]
+  ],
+  "82c284fcc8b3ffcb": ["Concluídos: ", ["count"]],
   "436ee85c9ab61bb5": "Enquanto você esteve fora:",
   "dd2298682a429b05": "Marcar tudo como visto",
   "ec24b4112fa6fdd5": [

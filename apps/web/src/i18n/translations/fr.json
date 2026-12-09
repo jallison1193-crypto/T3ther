@@ -8168,6 +8168,8 @@
   "90ed733a01d81862": ["Aucun fil actif dans ", ["project"]],
   "88ebc386a522f422": "Pas encore de fil dans ces projets",
   "cbe7b2d6bc34a814": ["Pas encore de fil dans ", ["project"]],
+  "3fa8f2db539948b2": "Chargement",
+  "b655b62eded46c1a": "Impossible de charger les fils plus anciens. Réessayer",
   "9d9449dceadb1b2c": [
     [
       "count",
@@ -8184,8 +8186,6 @@
   "abfca5724188e907": "En cours",
   "738ac7479292dfc6": "Reportés",
   "663f4b255cfd45d7": "Clos",
-  "3fa8f2db539948b2": "Chargement",
-  "b655b62eded46c1a": "Impossible de charger les fils plus anciens. Réessayer",
   "08ff4b5e32bc46b8": "Aucun projet correspondant.",
   "6392f9e0f61ae70c": "Pas encore de projet",
   "19df05d390e2c3ae": "Afficher tous les projets",
@@ -13767,9 +13767,17 @@
   "6e72b92e66f4b7a5": "Coordinateur",
   "d1def024f139f121": "Prête pour la revue",
   "26ea1bc60a71e117": "En attente de votre action",
-  "5d3f3a28f69cdfe2": "{count, plural, one {{count} a besoin de vous} other {{count} ont besoin de vous}}",
-  "25fd5afa494438d2": "{count, plural, one {{count} en échec} other {{count} en échec}}",
-  "5eef5337721fcece": "{count, plural, one {{count} terminé} other {{count} terminés}}",
+  "eb61a3b5f74c6a29": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " requiert votre attention"],
+        "other": [["count"], " requièrent votre attention"]
+      }
+    ]
+  ],
+  "82c284fcc8b3ffcb": ["Terminés : ", ["count"]],
   "436ee85c9ab61bb5": "En votre absence :",
   "dd2298682a429b05": "Tout marquer comme vu",
   "ec24b4112fa6fdd5": [

@@ -8899,6 +8899,8 @@
   "90ed733a01d81862": ["Brak aktywnych wątków w ", ["project"]],
   "88ebc386a522f422": "Nie ma jeszcze wątków w tych projektach",
   "cbe7b2d6bc34a814": ["Nie ma jeszcze wątków w ", ["project"]],
+  "3fa8f2db539948b2": "Wczytywanie",
+  "b655b62eded46c1a": "Nie udało się wczytać starszych wątków. Ponów",
   "9d9449dceadb1b2c": [
     [
       "count",
@@ -8917,8 +8919,6 @@
   "abfca5724188e907": "Pracujące",
   "738ac7479292dfc6": "Uśpione",
   "663f4b255cfd45d7": "Dokończone",
-  "3fa8f2db539948b2": "Wczytywanie",
-  "b655b62eded46c1a": "Nie udało się wczytać starszych wątków. Ponów",
   "08ff4b5e32bc46b8": "Brak pasujących projektów.",
   "6392f9e0f61ae70c": "Nie ma jeszcze projektów",
   "19df05d390e2c3ae": "Pokaż wszystkie projekty",
@@ -14807,9 +14807,18 @@
   "6e72b92e66f4b7a5": "Koordynator",
   "d1def024f139f121": "Gotowy do przeglądu",
   "26ea1bc60a71e117": "Czeka na Ciebie",
-  "5d3f3a28f69cdfe2": "{count, plural, one {{count} potrzebuje Ciebie} few {{count} potrzebują Ciebie} many {{count} potrzebuje Ciebie} other {{count} potrzebuje Ciebie}}",
-  "25fd5afa494438d2": "{count, plural, one {{count} nie powiódł się} few {{count} nie powiodły się} many {{count} nie powiodło się} other {{count} nie powiodło się}}",
-  "5eef5337721fcece": "{count, plural, one {{count} ukończony} few {{count} ukończone} many {{count} ukończonych} other {{count} ukończonych}}",
+  "eb61a3b5f74c6a29": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " wymaga uwagi"],
+        "other": [["count"], " wymaga uwagi"],
+        "few": [["count"], " wymagają uwagi"]
+      }
+    ]
+  ],
+  "82c284fcc8b3ffcb": ["Ukończone: ", ["count"]],
   "436ee85c9ab61bb5": "Od Twojej ostatniej wizyty:",
   "dd2298682a429b05": "Oznacz wszystko jako zobaczone",
   "ec24b4112fa6fdd5": [

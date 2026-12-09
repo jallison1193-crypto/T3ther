@@ -8063,6 +8063,8 @@
   "90ed733a01d81862": ["Inga aktiva trådar i ", ["project"]],
   "88ebc386a522f422": "Inga trådar i de här projekten än",
   "cbe7b2d6bc34a814": ["Inga trådar i ", ["project"], " än"],
+  "3fa8f2db539948b2": "Läser in",
+  "b655b62eded46c1a": "Kunde inte läsa in äldre trådar. Försök igen",
   "9d9449dceadb1b2c": [
     [
       "count",
@@ -8079,8 +8081,6 @@
   "abfca5724188e907": "Arbetar",
   "738ac7479292dfc6": "Snoozade",
   "663f4b255cfd45d7": "Klara",
-  "3fa8f2db539948b2": "Läser in",
-  "b655b62eded46c1a": "Kunde inte läsa in äldre trådar. Försök igen",
   "08ff4b5e32bc46b8": "Inga matchande projekt.",
   "6392f9e0f61ae70c": "Inga projekt än",
   "19df05d390e2c3ae": "Visa alla projekt",
@@ -13631,9 +13631,17 @@
   "6e72b92e66f4b7a5": "Koordinator",
   "d1def024f139f121": "Redo för granskning",
   "26ea1bc60a71e117": "Väntar på dig",
-  "5d3f3a28f69cdfe2": "{count, plural, one {{count} behöver dig} other {{count} behöver dig}}",
-  "25fd5afa494438d2": "{count, plural, one {{count} misslyckades} other {{count} misslyckades}}",
-  "5eef5337721fcece": "{count, plural, one {{count} slutförd} other {{count} slutförda}}",
+  "eb61a3b5f74c6a29": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " behöver dig"],
+        "other": [["count"], " behöver dig"]
+      }
+    ]
+  ],
+  "82c284fcc8b3ffcb": ["Slutförda: ", ["count"]],
   "436ee85c9ab61bb5": "Medan du var borta:",
   "dd2298682a429b05": "Markera alla som sedda",
   "ec24b4112fa6fdd5": [
