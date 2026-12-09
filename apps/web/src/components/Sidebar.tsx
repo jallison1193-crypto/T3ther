@@ -4092,7 +4092,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                         items.push(renderThreadRow(threadByKey.get(item.key)!, item.section));
                         continue;
                       }
-                      if (item.marker === "active-placeholder") items.push(folderSection);
                       if (projectFolders !== null && item.marker === "active-placeholder") {
                         for (const folder of projectFolders) {
                           const folderRow = sidebarFolderRowId(folder.group.projectKey);
@@ -4218,6 +4217,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                           );
                           break;
                         case "active-placeholder":
+                          items.push(folderSection);
                           if (
                             from === null &&
                             (recentThreads.length > 0 ||

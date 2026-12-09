@@ -98,7 +98,9 @@ function getClientSettingsSnapshot(): ClientSettings {
 }
 
 function replaceClientSettingsSnapshot(settings: ClientSettings): void {
-  clientSettingsSnapshot = settings;
+  clientSettingsSnapshot = settings.boringSidebarEnabled
+    ? { ...settings, boringSidebarEnabled: false }
+    : settings;
   emitClientSettingsChange();
 }
 

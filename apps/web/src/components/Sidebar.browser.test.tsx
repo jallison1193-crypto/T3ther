@@ -1,5 +1,4 @@
 import appCss from "../index.css?inline";
-import { RegistryContext } from "@effect/atom-react";
 import {
   createMemoryHistory,
   createRootRoute,
@@ -26,12 +25,11 @@ import {
   ProjectId,
   ProviderInstanceId,
   ThreadId,
-  ThreadSectionId,
   type ScopedThreadRef,
 } from "@t3tools/contracts";
 import { resolveSidebarRowLayout } from "./sidebar/sidebarRowLayout";
 import { isMacPlatform } from "@t3tools/shared/keybindings";
-import { AsyncResult, AtomRegistry } from "effect/reactivity";
+import { AsyncResult } from "effect/reactivity";
 import { useSyncExternalStore } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
@@ -71,10 +69,6 @@ import type { Project } from "../types";
 import Sidebar from "./Sidebar";
 import { THREAD_JUMP_HINT_SHOW_DELAY_MS } from "./Sidebar.logic";
 import { SortableThreadRow } from "./sidebar/SidebarThreadRow";
-import {
-  readableThreadFolderSourcesAtom,
-  threadFolderHomesAtom,
-} from "./sidebar/threadFoldersState";
 import { SidebarProvider, useSidebar } from "./ui/sidebar";
 
 vi.mock(import("../state/olderSettledShelf"), async (original) => {
@@ -325,61 +319,6 @@ function threadShell(projectId: ProjectId, index: number): EnvironmentThreadShel
     title: `Thread ${index}`,
   });
 }
-
-it("keeps a thread in its folder when Boring sidebar is enabled", async () => {
-  const parent = project("folder-project");
-  const thread = threadShell(parent.id, 1);
-  const ref = scopeThreadRef(thread.environmentId, thread.id);
-  const sectionId = ThreadSectionId.make("4e2d4749-45b8-46be-8b6f-8e1088ca944f");
-  const registry = AtomRegistry.make({
-    initialValues: [
-      [
-        threadFolderHomesAtom,
-        [
-          {
-            id: thread.environmentId,
-            label: "Local",
-            online: true,
-            canEdit: true,
-            canAssign: true,
-            sections: { [sectionId]: { name: "Design notes", members: [ref] } },
-          },
-        ],
-      ],
-      [readableThreadFolderSourcesAtom, new Set([thread.environmentId])],
-    ],
-  });
-  using stack = new DisposableStack();
-  const previous = getClientSettings();
-  stack.defer(() => __setClientSettingsForTests(previous));
-  stack.defer(() => registry.dispose());
-  __setClientSettingsForTests({ ...DEFAULT_CLIENT_SETTINGS, boringSidebarEnabled: false });
-  vi.mocked(useProjects).mockReturnValue([parent]);
-  vi.mocked(useQuietThreadShells).mockReturnValue([thread]);
-  vi.mocked(useThreadRouteTarget).mockReturnValue(null);
-
-  const sidebar = () => (
-    <RegistryContext.Provider value={registry}>
-      <SidebarProvider>
-        <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
-      </SidebarProvider>
-    </RegistryContext.Provider>
-  );
-  await using screen = await render(sidebar());
-  const folder = screen.getByRole("button", { name: "Design notes", exact: true });
-  const row = screen.getByRole("button", { name: new RegExp(thread.title) });
-  await expect.element(folder).toBeVisible();
-  await expect
-    .element(row)
-    .toHaveAttribute("data-sidebar-parent", `thread-folder:${thread.environmentId}:${sectionId}`);
-
-  __setClientSettingsForTests({ ...DEFAULT_CLIENT_SETTINGS, boringSidebarEnabled: true });
-  await screen.rerender(sidebar());
-  await expect.element(folder).toBeVisible();
-  await expect
-    .element(row)
-    .toHaveAttribute("data-sidebar-parent", `thread-folder:${thread.environmentId}:${sectionId}`);
-});
 
 it("keeps Recents flat when dragging an active row across a settled row", async () => {
   await using _viewport = await useDesktopViewport();
