@@ -1,7 +1,15 @@
 import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { Link } from "@tanstack/react-router";
 import { part, plural, T, useGT } from "gt-react";
-import { FolderKanbanIcon, FolderPlusIcon, PinIcon, PinOffIcon } from "lucide-react";
+import {
+  ArchiveIcon,
+  ArchiveRestoreIcon,
+  ChevronRightIcon,
+  FolderKanbanIcon,
+  FolderPlusIcon,
+  PinIcon,
+  PinOffIcon,
+} from "lucide-react";
 
 import { openCommandPalette } from "~/commandPaletteBus";
 import { isElectron } from "~/env";
@@ -12,6 +20,7 @@ import { ProjectFavicon } from "../ProjectFavicon";
 import { RelativeTime } from "../RelativeTime";
 import { useSidebarModeTabs } from "../sidebar/useSidebarModeTabs";
 import { Button } from "../ui/button";
+import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../ui/collapsible";
 import {
   Empty,
   EmptyContent,
@@ -88,12 +97,18 @@ function ProjectCardStatus({
 export function ProjectsPage() {
   const gt = useGT();
   const threads = useQuietThreadShells();
-  const { canPinProjectGroup, setProjectGroupPinned } = useProjectPin();
+  const { canPinProjectGroup, setProjectGroupPinned, setProjectGroupArchived } = useProjectPin();
   const { projectGroups, getServerSettings } = useSidebarModeTabs();
   const entries = buildProjectsSpaceEntries({
     projectGroups,
     threads,
     getServerSettings,
+  });
+  const archivedEntries = buildProjectsSpaceEntries({
+    projectGroups,
+    threads,
+    getServerSettings,
+    archived: true,
   });
 
   const threadsByKey = new Map(
@@ -136,7 +151,7 @@ export function ProjectsPage() {
               ) : null}
             </div>
 
-            {entries.length === 0 ? (
+            {entries.length === 0 && archivedEntries.length === 0 ? (
               <Empty className="flex-1">
                 <EmptyHeader>
                   <EmptyMedia variant="icon">
@@ -176,11 +191,42 @@ export function ProjectsPage() {
                                 ? () => setProjectGroupPinned(entry.group, !group.pinned)
                                 : undefined
                             }
+                            onToggleArchive={
+                              canPinProjectGroup(entry.group)
+                                ? () => setProjectGroupArchived(entry.group, true)
+                                : undefined
+                            }
                           />
                         ))}
                       </div>
                     </section>
                   ))}
+                {archivedEntries.length > 0 ? (
+                  <Collapsible>
+                    <CollapsibleTrigger className="group flex items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-foreground">
+                      <ChevronRightIcon className="size-3.5 transition-transform group-data-panel-open:rotate-90 motion-reduce:transition-none" />
+                      <span>{gt`Archived`}</span>
+                      <span className="tabular-nums">{archivedEntries.length}</span>
+                    </CollapsibleTrigger>
+                    <CollapsiblePanel animate={false}>
+                      <div className="grid grid-cols-1 gap-3 pt-2.5 sm:grid-cols-2">
+                        {archivedEntries.map((entry) => (
+                          <ProjectCard
+                            key={entry.group.projectKey}
+                            entry={entry}
+                            pinned={false}
+                            archived
+                            onToggleArchive={
+                              canPinProjectGroup(entry.group)
+                                ? () => setProjectGroupArchived(entry.group, false)
+                                : undefined
+                            }
+                          />
+                        ))}
+                      </div>
+                    </CollapsiblePanel>
+                  </Collapsible>
+                ) : null}
               </div>
             )}
           </WorkspacePageContainer>
@@ -193,13 +239,20 @@ export function ProjectsPage() {
 function ProjectCard({
   entry,
   pinned,
+  archived = false,
   onTogglePin,
+  onToggleArchive,
 }: {
   readonly entry: ProjectsSpaceEntry<SidebarProjectSnapshot>;
   readonly pinned: boolean;
-  readonly onTogglePin: (() => Promise<void>) | undefined;
+  readonly archived?: boolean;
+  readonly onTogglePin?: (() => Promise<void>) | undefined;
+  readonly onToggleArchive: (() => Promise<void>) | undefined;
 }) {
   const gt = useGT();
+  const archiveLabel = archived
+    ? gt`Unarchive ${{ project: entry.group.displayName }}`
+    : gt`Archive ${{ project: entry.group.displayName }}`;
   const pinLabel = pinned
     ? gt`Unpin ${{ project: entry.group.displayName }}`
     : gt`Pin ${{ project: entry.group.displayName }}`;
@@ -216,7 +269,7 @@ function ProjectCard({
           monogramTitle={entry.group.displayName}
           className="size-7 shrink-0"
         />
-        <div className="min-w-0 flex-1 space-y-1 pr-8">
+        <div className="min-w-0 flex-1 space-y-1 pr-16">
           <div className="truncate text-sm font-medium text-foreground">
             {entry.group.displayName}
           </div>
@@ -241,17 +294,30 @@ function ProjectCard({
           </div>
         </div>
       </Link>
-      {onTogglePin ? (
-        <div className="absolute right-2.5 top-2.5">
-          <Button
-            variant="ghost-muted"
-            size="icon-sm"
-            aria-label={pinLabel}
-            title={pinLabel}
-            onClick={() => void onTogglePin()}
-          >
-            {pinned ? <PinOffIcon /> : <PinIcon />}
-          </Button>
+      {onTogglePin || onToggleArchive ? (
+        <div className="absolute right-2.5 top-2.5 flex items-center gap-0.5">
+          {onTogglePin ? (
+            <Button
+              variant="ghost-muted"
+              size="icon-sm"
+              aria-label={pinLabel}
+              title={pinLabel}
+              onClick={() => void onTogglePin()}
+            >
+              {pinned ? <PinOffIcon /> : <PinIcon />}
+            </Button>
+          ) : null}
+          {onToggleArchive ? (
+            <Button
+              variant="ghost-muted"
+              size="icon-sm"
+              aria-label={archiveLabel}
+              title={archiveLabel}
+              onClick={() => void onToggleArchive()}
+            >
+              {archived ? <ArchiveRestoreIcon /> : <ArchiveIcon />}
+            </Button>
+          ) : null}
         </div>
       ) : null}
     </div>

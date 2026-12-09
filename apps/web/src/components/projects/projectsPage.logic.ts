@@ -59,6 +59,8 @@ export function buildProjectsSpaceEntries<
   readonly projectGroups: ReadonlyArray<TGroup>;
   readonly threads: ReadonlyArray<TThread>;
   readonly getServerSettings: BotSettingsLookup;
+  /** Lists archived projects instead of open ones. */
+  readonly archived?: boolean;
 }): ReadonlyArray<ProjectsSpaceEntry<TGroup>> {
   const listedThreadsByMember = new Map<string, TThread[]>();
   for (const thread of input.threads) {
@@ -72,7 +74,7 @@ export function buildProjectsSpaceEntries<
 
   const entries: Array<ProjectsSpaceEntry<TGroup> & { readonly sortMs: number }> = [];
   for (const group of input.projectGroups) {
-    if (group.archived) continue;
+    if ((group.archived === true) !== (input.archived === true)) continue;
     if (isScratchProjectGroup(group)) continue;
     if (isBotProjectGroup(group, input.getServerSettings)) continue;
 

@@ -172,6 +172,37 @@ describe("ProjectsPage", () => {
     );
   });
 
+  it("keeps archived projects in a collapsed Archived section", async () => {
+    mocks.serverConfigs = new Map();
+    mocks.threads = [];
+    mocks.projectGroups = [
+      makeGroupSnapshot({ projectKey: "repo-open", title: "Open", id: ProjectId.make("open") }),
+      {
+        ...makeGroupSnapshot({
+          projectKey: "repo-done",
+          title: "Done",
+          id: ProjectId.make("done"),
+        }),
+        archived: true,
+      },
+    ];
+
+    await page.viewport(1280, 800);
+    await using screen = await render(
+      <SidebarProvider>
+        <ProjectsPage />
+      </SidebarProvider>,
+      { router: "/projects" },
+    );
+
+    await expect.element(screen.getByRole("link", { name: /Open/ })).toBeVisible();
+    await expect.element(screen.getByRole("link", { name: /Done/ })).not.toBeInTheDocument();
+    const trigger = screen.getByRole("button", { name: /Archived/ });
+    await expect.element(trigger).toHaveTextContent("Archived1");
+    await trigger.click();
+    await expect.element(screen.getByRole("link", { name: /Done/ })).toBeVisible();
+  });
+
   it("shows an empty state with Add project action and fits narrow viewports", async () => {
     mocks.serverConfigs = new Map();
     mocks.projectGroups = [];

@@ -176,4 +176,28 @@ describe("buildProjectsSpaceEntries", () => {
       },
     ]);
   });
+
+  it("lists only archived projects when asked for the archived section", () => {
+    const local = EnvironmentId.make("environment-local");
+    const entries = buildProjectsSpaceEntries({
+      projectGroups: [
+        makeGroup({
+          projectKey: "open",
+          displayName: "Open",
+          memberProjects: [{ environmentId: local, id: ProjectId.make("open") }],
+        }),
+        makeGroup({
+          projectKey: "done",
+          displayName: "Done",
+          archived: true,
+          memberProjects: [{ environmentId: local, id: ProjectId.make("done") }],
+        }),
+      ],
+      threads: [],
+      getServerSettings: () => undefined,
+      archived: true,
+    });
+
+    expect(entries.map((entry) => entry.group.projectKey)).toEqual(["done"]);
+  });
 });

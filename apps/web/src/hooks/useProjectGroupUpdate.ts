@@ -103,7 +103,7 @@ export function useProjectGroupUpdate() {
   return { updateProjectGroup, canOrganizeProjectGroup };
 }
 
-/** Pin state for a project group, shared by every list that can pin or unpin a project. */
+/** Pin and archive state for a project group, shared by every list that can change them. */
 export function useProjectPin() {
   const { updateProjectGroup, canOrganizeProjectGroup } = useProjectGroupUpdate();
   const unpinThread = useOrchestrationCommand(threadEnvironment.unpin, { reportFailure: false });
@@ -144,9 +144,17 @@ export function useProjectPin() {
       }
     }
   };
+  const setProjectGroupArchived = async (group: PinnableGroup, archived: boolean) => {
+    await updateProjectGroup(
+      group.memberProjects,
+      { archived },
+      archived ? m(msg("Failed to archive project")) : m(msg("Failed to unarchive project")),
+    );
+  };
   return {
     canPinProjectGroup,
     setProjectGroupPinned,
+    setProjectGroupArchived,
     toggleProjectGroupPin: (group: PinnableGroup) => setProjectGroupPinned(group, !group.pinned),
   };
 }
