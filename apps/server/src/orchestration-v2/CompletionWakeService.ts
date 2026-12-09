@@ -505,11 +505,12 @@ const make = Effect.gen(function* () {
     if (
       notify === undefined ||
       notify.thread.deletedAt !== null ||
-      notify.thread.archivedAt !== null ||
       (projectId !== undefined && notify.thread.projectId !== projectId)
     ) {
       return recordRun();
     }
+    // Held, not lost: the run stays undelivered until the coordinator is unarchived.
+    if (notify.thread.archivedAt !== null) return false;
 
     const key = deliveredKeyFor(input.tether.childThreadId, coordinatorId, runId);
     if (deliveredKeys.has(key)) {
@@ -896,6 +897,11 @@ const make = Effect.gen(function* () {
             deliveredKeys.delete(key);
           }
         }
+        return;
+      }
+
+      if (event.type === "thread.unarchived") {
+        yield* recoverCoordinatorTethers();
         return;
       }
 

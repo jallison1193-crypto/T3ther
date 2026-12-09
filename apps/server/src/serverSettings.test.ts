@@ -3531,6 +3531,37 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
       assert.isFalse(settings.sidebarAutoSettleOnMerge);
     }).pipe(Effect.provide(layerServerSettings())),
   );
+
+  it.effect(
+    "reads auto-settle as off however it is stored, and leaves the stored value alone",
+    () =>
+      Effect.gen(function* () {
+        const serverConfig = yield* ServerConfig.ServerConfig;
+        const fileSystem = yield* FileSystem.FileSystem;
+        const serverSettings = yield* ServerSettingsModule.ServerSettingsService;
+        const stored = JSON.stringify({
+          sidebarAutoSettleOnMerge: true,
+          sidebarAutoSettleAfterDays: 3,
+          projectSettingsOverrides: {
+            "project-1": {
+              sidebarAutoSettleOnMerge: true,
+              sidebarAutoSettleAfterDays: 2,
+              sidebarAutoSettleKeepPullRequests: true,
+            },
+          },
+        });
+        yield* fileSystem.writeFileString(serverConfig.settingsPath, stored);
+
+        const settings = yield* serverSettings.getSettings;
+        assert.isFalse(settings.sidebarAutoSettleOnMerge);
+        assert.isNull(settings.sidebarAutoSettleAfterDays);
+        const override = settings.projectSettingsOverrides[ProjectId.make("project-1")];
+        assert.isUndefined(override?.sidebarAutoSettleOnMerge);
+        assert.isUndefined(override?.sidebarAutoSettleAfterDays);
+        assert.isUndefined(override?.sidebarAutoSettleKeepPullRequests);
+        assert.equal(yield* fileSystem.readFileString(serverConfig.settingsPath), stored);
+      }).pipe(Effect.provide(layerServerSettings())),
+  );
 });
 
 it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))(

@@ -262,6 +262,29 @@ export function applyProviderInstanceMutation(
   return { ...settings, providerInstances, projectSettingsOverrides };
 }
 
+/**
+ * Fork: Archive is the "done" action, so automatic settling is off whatever is stored, globally and
+ * per project. Stored values stay on disk and come back if this is removed.
+ */
+function withoutAutoSettle(settings: ServerSettings): ServerSettings {
+  const projectSettingsOverrides = { ...settings.projectSettingsOverrides };
+  for (const [projectId, entry] of Object.entries(settings.projectSettingsOverrides)) {
+    const {
+      sidebarAutoSettleOnMerge: _onMerge,
+      sidebarAutoSettleAfterDays: _afterDays,
+      sidebarAutoSettleKeepPullRequests: _keepPullRequests,
+      ...rest
+    } = entry;
+    projectSettingsOverrides[ProjectId.make(projectId)] = rest;
+  }
+  return {
+    ...settings,
+    sidebarAutoSettleOnMerge: false,
+    sidebarAutoSettleAfterDays: null,
+    projectSettingsOverrides,
+  };
+}
+
 /** `settings` with one server in a project's overrides set, or removed with `null`; the rest is kept. */
 function setProjectMcpServer(
   settings: ServerSettings,
@@ -1147,7 +1170,7 @@ const make = Effect.gen(function* () {
   // Locks are laid over every settings value that leaves this service, never persisted.
   const toEffective = (settings: ServerSettings) =>
     resolveTextGenerationProvider(
-      managedProviders.applyLimits(managed.applyLocks(settings)),
+      managedProviders.applyLimits(managed.applyLocks(withoutAutoSettle(settings))),
       managedProviders.isDriverAllowed,
     );
   const writeSemaphore = yield* Semaphore.make(1);

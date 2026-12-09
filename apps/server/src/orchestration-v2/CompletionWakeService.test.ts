@@ -139,6 +139,16 @@ function makeRunUpdatedEvent(
   };
 }
 
+function makeThreadUnarchivedEvent(threadId: ThreadId, sequence = 1): OrchestrationV2DomainEvent {
+  return {
+    id: EventId.make(`event:thread-unarchived:${sequence}`),
+    threadId,
+    occurredAt: NOW,
+    type: "thread.unarchived",
+    payload: makeThread(threadId),
+  };
+}
+
 function makeThreadDeletedEvent(threadId: ThreadId, sequence = 1): OrchestrationV2DomainEvent {
   return {
     id: EventId.make(`event:thread-deleted:${sequence}`),
@@ -326,7 +336,7 @@ describe("CompletionWakeService", () => {
   );
 
   it.effect.each(["missing", "archived", "self"] as const)(
-    "does not recover a run skipped for a %s coordinator",
+    "recovers a run skipped for a %s coordinator only when it was held, not lost",
     (reason) =>
       Effect.gen(function* () {
         const coordinatorId = ThreadId.make("thread:coordinator");
@@ -366,7 +376,11 @@ describe("CompletionWakeService", () => {
           coordinatorByProject: { [PROJECT_ID]: replacementId },
         });
         yield* after.runStartup;
-        assert.lengthOf(after.sent, 0, "the replacement coordinator receives no stale report");
+        assert.lengthOf(
+          after.sent,
+          reason === "archived" ? 1 : 0,
+          "only a report held for an archived coordinator reaches the replacement",
+        );
       }),
   );
 
@@ -1133,7 +1147,7 @@ describe("CompletionWakeService", () => {
   );
 
   it.effect(
-    "persistent coordinator tether follows coordinator changes and skips quietly when missing, archived, or self",
+    "persistent coordinator tether follows coordinator changes, holds reports while archived, and skips quietly when missing or self",
     () =>
       Effect.gen(function* () {
         const coord1 = ThreadId.make("thread:coord-old");
@@ -1198,7 +1212,7 @@ describe("CompletionWakeService", () => {
           assert.lengthOf(harness.sent, 2);
           assert.equal(harness.sent[1]?.threadId, coord2);
 
-          // Coordinator archived -> skips quietly, keeps tether
+          // Coordinator archived -> report is held, keeps tether
           harness.records.set(coord2, {
             thread: makeThread(coord2, { archivedAt: NOW }),
             runs: [],
@@ -1214,6 +1228,14 @@ describe("CompletionWakeService", () => {
           );
           assert.lengthOf(harness.sent, 2);
 
+          // Unarchiving the coordinator sends the held report once
+          harness.records.set(coord2, { thread: makeThread(coord2), runs: [] });
+          yield* service.handle(makeThreadUnarchivedEvent(coord2, 4));
+          assert.lengthOf(harness.sent, 3);
+          assert.equal(harness.sent[2]?.threadId, coord2);
+          yield* service.handle(makeThreadUnarchivedEvent(coord2, 5));
+          assert.lengthOf(harness.sent, 3);
+
           // No coordinator set -> skips quietly
           delete harness.coordinatorByProject[PROJECT_ID];
           const done4 = makeRun(run4, workerId, "completed", 4);
@@ -1222,7 +1244,7 @@ describe("CompletionWakeService", () => {
             runs: [done1, done2, done3, done4],
           });
           yield* service.handle(makeRunUpdatedEvent(workerId, done4, 5));
-          assert.lengthOf(harness.sent, 2);
+          assert.lengthOf(harness.sent, 3);
 
           // Worker itself becomes coordinator -> never wakes itself
           harness.coordinatorByProject[PROJECT_ID] = workerId;
@@ -1235,7 +1257,7 @@ describe("CompletionWakeService", () => {
           assert.isFalse(
             yield* service.isWakePending({ childThreadId: workerId, notifyThreadId: workerId }),
           );
-          assert.lengthOf(harness.sent, 2);
+          assert.lengthOf(harness.sent, 3);
         }).pipe(Effect.provide(harness.layer));
       }),
   );
