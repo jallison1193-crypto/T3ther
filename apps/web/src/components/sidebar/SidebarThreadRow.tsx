@@ -660,7 +660,9 @@ type SidebarThreadRowProps = {
   // "folder-multiline" adds the card's top and bottom line items under it.
   variant: "card" | "slim" | "folder" | "folder-multiline";
   layout: SidebarRowLayout;
+  compactStatus?: boolean;
   navigationParent?: string | undefined;
+  indent?: boolean;
   variantAction: SidebarSweepAction;
   settlementSupported: boolean;
   snoozeSupported: boolean;
@@ -1618,6 +1620,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       case "spacer":
         return <span className={sidebarRowItemFlexClassName(token, titleStretches)} />;
       case "time":
+        if (props.compactStatus && statusNode == null) return null;
         return (
           // Inline, the status shrinks last rather than spilling, and its icon matches the line's text.
           <span className="min-w-0 shrink-[0.01] truncate text-secondary-label text-xs tabular-nums [&_svg]:size-3.5">
@@ -1727,12 +1730,14 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
   // A growing title is hinted at one line: a card that has not painted yet can be one line short.
   // Summed in px at the 16px default, then set in rem so the card grows with the interface font
   // size like its contents do.
-  const cardHeight = `${sidebarCardHeightRem({
-    middleFolds,
-    bottomFolds,
-    titleLine,
-    reservesWrappedTitle: titleWraps && !titleGrows,
-  })}rem`;
+  const cardHeight = props.compactStatus
+    ? "1.875rem"
+    : `${sidebarCardHeightRem({
+        middleFolds,
+        bottomFolds,
+        titleLine,
+        reservesWrappedTitle: titleWraps && !titleGrows,
+      })}rem`;
   const shows = (id: SidebarRowItemId) => !props.layout.hidden.some((token) => token.id === id);
 
   if (variant !== "card") {
@@ -1746,6 +1751,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         className={cn(
           "list-none [content-visibility:auto] [contain-intrinsic-size:auto_--spacing(9)]",
           metaLine !== null && multiline && "[contain-intrinsic-size:auto_--spacing(13.5)]",
+          props.indent && "ms-5",
           sortable?.isDragging && "relative z-20",
         )}
       >
@@ -1987,7 +1993,9 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       // The hints are the rendered heights inside py-0.5. Revealing the open thread measures rows
       // that have not rendered yet, so a hint off by a pixel lands it a pixel short per row above.
       className={cn(
-        "list-none py-0.5 [content-visibility:auto]",
+        "list-none [content-visibility:auto]",
+        props.compactStatus ? "py-px" : "py-0.5",
+        props.indent && "ms-5",
         sortable?.isDragging && "relative z-20",
       )}
       style={{ ...sortableRootProps.style, containIntrinsicSize: `auto ${cardHeight}` }}
@@ -2021,7 +2029,8 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
             unstyled contents would overflow a fixed height onto the next card. */}
         <div
           className={cn(
-            "relative z-10 px-(--sidebar-row-content-inset) py-(--sidebar-content-inset)",
+            "relative z-10 px-(--sidebar-row-content-inset)",
+            props.compactStatus ? "py-1.25" : "py-(--sidebar-content-inset)",
             titleGrows ? "min-h-(--sidebar-card-height)" : "h-(--sidebar-card-height)",
           )}
           style={{ "--sidebar-card-height": cardHeight } as CSSProperties}
@@ -2056,7 +2065,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                 className={cn(
                   "group/sidebar-status-slot relative ml-auto flex h-5 shrink-0 items-stretch justify-end text-xs",
                   // Room for the time or status only when the slot shows one.
-                  statusInSlot && "min-w-8",
+                  statusInSlot && (!props.compactStatus || statusNode !== null) && "min-w-8",
                   props.sweepAction !== null && "hidden",
                   jumpHintLabel && JUMP_HINT_SLOT_CLASS_NAME,
                 )}
@@ -2072,7 +2081,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                 >
                   {statusInSlot && statusNode !== null ? (
                     statusNode
-                  ) : timeInStatusSlot ? (
+                  ) : timeInStatusSlot && !props.compactStatus ? (
                     <RelativeTimeLabel timestamp={resolveThreadActivityTimestamp(thread)} />
                   ) : null}
                 </span>

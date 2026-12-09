@@ -1,10 +1,4 @@
-import {
-  ArrowLeftIcon,
-  ArrowRightIcon,
-  ChartNoAxesColumnIcon,
-  PlugIcon,
-  SettingsIcon,
-} from "lucide-react";
+import { ArrowLeftIcon, ArrowRightIcon, ChartNoAxesColumnIcon, SettingsIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { T, useGT } from "gt-react";
 import { memo } from "react";
@@ -48,6 +42,7 @@ import { IssueGlyph } from "../issue/issuePresentation";
 import { isCodingChromeVisible } from "../chat/workModeChrome.logic";
 import { isSidebarUtilityPage, useNavigateToMainApp } from "./mainAppLocation";
 import { SidebarThreadUndoNotice } from "./SidebarThreadUndoNotice";
+import { SidebarModeToggle } from "./SidebarModeToggle";
 import { SidebarHostPressureWarning } from "./SidebarHostPressureWarning";
 import { SidebarProviderUpdatePill } from "./SidebarProviderUpdatePill";
 import { SidebarUpdateArchitectureWarning, SidebarUpdatePill } from "./SidebarUpdatePill";
@@ -109,6 +104,7 @@ export const SidebarChromeHeader = memo(function SidebarChromeHeader({
             </div>
           ) : null}
         </div>
+        <SidebarModeToggle />
       </div>
       <WorkModeIndicator />
     </>
@@ -308,11 +304,6 @@ export const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
     void navigate({ to: "/usage" });
   };
 
-  const handlePluginsClick = () => {
-    closeMobileSidebar();
-    void navigate({ to: "/settings/plugins" });
-  };
-
   const handleBackClick = () => {
     closeMobileSidebar();
     void navigateToMainApp();
@@ -328,7 +319,6 @@ export const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
         label={gt`Settings`}
         onClick={handleSettingsClick}
       />
-      <SidebarUtilityItem icon={<PlugIcon />} label={gt`Plugins`} onClick={handlePluginsClick} />
       {showCodingChrome && pullRequestsSupported ? (
         <SidebarUtilityItem
           icon={<PullRequestGlyph.pullRequest />}

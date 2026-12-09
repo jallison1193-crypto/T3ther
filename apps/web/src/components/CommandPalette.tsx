@@ -120,7 +120,6 @@ import {
   readThreadModeAndCoordinatorActions,
   useMoveThreadMode,
 } from "../hooks/useThreadActionMenu";
-import { useThreadActions } from "../hooks/useThreadActions";
 import { useOpenPanelPullRequestUrl } from "../hooks/useOpenPanelPullRequestUrl";
 import { copyThreadReference } from "../lib/copyThreadReference";
 import { moveDraftToProject } from "../lib/moveDraftToProject";
@@ -569,8 +568,7 @@ function OpenCommandPaletteDialog(props: {
     reportFailure: false,
   });
   const moveThreadMode = useMoveThreadMode();
-  const { pinThread } = useThreadActions();
-  const { makeCoordinatorThread } = useCoordinatorThreadActions(pinThread);
+  const { makeCoordinatorThread } = useCoordinatorThreadActions();
   const desktopLocalBootstraps = useDesktopLocalBootstraps();
   const primaryEnvironmentId = usePrimaryEnvironmentId();
   const settingsSearchItems = useCommandPaletteSettingsItems(deferredQuery.trim().length > 0);
@@ -1802,7 +1800,6 @@ function OpenCommandPaletteDialog(props: {
           await makeCoordinatorThread(
             scopeThreadRef(thread.environmentId, thread.id),
             thread.projectId,
-            thread.pinnedAt != null,
           );
         },
       });

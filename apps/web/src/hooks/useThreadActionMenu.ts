@@ -147,7 +147,7 @@ export function useThreadActionMenu(input: {
     markThreadUnread,
     turnThreadIntoProject,
   } = useThreadActions();
-  const { makeCoordinatorThread, removeCoordinatorThread } = useCoordinatorThreadActions(pinThread);
+  const { makeCoordinatorThread, removeCoordinatorThread } = useCoordinatorThreadActions();
   const regenerateThreadTitle = useOrchestrationCommand(threadEnvironment.regenerateTitle, {
     reportFailure: false,
   });
@@ -318,7 +318,7 @@ export function useThreadActionMenu(input: {
           return;
         }
         case "make-coordinator":
-          await makeCoordinatorThread(threadRef, thread.projectId, thread.pinnedAt != null);
+          await makeCoordinatorThread(threadRef, thread.projectId);
           return;
         case "remove-coordinator":
           await removeCoordinatorThread(threadRef, thread.projectId);

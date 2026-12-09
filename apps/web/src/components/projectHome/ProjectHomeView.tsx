@@ -47,13 +47,13 @@ import { BotHomeView } from "~/bots/BotHomeView";
 import { isBotEnvironmentEnabled, isBotProjectGroup } from "~/bots/bots.logic";
 import { isElectron } from "~/env";
 import { useStableCallback } from "~/hooks/useStableCallback";
-import { useThreadActions } from "~/hooks/useThreadActions";
+import { usePinCoordinatorProject } from "~/hooks/useCoordinatorThreadActions";
 import { newThreadId } from "~/lib/utils";
 import { resolveProjectDefaultProviderModelSelection } from "~/providerInstances";
 import { readProject, useQuietThreadShell } from "~/state/entities";
 import { readEnvironment, readEnvironmentProviders, useEnvironments } from "~/state/environments";
 import { serverEnvironment } from "~/state/server";
-import { readEnvironmentScope, useEnvironmentScope } from "~/state/session";
+import { useEnvironmentScope } from "~/state/session";
 import { useEnvironmentShellStatus } from "~/state/shell";
 import { threadEnvironment, useEnvironmentThread } from "~/state/threads";
 import { useAtomCommand } from "~/state/use-atom-command";
@@ -72,8 +72,8 @@ import {
   EmptyTitle,
 } from "../ui/empty";
 import { SidebarInset } from "../ui/sidebar";
-import { stackedThreadToast, toastManager } from "../ui/toast";
 import { ProjectViewHeader } from "./ProjectViewHeader";
+import { trackCoordinatorCreation } from "./coordinatorCreationState";
 
 const FALSE_PERMISSION_ATOM = Atom.make(false);
 const EMPTY_PROVIDERS: ReadonlyArray<ServerProvider> = [];
@@ -186,7 +186,7 @@ export function ProjectHomeView({ projectKey }: { readonly projectKey: string })
   const updateSettings = useAtomCommand(serverEnvironment.updateSettings, {
     reportFailure: false,
   });
-  const { pinThread } = useThreadActions();
+  const pinCoordinatorProject = usePinCoordinatorProject();
 
   const [creationError, setCreationError] = useState<{
     readonly key: string;
@@ -206,15 +206,22 @@ export function ProjectHomeView({ projectKey }: { readonly projectKey: string })
       if (existingFlight) {
         return existingFlight;
       }
+      const createdThreadId = newThreadId();
+      const clearPending = trackCoordinatorCreation(
+        scopeThreadRef(environmentId, createdThreadId),
+        projectId,
+      );
       const promise = (async (): Promise<ThreadId | null> => {
-        const createdThreadId = newThreadId();
         const defaults = resolveCoordinatorCreateDefaults(environmentId, projectId);
+        const project = readProject(scopeProjectRef(environmentId, projectId));
+        const projectTitle = project?.title ?? projectGroup?.displayName ?? gt`Project`;
         const createResult = await createThread({
           environmentId,
           input: {
             threadId: createdThreadId,
             projectId,
-            title: gt`Coordinator`,
+            title: gt`${{ project: projectTitle }} · Coordinator`,
+            titleRenamed: true,
             modelSelection: defaults.modelSelection,
             runtimeMode: defaults.runtimeMode,
             interactionMode: defaults.interactionMode,
@@ -242,23 +249,22 @@ export function ProjectHomeView({ projectKey }: { readonly projectKey: string })
           throw squashAtomCommandFailure(updateResult);
         }
 
-        if (readEnvironmentScope(environmentId, AuthOrchestrationOperateScope)) {
-          const pinResult = await pinThread(scopeThreadRef(environmentId, createdThreadId));
-          if (pinResult._tag === "Failure" && !isAtomCommandInterrupted(pinResult)) {
-            const failure = squashAtomCommandFailure(pinResult);
-            toastManager.add(
-              stackedThreadToast({
-                type: "error",
-                title: gt`Failed to pin coordinator thread`,
-                description: failure instanceof Error ? failure.message : String(failure),
-              }),
-            );
-          }
-        }
+        await pinCoordinatorProject(environmentId, projectId);
         return createdThreadId;
-      })().finally(() => {
-        inFlightCoordinatorCreations.delete(key);
-      });
+      })()
+        .then(
+          (threadId) => {
+            if (threadId === null) clearPending();
+            return threadId;
+          },
+          (error: unknown) => {
+            clearPending();
+            throw error;
+          },
+        )
+        .finally(() => {
+          inFlightCoordinatorCreations.delete(key);
+        });
 
       inFlightCoordinatorCreations.set(key, promise);
       return promise;

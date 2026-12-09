@@ -1,12 +1,6 @@
 import { useLocation, useNavigate } from "@tanstack/react-router";
 import { useGT } from "gt-react";
-import {
-  BotIcon,
-  BriefcaseBusinessIcon,
-  CodeXmlIcon,
-  FolderKanbanIcon,
-  LibraryIcon,
-} from "lucide-react";
+import { BotIcon, CalendarClockIcon, FolderKanbanIcon, LibraryIcon, PlugIcon } from "lucide-react";
 import { useState } from "react";
 
 import { useAnyBotsEnabled } from "~/bots/useBots";
@@ -18,7 +12,7 @@ import { registerCommands } from "~/shortcuts/dispatcher";
 import { useQuietThreadShells, useServerConfigs } from "~/state/entities";
 import { isProjectsRoute } from "../projects/projectsPage.logic";
 import { SidebarUtilityMenu } from "../sidebar/SidebarChrome";
-import { useNavigateToMainApp } from "../sidebar/mainAppLocation";
+import { isAppModalPage, useNavigateToMainApp } from "../sidebar/mainAppLocation";
 import { useSidebarModeTabs } from "../sidebar/useSidebarModeTabs";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { SidebarMenu, SidebarMenuButton, SidebarMenuItem, useSidebar } from "../ui/sidebar";
@@ -51,24 +45,33 @@ function SpaceRailContent() {
   const { effectiveModeFilter, selectMode } = useSidebarModeTabs();
   const navigate = useNavigate();
   const navigateToMainApp = useNavigateToMainApp();
-  const onProjectsRoute = useLocation({
-    select: (location) => isProjectsRoute(location.pathname),
-  });
-  const onLibraryRoute = useLocation({
-    select: (location) => isLibraryRoute(location.pathname),
-  });
+  const pathname = useLocation({ select: (location) => location.pathname });
+  const onProjectsRoute = isProjectsRoute(pathname);
+  const onLibraryRoute = isLibraryRoute(pathname);
   const { isMobile, open, openMobile, setOpen, setOpenMobile } = useSidebar();
   const drawerOpen = isMobile ? openMobile : open;
   const setDrawerOpen = isMobile ? setOpenMobile : setOpen;
-  const activeSpace = onProjectsRoute
-    ? "projects"
-    : onLibraryRoute
-      ? "library"
-      : effectiveModeFilter;
+  const activeSpace =
+    pathname === "/settings/plugins"
+      ? "plugins"
+      : pathname === "/settings/scheduled-tasks"
+        ? "scheduled"
+        : onProjectsRoute
+          ? "projects"
+          : onLibraryRoute
+            ? "library"
+            : effectiveModeFilter;
   const selectSidebarMode = useStableCallback(selectMode);
 
   const goToSpace = useStableCallback(async (space: Space, toggle = false) => {
     if (space === "bots" && !botsEnabled) return;
+    if (space === "plugins" || space === "scheduled") {
+      if (isMobile) setOpenMobile(false);
+      await navigate({
+        to: space === "plugins" ? "/settings/plugins" : "/settings/scheduled-tasks",
+      });
+      return;
+    }
     if (toggle && space === activeSpace) {
       setDrawerOpen(!drawerOpen);
       return;
@@ -84,7 +87,7 @@ function SpaceRailContent() {
     }
     selectSidebarMode(space);
     void persistClientSettingsPatch({ sidebarModeFilter: space });
-    if (onProjectsRoute || onLibraryRoute) {
+    if (onProjectsRoute || onLibraryRoute || isAppModalPage(pathname)) {
       await navigateToMainApp();
       selectSidebarMode(space);
     }
@@ -119,10 +122,10 @@ function SpaceRailContent() {
   });
   const spaces = [
     { space: "projects", label: gt`Projects`, icon: FolderKanbanIcon },
-    { space: "code", label: gt`Code`, icon: CodeXmlIcon },
-    { space: "work", label: gt`Work`, icon: BriefcaseBusinessIcon },
     ...(botsEnabled ? ([{ space: "bots", label: gt`Bots`, icon: BotIcon }] as const) : []),
     { space: "library", label: gt`Library`, icon: LibraryIcon },
+    { space: "plugins", label: gt`Plugins`, icon: PlugIcon },
+    { space: "scheduled", label: gt`Scheduled tasks`, icon: CalendarClockIcon },
   ] as const;
 
   return (
@@ -139,15 +142,14 @@ function SpaceRailContent() {
         <SidebarMenu>
           {spaces.map(({ space, label, icon: Icon }) => {
             const active = activeSpace === space;
-            const hasWaiting =
-              space === "code" || space === "work" || space === "bots"
-                ? waitingSpaces.has(space)
-                : false;
-            const tooltip = active
-              ? drawerOpen
-                ? gt`Hide ${{ space: label }} sidebar`
-                : gt`Show ${{ space: label }} sidebar`
-              : gt`Go to ${{ space: label }}`;
+            const isSettingsLink = space === "plugins" || space === "scheduled";
+            const hasWaiting = space === "bots" && waitingSpaces.has(space);
+            const tooltip =
+              active && !isSettingsLink
+                ? drawerOpen
+                  ? gt`Hide ${{ space: label }} sidebar`
+                  : gt`Show ${{ space: label }} sidebar`
+                : gt`Go to ${{ space: label }}`;
             return (
               <SidebarMenuItem key={space}>
                 <SharedTooltipTrigger
@@ -157,7 +159,7 @@ function SpaceRailContent() {
                       isActive={active}
                       aria-label={hasWaiting ? gt`${{ space: label }} (waiting on you)` : label}
                       aria-pressed={active}
-                      aria-expanded={active && drawerOpen}
+                      aria-expanded={isSettingsLink ? undefined : active && drawerOpen}
                       onClick={() => void goToSpace(space, true)}
                     >
                       <Icon />

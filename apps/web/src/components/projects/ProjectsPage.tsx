@@ -1,9 +1,12 @@
+import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { Link } from "@tanstack/react-router";
 import { part, plural, T, useGT } from "gt-react";
-import { FolderKanbanIcon, FolderPlusIcon } from "lucide-react";
+import { FolderKanbanIcon, FolderPlusIcon, PinIcon, PinOffIcon } from "lucide-react";
 
 import { openCommandPalette } from "~/commandPaletteBus";
 import { isElectron } from "~/env";
+import { useProjectPin } from "~/hooks/useProjectGroupUpdate";
+import type { SidebarProjectSnapshot } from "~/sidebarProjectGrouping";
 import { useQuietThreadShells } from "~/state/entities";
 import { ProjectFavicon } from "../ProjectFavicon";
 import { RelativeTime } from "../RelativeTime";
@@ -20,7 +23,8 @@ import {
 import { SidebarInset } from "../ui/sidebar";
 import { WorkspacePageContainer } from "../WorkspacePageContainer";
 import { WorkspacePageHeader } from "../WorkspacePageHeader";
-import { buildProjectsSpaceEntries } from "./projectsPage.logic";
+import { pinnedSidebarProjects } from "../sidebar/pinnedProjects.logic";
+import { buildProjectsSpaceEntries, type ProjectsSpaceEntry } from "./projectsPage.logic";
 
 function ProjectCardStatus({
   workingCount,
@@ -82,13 +86,33 @@ function ProjectCardStatus({
 }
 
 export function ProjectsPage() {
+  const gt = useGT();
   const threads = useQuietThreadShells();
+  const { canPinProjectGroup, setProjectGroupPinned } = useProjectPin();
   const { projectGroups, getServerSettings } = useSidebarModeTabs();
   const entries = buildProjectsSpaceEntries({
     projectGroups,
     threads,
     getServerSettings,
   });
+
+  const threadsByKey = new Map(
+    threads.map((thread) => [
+      scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id)),
+      thread,
+    ]),
+  );
+  const pinnedKeys = new Set(
+    pinnedSidebarProjects(projectGroups, getServerSettings, (ref) =>
+      threadsByKey.get(scopedThreadKey(ref)),
+    ).map((group) => group.projectKey),
+  );
+  const pinned = entries.filter((entry) => pinnedKeys.has(entry.group.projectKey));
+  const other = entries.filter((entry) => !pinnedKeys.has(entry.group.projectKey));
+  const groups = [
+    { label: gt`Pinned`, entries: pinned, pinned: true },
+    { label: pinned.length > 0 ? gt`Other projects` : null, entries: other, pinned: false },
+  ];
 
   return (
     <SidebarInset className="h-dvh min-h-0 overflow-hidden overscroll-y-none">
@@ -133,54 +157,103 @@ export function ProjectsPage() {
                 </EmptyContent>
               </Empty>
             ) : (
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                {entries.map((entry) => (
-                  <Link
-                    key={entry.group.projectKey}
-                    to="/projects/$projectKey"
-                    params={{ projectKey: entry.group.projectKey }}
-                    className="group flex min-w-0 flex-col justify-between gap-4 rounded-xl border border-border bg-card p-4 text-left text-card-foreground transition-colors hover:border-foreground/20 hover:bg-accent/40 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-                  >
-                    <div className="flex min-w-0 items-center gap-3">
-                      <ProjectFavicon
-                        project={entry.group}
-                        fallbackProjects={entry.group.memberProjects.slice(1)}
-                        monogramTitle={entry.group.displayName}
-                        className="size-7 shrink-0"
-                      />
-                      <div className="min-w-0 flex-1">
-                        <div className="truncate text-sm font-medium text-foreground">
-                          {entry.group.displayName}
-                        </div>
-                        {entry.group.remoteEnvironmentLabels.length > 0 ? (
-                          <div className="mt-0.5 truncate text-xs text-muted-foreground">
-                            {entry.group.remoteEnvironmentLabels.join(", ")}
-                          </div>
-                        ) : null}
-                      </div>
-                    </div>
-
-                    <div className="flex items-center justify-between gap-3 pt-1">
-                      <ProjectCardStatus
-                        workingCount={entry.workingCount}
-                        waitingCount={entry.waitingCount}
-                      />
-                      {entry.lastActivityAt ? (
-                        <time
-                          dateTime={entry.lastActivityAt}
-                          className="shrink-0 text-xs tabular-nums text-muted-foreground"
-                        >
-                          <RelativeTime timestamp={entry.lastActivityAt} />
-                        </time>
+              <div className="flex flex-col gap-7">
+                {groups
+                  .filter((group) => group.entries.length > 0)
+                  .map((group) => (
+                    <section key={String(group.pinned)} className="space-y-2.5">
+                      {group.label ? (
+                        <h2 className="text-sm font-medium text-muted-foreground">{group.label}</h2>
                       ) : null}
-                    </div>
-                  </Link>
-                ))}
+                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        {group.entries.map((entry) => (
+                          <ProjectCard
+                            key={entry.group.projectKey}
+                            entry={entry}
+                            pinned={group.pinned}
+                            onTogglePin={
+                              canPinProjectGroup(entry.group)
+                                ? () => setProjectGroupPinned(entry.group, !group.pinned)
+                                : undefined
+                            }
+                          />
+                        ))}
+                      </div>
+                    </section>
+                  ))}
               </div>
             )}
           </WorkspacePageContainer>
         </div>
       </div>
     </SidebarInset>
+  );
+}
+
+function ProjectCard({
+  entry,
+  pinned,
+  onTogglePin,
+}: {
+  readonly entry: ProjectsSpaceEntry<SidebarProjectSnapshot>;
+  readonly pinned: boolean;
+  readonly onTogglePin: (() => Promise<void>) | undefined;
+}) {
+  const gt = useGT();
+  const pinLabel = pinned
+    ? gt`Unpin ${{ project: entry.group.displayName }}`
+    : gt`Pin ${{ project: entry.group.displayName }}`;
+  return (
+    <div className="relative min-w-0">
+      <Link
+        to="/projects/$projectKey"
+        params={{ projectKey: entry.group.projectKey }}
+        className="flex h-full min-w-0 items-center gap-3 rounded-xl border border-border bg-card p-3.5 text-left text-card-foreground transition-colors hover:border-foreground/20 hover:bg-accent/40 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+      >
+        <ProjectFavicon
+          project={entry.group}
+          fallbackProjects={entry.group.memberProjects.slice(1)}
+          monogramTitle={entry.group.displayName}
+          className="size-7 shrink-0"
+        />
+        <div className="min-w-0 flex-1 space-y-1 pr-8">
+          <div className="truncate text-sm font-medium text-foreground">
+            {entry.group.displayName}
+          </div>
+          {entry.group.remoteEnvironmentLabels.length > 0 ? (
+            <div className="truncate text-xs text-muted-foreground">
+              {entry.group.remoteEnvironmentLabels.join(", ")}
+            </div>
+          ) : null}
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5">
+            <ProjectCardStatus
+              workingCount={entry.workingCount}
+              waitingCount={entry.waitingCount}
+            />
+            {entry.lastActivityAt ? (
+              <time
+                dateTime={entry.lastActivityAt}
+                className="shrink-0 text-xs tabular-nums text-muted-foreground"
+              >
+                <RelativeTime timestamp={entry.lastActivityAt} />
+              </time>
+            ) : null}
+          </div>
+        </div>
+      </Link>
+      {onTogglePin ? (
+        <div className="absolute right-2.5 top-2.5">
+          <Button
+            variant="ghost-muted"
+            size="icon-sm"
+            aria-label={pinLabel}
+            title={pinLabel}
+            onClick={() => void onTogglePin()}
+          >
+            {pinned ? <PinOffIcon /> : <PinIcon />}
+          </Button>
+        </div>
+      ) : null}
+    </div>
   );
 }
