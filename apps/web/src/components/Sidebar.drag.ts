@@ -19,6 +19,22 @@ const isShelfHeader = (item: SidebarListItem | undefined) =>
     item.marker === "snoozed-header" ||
     item.marker === "settled-header");
 
+/**
+ * Rows slide one row height, whatever sits between them. The stock strategy adds the gap to the
+ * next sortable row, which spans the Folders and Recents heading when a Recents row is dragged
+ * over a pinned one.
+ */
+export const sidebarRowsSortingStrategy: SortingStrategy = (args) => {
+  const shifted = verticalListSortingStrategy(args);
+  const { activeNodeRect, activeIndex, index } = args;
+  if (shifted === null || shifted.y === 0 || index === activeIndex || !activeNodeRect) {
+    return shifted;
+  }
+  const rowGap = 1;
+  const distance = activeNodeRect.height + rowGap;
+  return { ...shifted, y: shifted.y > 0 ? distance : -distance };
+};
+
 export function restrictBelowSidebarLabel(
   { transform, containerNodeRect, draggingNodeRect }: Parameters<Modifier>[0],
   offset: number,

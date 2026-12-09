@@ -1011,9 +1011,7 @@ function OpenCommandPaletteDialog(props: {
         )
       : null;
     const now = new Date().toISOString();
-    const openableThreads = threads.filter(
-      (thread) => thread.settledOverride !== "settled" && !effectiveSnoozed(thread, { now }),
-    );
+    const openableThreads = threads.filter((thread) => !effectiveSnoozed(thread, { now }));
     const latestThread = groupedProjectKeys
       ? (sortThreads(
           openableThreads.filter(
@@ -2455,7 +2453,7 @@ function OpenCommandPaletteDialog(props: {
         existing.id,
         clientSettings.sidebarThreadSortOrder,
       );
-      if (latestThread && latestThread.settledOverride !== "settled") {
+      if (latestThread) {
         await navigate({
           to: "/$environmentId/$threadId",
           params: buildThreadRouteParams(

@@ -504,6 +504,8 @@ export function buildKeybindingCommandOptions(
       if (keybindingCommand) commands.add(keybindingCommand);
     }
   }
+  // Fork: Archive is the done action, so there is no Settle shortcut to bind.
+  commands.delete("thread.settle");
   return [...commands].toSorted((left, right) =>
     compareCommands(left, right, (command) => commandLabel(command, resolve, plugins)),
   );

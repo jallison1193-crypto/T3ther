@@ -4,6 +4,7 @@ import type { SortingStrategy } from "@dnd-kit/sortable";
 import {
   createSidebarCollisionDetection,
   createSidebarSortingStrategy,
+  sidebarRowsSortingStrategy,
   restrictBelowSidebarLabel,
 } from "./Sidebar.drag";
 import {
@@ -724,5 +725,32 @@ describe("lifted card clearance", () => {
   it("follows the list when it scrolls and includes content preceding Pins", () => {
     expect(511 + apply(511, 36, -500, 96).y).toBe(128);
     expect(511 + apply(511, 36, -500, 136, 114).y).toBe(250);
+  });
+});
+
+describe("sidebarRowsSortingStrategy", () => {
+  const rect = (top: number) => ({
+    top,
+    left: 0,
+    right: 200,
+    bottom: top + 32,
+    width: 200,
+    height: 32,
+  });
+
+  // regression: a Recents row dragged over a pinned one shifted it past the Folders heading
+  it("slides a row one row height even when a heading sits between rows", () => {
+    const rects = [rect(100), rect(133), rect(300)];
+    const shift = (index: number) =>
+      sidebarRowsSortingStrategy({
+        activeIndex: 2,
+        activeNodeRect: rects[2] ?? null,
+        index,
+        rects,
+        overIndex: 0,
+      });
+    expect(shift(0)?.y).toBe(33);
+    expect(shift(1)?.y).toBe(33);
+    expect(shift(2)?.y).toBeLessThan(0);
   });
 });

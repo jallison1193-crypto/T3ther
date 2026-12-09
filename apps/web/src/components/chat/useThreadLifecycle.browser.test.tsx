@@ -276,16 +276,13 @@ it.each(["Success", "Failure"] as const)(
   },
 );
 
-it.each(["thread.settle", "thread.pin"] as const)(
+it.each(["thread.pin"] as const)(
   "does not toggle back when the %s shortcut is held down",
   async (command) => {
     setup();
-    const unsettle = vi.fn(async () => ({ _tag: "Success", value: undefined }));
-    state.switchRef = unsettle;
-    const settleThread = vi.fn(async () => ({ _tag: "Success", value: undefined }));
     const pinThread = vi.fn(async () => ({ _tag: "Success", value: undefined }));
     const confirmAndUnpinThread = vi.fn(async () => ({ _tag: "Success", value: undefined }));
-    state.threadActions = { settleThread, pinThread, confirmAndUnpinThread };
+    state.threadActions = { pinThread, confirmAndUnpinThread };
     const thread = threadInput("thread:a", "main");
     let shortcuts: Shortcuts | undefined;
     const harness = (shell: Partial<EnvironmentThreadShell>) => (
@@ -305,28 +302,20 @@ it.each(["thread.settle", "thread.pin"] as const)(
         terminalFocusOwner: null,
       });
     expect(press(false)).toBeUndefined();
-    await screen.rerender(
-      harness(
-        command === "thread.settle"
-          ? { settledOverride: "settled" }
-          : { pinnedAt: "2026-01-01T00:00:00.000Z" },
-      ),
-    );
+    await screen.rerender(harness({ pinnedAt: "2026-01-01T00:00:00.000Z" }));
     // The key is still held, so the browser keeps sending repeats; they are consumed only.
     expect(press(true)).toBeUndefined();
-    expect(command === "thread.settle" ? settleThread : pinThread).toHaveBeenCalledOnce();
-    expect(unsettle).not.toHaveBeenCalled();
+    expect(pinThread).toHaveBeenCalledOnce();
     expect(confirmAndUnpinThread).not.toHaveBeenCalled();
   },
 );
 
-it("leaves settle, pin, and regenerate-title shortcuts alone while a menu is open", async () => {
+it("leaves pin and regenerate-title shortcuts alone while a menu is open", async () => {
   setup();
-  const settleThread = vi.fn(async () => ({ _tag: "Success", value: undefined }));
   const pinThread = vi.fn(async () => ({ _tag: "Success", value: undefined }));
   const atomCommand = vi.fn(async () => ({ _tag: "Success", value: undefined }));
   state.switchRef = atomCommand;
-  state.threadActions = { settleThread, pinThread };
+  state.threadActions = { pinThread };
   const thread = threadInput("thread:a", "main");
   let shortcuts: Shortcuts | undefined;
   await using screen = await render(
@@ -351,12 +340,11 @@ it("leaves settle, pin, and regenerate-title shortcuts alone while a menu is ope
   await userEvent.click(screen.getByRole("button", { name: "Actions" }));
   await expect.element(page.getByRole("menu")).toBeVisible();
 
-  for (const command of ["thread.settle", "thread.pin", "thread.regenerateTitle"] as const) {
+  for (const command of ["thread.pin", "thread.regenerateTitle"] as const) {
     expect(
       shortcuts![command]({ event: new KeyboardEvent("keydown"), terminalFocusOwner: null }),
     ).toBe(false);
   }
-  expect(settleThread).not.toHaveBeenCalled();
   expect(pinThread).not.toHaveBeenCalled();
   expect(atomCommand).not.toHaveBeenCalled();
 });

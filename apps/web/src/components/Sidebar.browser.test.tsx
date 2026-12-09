@@ -632,13 +632,10 @@ describe("sidebar render isolation", () => {
     const keys = threads.map((thread) =>
       scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id)),
     );
-    const settledThread = threads[1]!;
     const selection = useThreadSelectionStore.getState();
     selection.clearSelection();
     stack.defer(() => selection.clearSelection());
-    stack.defer(() => ThreadUndo.invalidate("settle", keys[1]!));
 
-    const settle = vi.fn().mockResolvedValue(AsyncResult.success(undefined));
     vi.mocked(useNowMinute).mockReturnValue("2026-01-01T00:00");
     vi.mocked(useProjects).mockReturnValue([activeProject]);
     vi.mocked(useQuietThreadShells).mockReturnValue(threads);
@@ -652,11 +649,8 @@ describe("sidebar render isolation", () => {
       ]),
     );
     vi.mocked(readEnvironmentServerConfigLoaded).mockReturnValue(true);
-    vi.mocked(useOrchestrationCommand).mockReturnValue(settle);
-    vi.mocked(readThreadShell).mockImplementation((ref) =>
-      ref.threadId === settledThread.id && settle.mock.calls.length > 0
-        ? { ...settledThread, settledOverride: "settled", settledAt: settledThread.createdAt }
-        : (threads.find((thread) => thread.id === ref.threadId) ?? null),
+    vi.mocked(readThreadShell).mockImplementation(
+      (ref) => threads.find((thread) => thread.id === ref.threadId) ?? null,
     );
     stack.defer(() => {
       vi.mocked(useNowMinute).mockReset();
@@ -715,12 +709,6 @@ describe("sidebar render isolation", () => {
     expect(router.state.location.pathname).toBe("/local/thread-1");
 
     await act(() => selection.clearSelection());
-    await userEvent.click(row(1).getByRole("button", { name: "Settle thread", exact: true }));
-    expect(settle).toHaveBeenCalledExactlyOnceWith({
-      environmentId: settledThread.environmentId,
-      input: { threadId: settledThread.id },
-    });
-    await expect.element(row(2)).toHaveAttribute("aria-current", "page");
   });
 });
 
@@ -909,99 +897,97 @@ describe("sidebar settle and advance", () => {
       expect(router.state.location.pathname).toBe(`/${local.environmentId}/${next.id}`),
     );
   });
-  it.each([
-    { change: "deleted", apply: () => [] },
-    {
-      change: "settled",
-      apply: (thread: EnvironmentThreadShell) => [
-        { ...thread, settledOverride: "settled" as const, settledAt: thread.createdAt },
-      ],
-    },
-  ])("skips a next thread $change elsewhere while the settle was pending", async ({ apply }) => {
-    using stack = new DisposableStack();
-    const previousSettings = getClientSettings();
-    stack.defer(() => __setClientSettingsForTests(previousSettings));
-    __setClientSettingsForTests({ ...DEFAULT_CLIENT_SETTINGS, sidebarWorkingShelfEnabled: false });
+  it.each([{ change: "deleted", apply: () => [] }])(
+    "skips a next thread $change elsewhere while the settle was pending",
+    async ({ apply }) => {
+      using stack = new DisposableStack();
+      const previousSettings = getClientSettings();
+      stack.defer(() => __setClientSettingsForTests(previousSettings));
+      __setClientSettingsForTests({
+        ...DEFAULT_CLIENT_SETTINGS,
+        sidebarWorkingShelfEnabled: false,
+      });
 
-    const local = project("local-work");
-    const current = { ...threadShell(local.id, 0), activeOrderKey: "aa" };
-    const changed = { ...threadShell(local.id, 1), activeOrderKey: "ba" };
-    const remaining = { ...threadShell(local.id, 2), activeOrderKey: "ca" };
-    const currentRef = scopeThreadRef(current.environmentId, current.id);
-    stack.defer(() => ThreadUndo.invalidate("settle", scopedThreadKey(currentRef)));
+      const local = project("local-work");
+      const current = { ...threadShell(local.id, 0), activeOrderKey: "aa" };
+      const changed = { ...threadShell(local.id, 1), activeOrderKey: "ba" };
+      const remaining = { ...threadShell(local.id, 2), activeOrderKey: "ca" };
+      const currentRef = scopeThreadRef(current.environmentId, current.id);
+      stack.defer(() => ThreadUndo.invalidate("settle", scopedThreadKey(currentRef)));
 
-    let shells: ReadonlyArray<EnvironmentThreadShell> = [current, changed, remaining];
-    const shellListeners = new Set<() => void>();
-    vi.mocked(useProjects).mockReturnValue([local]);
-    vi.mocked(useQuietThreadShells).mockImplementation(() =>
-      useSyncExternalStore(
-        (listener) => {
-          shellListeners.add(listener);
-          return () => shellListeners.delete(listener);
-        },
-        () => shells,
-      ),
-    );
-    vi.mocked(useThreadRouteTarget).mockReset();
-    vi.mocked(readEnvironmentServerConfigLoaded).mockReturnValue(true);
-    let currentShell = current;
-    vi.mocked(readThreadShell).mockImplementation((ref) =>
-      scopedThreadKey(ref) === scopedThreadKey(currentRef)
-        ? currentShell
-        : (shells.find((thread) => thread.id === ref.threadId) ?? null),
-    );
-    const settled = Promise.withResolvers<void>();
-    const settle = vi.fn().mockImplementation(async () => {
-      await settled.promise;
-      currentShell = { ...current, settledOverride: "settled", settledAt: current.createdAt };
-      return AsyncResult.success(undefined);
-    });
-    vi.mocked(useOrchestrationCommand).mockReturnValue(settle);
-    stack.defer(() => {
-      vi.mocked(useProjects).mockReset();
-      vi.mocked(useQuietThreadShells).mockReset();
-      vi.mocked(readEnvironmentServerConfigLoaded).mockReset();
-      vi.mocked(readThreadShell).mockReset();
-      vi.mocked(useOrchestrationCommand).mockReset();
-    });
-
-    const root = createRootRoute({
-      component: () => (
-        <SidebarProvider>
-          <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
-        </SidebarProvider>
-      ),
-    });
-    const router = createRouter({
-      routeTree: root.addChildren([
-        createRoute({ getParentRoute: () => root, path: "/" }),
-        createRoute({ getParentRoute: () => root, path: "/$environmentId/$threadId" }),
-      ]),
-      history: createMemoryHistory({ initialEntries: [`/${local.environmentId}/${current.id}`] }),
-      disableGlobalCatchBoundary: true,
-    });
-    await using screen = await render(<RouterProvider router={router} />, {
-      // The sidebar reads the thread params from this router.
-      router: false,
-    });
-    const row = (thread: EnvironmentThreadShell) =>
-      screen.container.querySelector(
-        `[data-sidebar-row="${scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id))}"]`,
+      let shells: ReadonlyArray<EnvironmentThreadShell> = [current, changed, remaining];
+      const shellListeners = new Set<() => void>();
+      vi.mocked(useProjects).mockReturnValue([local]);
+      vi.mocked(useQuietThreadShells).mockImplementation(() =>
+        useSyncExternalStore(
+          (listener) => {
+            shellListeners.add(listener);
+            return () => shellListeners.delete(listener);
+          },
+          () => shells,
+        ),
       );
-    expect(row(current)).toHaveAttribute("aria-current", "page");
+      vi.mocked(useThreadRouteTarget).mockReset();
+      vi.mocked(readEnvironmentServerConfigLoaded).mockReturnValue(true);
+      let currentShell = current;
+      vi.mocked(readThreadShell).mockImplementation((ref) =>
+        scopedThreadKey(ref) === scopedThreadKey(currentRef)
+          ? currentShell
+          : (shells.find((thread) => thread.id === ref.threadId) ?? null),
+      );
+      const settled = Promise.withResolvers<void>();
+      const settle = vi.fn().mockImplementation(async () => {
+        await settled.promise;
+        currentShell = { ...current, settledOverride: "settled", settledAt: current.createdAt };
+        return AsyncResult.success(undefined);
+      });
+      vi.mocked(useOrchestrationCommand).mockReturnValue(settle);
+      stack.defer(() => {
+        vi.mocked(useProjects).mockReset();
+        vi.mocked(useQuietThreadShells).mockReset();
+        vi.mocked(readEnvironmentServerConfigLoaded).mockReset();
+        vi.mocked(readThreadShell).mockReset();
+        vi.mocked(useOrchestrationCommand).mockReset();
+      });
 
-    await act(() => expect(settleAndAdvance(currentRef)).toBe(true));
-    expect(settle).toHaveBeenCalledOnce();
-    await act(() => {
-      shells = [current, ...apply(changed), remaining];
-      for (const listener of shellListeners) listener();
-    });
-    await act(() => settled.resolve());
+      const root = createRootRoute({
+        component: () => (
+          <SidebarProvider>
+            <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+          </SidebarProvider>
+        ),
+      });
+      const router = createRouter({
+        routeTree: root.addChildren([
+          createRoute({ getParentRoute: () => root, path: "/" }),
+          createRoute({ getParentRoute: () => root, path: "/$environmentId/$threadId" }),
+        ]),
+        history: createMemoryHistory({ initialEntries: [`/${local.environmentId}/${current.id}`] }),
+        disableGlobalCatchBoundary: true,
+      });
+      await using screen = await render(<RouterProvider router={router} />, {
+        // The sidebar reads the thread params from this router.
+        router: false,
+      });
+      const row = (thread: EnvironmentThreadShell) =>
+        screen.container.querySelector(
+          `[data-sidebar-row="${scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id))}"]`,
+        );
+      expect(row(current)).toHaveAttribute("aria-current", "page");
 
-    await vi.waitFor(() =>
-      expect(router.state.location.pathname).toBe(`/${local.environmentId}/${remaining.id}`),
-    );
-  });
+      await act(() => expect(settleAndAdvance(currentRef)).toBe(true));
+      expect(settle).toHaveBeenCalledOnce();
+      await act(() => {
+        shells = [current, ...apply(changed), remaining];
+        for (const listener of shellListeners) listener();
+      });
+      await act(() => settled.resolve());
+
+      await vi.waitFor(() =>
+        expect(router.state.location.pathname).toBe(`/${local.environmentId}/${remaining.id}`),
+      );
+    },
+  );
 });
 
 describe("sidebar thread menu", () => {
@@ -1131,7 +1117,7 @@ describe("sidebar thread menu on a phone", () => {
 });
 
 describe("sidebar selection menu", () => {
-  it("counts only the selected threads Settle will settle", async () => {
+  it("offers no Settle item for the selection", async () => {
     const activeProject = project("active");
     const activeThread = threadShell(activeProject.id, 0);
     const settledThread = makeThreadFixture({
@@ -1175,7 +1161,7 @@ describe("sidebar selection menu", () => {
     await userEvent.click(screen.getByText("Thread 0").first(), { button: "right" });
     await vi.waitFor(() => expect(show).toHaveBeenCalledTimes(1));
     const settleItem = show.mock.lastCall?.[0].find((item: { id: string }) => item.id === "settle");
-    expect(settleItem?.label).toBe("Settle (1)");
+    expect(settleItem).toBeUndefined();
     selection.clearSelection();
   });
 });

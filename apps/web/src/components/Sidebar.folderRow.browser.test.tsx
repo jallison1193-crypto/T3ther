@@ -33,7 +33,7 @@ vi.mock(import("~/rpc/requestLatencyState"), async (original) => ({
   trackRpcRequestSent: () => {},
 }));
 
-it("offers snooze on an active thread row inside a boring sidebar folder", async () => {
+it("offers snooze, not settle, on an active thread row inside a boring sidebar folder", async () => {
   await page.viewport(1400, 900);
   const thread = threadWithHistory("snoozable", 1);
   using _environment = installFakeEnvironment([thread]);
@@ -46,15 +46,13 @@ it("offers snooze on an active thread row inside a boring sidebar folder", async
   await router.load();
   await using _app = await render(<AppRoot router={router} />, { router: false });
   const row = page.getByTestId("sidebar-row-folder").filter({ hasText: thread.title });
-  await expect.element(row.getByRole("button", { name: "Settle thread" })).toBeInTheDocument();
+  await expect.element(row.getByRole("button", { name: "Settle thread" })).not.toBeInTheDocument();
   await expect.element(row.getByRole("button", { name: "Snooze thread" })).toBeInTheDocument();
 
   // Hovered, the actions keep the slot's height and the hidden status label takes no clicks.
   await userEvent.hover(row);
-  const settle = row.getByRole("button", { name: "Settle thread" }).element();
-  const label = settle.parentElement?.previousElementSibling;
+  const snooze = row.getByRole("button", { name: "Snooze thread" }).element();
+  const label = snooze.parentElement?.previousElementSibling;
   expect(label && getComputedStyle(label).pointerEvents).toBe("none");
-  for (const name of ["Settle thread", "Snooze thread"]) {
-    expect(row.getByRole("button", { name }).element().getBoundingClientRect().height).toBe(24);
-  }
+  expect(snooze.getBoundingClientRect().height).toBe(24);
 });
