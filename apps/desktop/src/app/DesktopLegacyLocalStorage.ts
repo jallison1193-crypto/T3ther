@@ -6,7 +6,6 @@ import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Ref from "effect/Ref";
 
-import * as ElectronProtocol from "../electron/ElectronProtocol.ts";
 import { readChromiumLocalStorage } from "./chromiumLocalStorage.ts";
 import * as DesktopEnvironment from "./DesktopEnvironment.ts";
 
@@ -20,9 +19,11 @@ export class DesktopLegacyLocalStorage extends Context.Service<
   }
 >()("@t3tools/desktop/app/DesktopLegacyLocalStorage") {}
 
-const MARKER_FILE_NAME = "v1-local-storage-imported";
-// T3ther never had a v1 profile; importing one would copy T3 Code's browser storage.
-const V1_PROFILE_NAMES: ReadonlyArray<string> = [];
+const MARKER_FILE_NAME = "t3ther-origin-local-storage-imported";
+// T3ther never had a v1 profile. Its own profile once served the app from t3ther://app,
+// so this carries that origin's storage over to the shared t3code:// scheme once.
+const V1_PROFILE_NAMES: ReadonlyArray<string> = ["t3ther"];
+const PREVIOUS_DESKTOP_ORIGIN = "t3ther://app";
 
 const make = Effect.gen(function* () {
   const environment = yield* DesktopEnvironment.DesktopEnvironment;
@@ -79,8 +80,7 @@ const make = Effect.gen(function* () {
     yield* Ref.set(markerPath, Option.some(marker));
     const directory = yield* findV1LocalStorage;
     if (directory === null) return yield* writeMarker;
-    const origin = ElectronProtocol.getDesktopUrl(false).replace(/\/$/, "");
-    const read = yield* readChromiumLocalStorage(directory, origin).pipe(
+    const read = yield* readChromiumLocalStorage(directory, PREVIOUS_DESKTOP_ORIGIN).pipe(
       Effect.provideService(FileSystem.FileSystem, fs),
       Effect.provideService(Path.Path, path),
       Effect.tapError((error) =>

@@ -1,6 +1,8 @@
 <h1 align="center">T3ther</h1>
 
-<p align="center">Projects like Claude Code, orchestration like T3 Code, agents that work as a team, and bots like Grok's. One app, any agent.</p>
+<p align="center"><strong>Your AI agents, tethered into one team.</strong></p>
+
+<p align="center">Bring the Claude, Codex, Gemini and Grok subscriptions you already pay for. T3ther gives them shared projects and memory, a coordinator that hands out the work, bots that keep going while you're away, and plugins you get just by asking. For code, and for everything else.</p>
 
 > [!WARNING]
 > **Alpha.** One person has tested this, on Windows only. The fork's own features have not been checked on macOS, Linux or iOS. Expect rough edges, and keep backups of anything a bot or agent can touch.
@@ -76,14 +78,14 @@ Bots run only on Claude, Codex and Antigravity (see [Bots](#bots)).
 
 For this alpha there is a Windows installer, or you can run T3ther from source. Here is what works today.
 
-| How                                                                                     | Status                                                                                                                                                                                                                                                                                             |
-| --------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Server with the web app, from source                                                    | Works. Steps below.                                                                                                                                                                                                                                                                                |
-| Desktop app for Windows                                                                 | Download `T3ther-<version>-x64.exe` from [Releases](https://github.com/jallison1193-crypto/T3ther/releases). It installs beside T3 Code and keeps its data in `~/.t3ther`. See [Desktop app](#desktop-app-windows).                                                                                |
-| Desktop app for macOS and Linux                                                         | Not yet. Run the server from source. Can you help build the Mac app? See [Help wanted](#help-wanted).                                                                                                                                                                                              |
-| `npx t3`, the t3.codes install scripts, Homebrew, winget and the other package managers | These install official T3 Code, not T3ther.                                                                                                                                                                                                                                                        |
-| app.t3.codes                                                                            | That is official T3 Code's web app. It can connect to a T3ther server, but it won't show T3ther's features.                                                                                                                                                                                        |
-| Phone                                                                                   | Use the regular T3 Code app for [iOS](https://apps.apple.com/us/app/t3-code-remote-claude-more/id6787819824) or [Android](https://play.google.com/store/apps/details?id=com.t3tools.t3code) and connect it to your T3ther server. Your threads show up there, but T3ther's own features don't yet. |
+| How                                                                                     | Status                                                                                                                                                                                                                                                                                                                                                                      |
+| --------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Server with the web app, from source                                                    | Works. Steps below.                                                                                                                                                                                                                                                                                                                                                         |
+| Desktop app for Windows                                                                 | Download `T3ther-<version>-x64.exe` from [Releases](https://github.com/jallison1193-crypto/T3ther/releases). It installs beside T3 Code and keeps its data in `~/.t3ther`. See [Desktop app](#desktop-app-windows).                                                                                                                                                         |
+| Desktop app for macOS and Linux                                                         | Not yet. Run the server from source. Can you help build the Mac app? See [Help wanted](#help-wanted).                                                                                                                                                                                                                                                                       |
+| `npx t3`, the t3.codes install scripts, Homebrew, winget and the other package managers | These install official T3 Code, not T3ther.                                                                                                                                                                                                                                                                                                                                 |
+| app.t3.codes                                                                            | That is official T3 Code's web app. It can connect to a T3ther server, but it won't show T3ther's features.                                                                                                                                                                                                                                                                 |
+| Phone                                                                                   | Use the regular T3 Code app for [iOS](https://apps.apple.com/us/app/t3-code-remote-claude-more/id6787819824) or [Android](https://play.google.com/store/apps/details?id=com.t3tools.t3code) and connect it to your T3ther server, at home or through [T3 Connect](#reach-t3ther-from-anywhere-t3-connect). Your threads show up there, but T3ther's own features don't yet. |
 
 ### Desktop app (Windows)
 
@@ -91,6 +93,20 @@ For this alpha there is a Windows installer, or you can run T3ther from source. 
 2. The installer isn't signed yet, so Windows SmartScreen warns you. Click **More info**, then **Run anyway**.
 
 The app doesn't update itself yet. To update, download the new installer from Releases and run it over the old one.
+
+### Reach T3ther from anywhere (T3 Connect)
+
+T3 Connect is T3 Code's tunnel service, run by T3 Tools. Sign in with a T3 account, and the T3 Code phone app and app.t3.codes can reach your T3ther from outside your home network. No Tailscale or router setup needed.
+
+In the desktop app, open **Settings > Sharing & access**, turn on **T3 Connect** and sign in.
+
+**If T3 Code is installed on the same computer,** the two apps share T3 Code's `t3code://` sign-in links, and Windows sends those links to whichever app you opened last. The in-app sign-in can then finish in T3 Code, or keep asking you to retry. Sign in from your browser instead:
+
+```powershell
+& "$HOME\.t3ther\bin\t3.cmd" connect --headless --base-dir "$HOME\.t3ther"
+```
+
+Open the link it prints, approve the code, then quit and reopen T3ther.
 
 ### Run the server from source
 
@@ -111,7 +127,18 @@ The app doesn't update itself yet. To update, download the new installer from Re
    vp run build:desktop
    ```
 
-3. Start it with its own data folder, so it never shares data with an installed T3 Code.
+3. Optional: to use [T3 Connect](#reach-t3ther-from-anywhere-t3-connect), create a file named `.env.local` in the `t3ther` folder with T3 Code's public sign-in settings, then run `vp run build:desktop` again:
+
+   ```sh
+   T3CODE_CLERK_PUBLISHABLE_KEY=pk_live_Y2xlcmsudDMuY29kZXMk
+   T3CODE_CLERK_JWT_TEMPLATE=t3-relay
+   T3CODE_CLERK_CLI_OAUTH_CLIENT_ID=hzxSgY2cH10sDU2r
+   T3CODE_RELAY_URL=https://relay.t3.codes
+   ```
+
+   Once the server is running, sign in with `node apps/server/dist/bin.mjs connect --base-dir ~/.t3ther`.
+
+4. Start it with its own data folder, so it never shares data with an installed T3 Code.
 
    ```sh
    node apps/server/dist/bin.mjs --base-dir ~/.t3ther

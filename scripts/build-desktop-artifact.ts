@@ -2923,7 +2923,7 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
       protocols: [
         {
           name: "T3ther",
-          schemes: ["t3ther", "t3ther-dev"],
+          schemes: ["t3code", "t3code-dev"],
         },
         {
           name: "Web site URL",
@@ -2976,7 +2976,7 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
       protocols: [
         {
           name: "T3ther",
-          schemes: ["t3ther", "t3ther-dev"],
+          schemes: ["t3code", "t3code-dev"],
         },
       ],
       desktop: {
