@@ -987,9 +987,9 @@ const make = Effect.gen(function* () {
               .getThreadRecords(childThreadId, ["runs"], terminalRunFilter)
               .pipe(Effect.catchCause(() => Effect.undefined));
             if (child === undefined) return false;
-            if (child.thread.deletedAt !== null || child.thread.archivedAt !== null) {
-              return coordinatorTethers.delete(childThreadId);
-            }
+            if (child.thread.deletedAt !== null) return coordinatorTethers.delete(childThreadId);
+            // Archived threads keep their tether so a restored thread still reports.
+            if (child.thread.archivedAt !== null) return false;
             const seen = new Set(tether.deliveredRunIds);
             const lastSeenOrdinal = child.runs.reduce(
               (highest, run) => (seen.has(run.id) ? Math.max(highest, run.ordinal) : highest),
@@ -1025,11 +1025,7 @@ const make = Effect.gen(function* () {
             const child = yield* threads
               .getThreadRecords(childThreadId, [])
               .pipe(Effect.catchCause(() => Effect.undefined));
-            if (
-              child === undefined ||
-              (child.thread.archivedAt === null && child.thread.deletedAt === null)
-            )
-              return false;
+            if (child === undefined || child.thread.deletedAt === null) return false;
             return coordinatorUntethers.delete(childThreadId);
           }),
         );

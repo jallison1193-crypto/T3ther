@@ -410,7 +410,7 @@ describe("CompletionWakeService", () => {
     }),
   );
 
-  it.effect("keeps all live tethers and prunes archived or deleted entries on startup", () =>
+  it.effect("keeps live and archived tethers and prunes deleted entries on startup", () =>
     Effect.gen(function* () {
       const harness = yield* makeHarness();
       const liveTethers = Array.from({ length: 501 }, (_, index) => {
@@ -449,7 +449,9 @@ describe("CompletionWakeService", () => {
       yield* harness.runStartup;
       assert.deepEqual(JSON.parse(NodeFS.readFileSync(store, "utf-8")), [
         ...liveTethers,
+        staleEntries[0],
         liveUntether,
+        staleEntries[2],
       ]);
     }),
   );
