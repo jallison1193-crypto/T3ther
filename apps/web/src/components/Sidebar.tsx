@@ -2312,7 +2312,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         : { ...current, targetSection: target?.section ?? null },
     );
   };
-  const displayListItems = boringSidebarEnabled
+  const displayListItemsFresh = boringSidebarEnabled
     ? sidebarListItems
     : [
         ...sidebarListItems.filter((item) =>
@@ -2332,6 +2332,18 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             (item.marker === "settled-header" || item.marker === "settled-placeholder"),
         ),
       ];
+  const displayListKey = displayListItemsFresh
+    .map((item) => (item.kind === "thread" ? item.section + ":" + item.key : item.marker))
+    .join("\n");
+  const [displayList, setDisplayList] = useState({
+    key: displayListKey,
+    items: displayListItemsFresh,
+  });
+  const displayListItems =
+    displayList.key === displayListKey ? displayList.items : displayListItemsFresh;
+  if (displayList.key !== displayListKey) {
+    setDisplayList({ key: displayListKey, items: displayListItemsFresh });
+  }
   const sortableIds = displayListItems.map(sidebarListItemId);
   // Keep non-drag orders constant to preserve sorting strategy and row identity during streaming.
   const { settledOrder: draggedSettledOrder, activeOrder: draggedActiveOrder } =

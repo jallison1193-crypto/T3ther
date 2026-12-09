@@ -309,6 +309,7 @@ describe("sidebar project labels for older records", () => {
       __setClientSettingsForTests({
         ...DEFAULT_CLIENT_SETTINGS,
         sidebarProjectGroupingMode: mode,
+        sidebarRowLayout: { top: ["projectName", "title"] },
       });
       const older = { ...project("older"), title: "Desktop", workspaceRoot: "/projects/Desktop" };
       const newer = {
@@ -1052,10 +1053,6 @@ describe("sidebar settled pagination", () => {
         <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
       </SidebarProvider>,
     );
-    const shelf = screen.container.querySelector<HTMLElement>(
-      '[data-sidebar-row="shelf:settled"]',
-    )!;
-    if (shelf.getAttribute("aria-expanded") === "false") await act(() => shelf.click());
     const more = screen.getByRole("button", { name: "Show 25 more", exact: true });
     await expect.element(more).toBeInTheDocument();
     const moreButton = more.element() as HTMLButtonElement;
@@ -1127,14 +1124,8 @@ describe("sidebar settled pagination", () => {
         <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
       </SidebarProvider>,
     );
-    const shelf = screen.container.querySelector<HTMLElement>(
-      '[data-sidebar-row="shelf:settled"]',
-    )!;
-    if (shelf.getAttribute("aria-expanded") === "false") await act(() => shelf.click());
     const settledRows = () =>
-      screen.container.querySelectorAll(
-        '[data-sidebar-parent="shelf:settled"][data-sidebar-row]:not([data-sidebar-row="settled:more"])',
-      ).length;
+      screen.container.querySelectorAll('[data-thread-item*="settled-"]').length;
     const retryButton = screen.getByRole("button", {
       name: "Could not load older threads. Retry",
       exact: true,
@@ -1180,15 +1171,15 @@ function overflowingParts(card: HTMLElement) {
 describe("sidebar thread card layout", () => {
   const states = ["plain", "long", "linked", "working", "pinned"] as const;
   const RUNNING_TERMINALS = ["term-1"];
-  // Heights per thread state, in the order above, including the li's py-0.5.
+  // Heights per thread state, in the order above, including the row padding.
   it.each([
-    { name: "default", layout: {}, heights: [82, 82, 82, 82, 82] },
+    { name: "default", layout: {}, heights: [32, 32, 32, 32, 32] },
     // Heights are measured back at the 16px default, so the card must scale with its contents.
     {
       name: "default, 20px interface font",
       layout: {},
       fontSize: 20,
-      heights: [82, 82, 82, 82, 82],
+      heights: [32, 32, 32, 32, 32],
     },
     {
       name: "title beside the project icon",
@@ -1362,7 +1353,7 @@ describe("sidebar thread card layout", () => {
     {
       name: "two environments, default layout",
       layout: {},
-      heights: [82, 82, 82, 82, 82],
+      heights: [32, 32, 32, 32, 32],
       environments: 2,
     },
     {
@@ -1387,7 +1378,10 @@ describe("sidebar thread card layout", () => {
     },
   ])("$name: every card fits the height it reserves", async (row) => {
     const { layout, heights } = row;
-    const environments = "environments" in row ? row.environments : 1;
+    const defaultLayout = Object.keys(layout).length === 0;
+    const hasRemoteProject = "environments" in row;
+    const multiEnvironment = hasRemoteProject || !defaultLayout;
+    const resolved = resolveSidebarRowLayout(layout);
     const scale = ("fontSize" in row ? row.fontSize : 16) / 16;
     await using _viewport = await useDesktopViewport();
     using stack = new DisposableStack();
@@ -1411,14 +1405,18 @@ describe("sidebar thread card layout", () => {
     const longProject = {
       ...project("long"),
       title: longName,
-      ...(environments === 2 && { environmentId: remoteId }),
+      ...(hasRemoteProject && { environmentId: remoteId }),
     };
     const environmentId = shortProject.environmentId;
     vi.mocked(useEnvironmentIdentities).mockReturnValue([
       { environmentId, label: "This Mac" },
-      ...(environments === 2 ? [{ environmentId: remoteId, label: remoteLabel }] : []),
+      ...(multiEnvironment ? [{ environmentId: remoteId, label: remoteLabel }] : []),
     ]);
     stack.defer(() => vi.mocked(useEnvironmentIdentities).mockRestore());
+    vi.mocked(useConnectedEnvironmentIds).mockReturnValue(
+      multiEnvironment ? [environmentId, remoteId] : [environmentId],
+    );
+    stack.defer(() => vi.mocked(useConnectedEnvironmentIds).mockRestore());
     const thread = (state: (typeof states)[number]) =>
       makeThreadFixture({
         environmentId: state === "long" ? longProject.environmentId : environmentId,
@@ -1508,13 +1506,14 @@ describe("sidebar thread card layout", () => {
         </div>
       </SidebarProvider>,
     );
-    const working = screen.getByRole("button", { name: "Working 1" });
-    if (working.element().getAttribute("aria-expanded") !== "true") await userEvent.click(working);
     for (const state of states) {
       await expect.element(screen.getByText(thread(state).title).first()).toBeVisible();
     }
-    if (!("hidden" in layout && layout.hidden.includes("pullRequest"))) {
-      await expect.element(screen.getByRole("link", { name: /PR #4242/ })).toBeInTheDocument();
+    const pullRequestLink = screen.getByRole("link", { name: /PR #4242/ });
+    if (resolved.hidden.some((token) => token.id === "pullRequest")) {
+      await expect.element(pullRequestLink).not.toBeInTheDocument();
+    } else {
+      await expect.element(pullRequestLink).toBeInTheDocument();
     }
     for (const [index, state] of states.entries()) {
       const item = screen.container.querySelector<HTMLElement>(
@@ -1524,13 +1523,19 @@ describe("sidebar thread card layout", () => {
       const reserved =
         Number.parseFloat(getComputedStyle(item).containIntrinsicSize.replace("auto ", "")) / scale;
       expect(Math.round(item.getBoundingClientRect().height / scale), state).toBe(heights[index]);
-      expect(reserved + 4, `${state} reserved`).toBe(
+      expect(reserved + (defaultLayout ? 2 : 4), `${state} reserved`).toBe(
         ("reserved" in row ? row.reserved : heights)[index],
       );
       expect(overflowingParts(card), state).toEqual([]);
-      if ("top" in layout && layout.top.at(-1) === "time") {
+      if (resolved.top.at(-1)?.id === "time") {
         const inlineTime = card.querySelector(":scope > div:first-child > .tabular-nums");
         expect(inlineTime, `${state}: time outside the status slot`).toBeNull();
+      }
+      if (defaultLayout && state === "plain") {
+        expect(
+          card.querySelector(".tabular-nums")?.textContent ?? "",
+          "idle card has no timestamp",
+        ).toBe("");
       }
       if (state === "working") {
         // The status takes the time's place: on its line, or the top line when the time is hidden.
@@ -1550,16 +1555,16 @@ describe("sidebar thread card layout", () => {
           timeLine === "top" ? 0 : timeLine === "bottom" ? lines.length - 1 : 1,
         );
       }
-      // The environment shows wherever the layout places it, as on main, even with one machine.
-      const resolved = resolveSidebarRowLayout(layout);
       const placesEnvironment = (["top", "middle", "bottom"] as const).some((line) =>
         resolved[line].some((token) => token.id === "environment"),
       );
-      const environmentLabel = state === "long" && environments === 2 ? remoteLabel : "This Mac";
+      const environmentLabel = state === "long" && hasRemoteProject ? remoteLabel : "This Mac";
       const showsEnvironment =
         card.querySelector(`[aria-label="${environmentLabel}"]`) !== null ||
         card.textContent?.includes(environmentLabel) === true;
-      expect(showsEnvironment, `${state}: environment shown`).toBe(placesEnvironment);
+      expect(showsEnvironment, `${state}: environment shown`).toBe(
+        multiEnvironment && placesEnvironment,
+      );
       const title = screen.getByText(thread(state).title, { exact: true }).first().element();
       expect(title.getBoundingClientRect().width, state).toBeGreaterThan(0);
       // Hover swaps the status label for the row's controls.

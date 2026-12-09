@@ -25,7 +25,7 @@ describe("SidebarRowLayoutRow", () => {
     try {
       await userEvent.dragAndDrop(
         dialog.getByRole("button", { name: "Move Spacer" }).first(),
-        dialog.getByRole("button", { name: "Move Project name" }),
+        dialog.getByRole("button", { name: "Move Environment" }),
         { steps: 10 },
       );
     } finally {
@@ -36,9 +36,9 @@ describe("SidebarRowLayoutRow", () => {
       ...dialog.element().querySelectorAll<HTMLElement>("[data-layout-item-line=top]"),
     ];
     expect(topLine.map((item) => item.dataset.layoutKey)).toEqual([
-      "projectIcon",
+      "title",
       "spacer-0",
-      "projectName",
+      "environment",
       "time",
     ]);
     expect(releases).toHaveLength(1);
