@@ -13,6 +13,7 @@ import { useState } from "react";
 import { deriveBotSidebarEntries, filterNonBotThreads } from "~/bots/bots.logic";
 import { openCommandPalette } from "~/commandPaletteBus";
 import { isElectron } from "~/env";
+import { useStartGeneralScratchThread } from "~/hooks/useScratchProject";
 import { useQuietThreadShells } from "~/state/entities";
 import type { ProjectFaviconProject } from "../ProjectFavicon";
 import {
@@ -52,11 +53,13 @@ function SidebarSectionHeading({ label }: { readonly label: string }) {
 export function ProjectsSidebar() {
   const gt = useGT();
   const navigate = useNavigate();
+  const startGeneralScratchThread = useStartGeneralScratchThread();
   const { isMobile, setOpenMobile } = useSidebar();
   const threads = useQuietThreadShells();
   const {
     activeProjectKey,
     activeThreadKey,
+    activeThreadProject,
     effectiveModeFilter,
     getServerSettings,
     projectGroups,
@@ -154,9 +157,16 @@ export function ProjectsSidebar() {
           </SidebarHeaderIconButton>
           <SidebarHeaderIconButton
             label={gt`New thread`}
-            onClick={() => {
+            onClick={(event) => {
               if (isMobile) setOpenMobile(false);
-              openCommandPalette({ open: "new-thread-in" });
+              const environmentId =
+                activeThreadProject?.environmentId ??
+                projectGroups.find((group) => group.projectKey === activeProjectKey)
+                  ?.environmentId ??
+                null;
+              if (event.shiftKey || !startGeneralScratchThread(environmentId)) {
+                openCommandPalette({ open: "new-thread-in" });
+              }
             }}
           >
             <SquarePenIcon />

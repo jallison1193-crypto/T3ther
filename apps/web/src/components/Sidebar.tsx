@@ -139,6 +139,7 @@ import {
 } from "../hooks/useCoordinatorThreadActions";
 import { coordinatorThreadIdOf } from "@t3tools/client-runtime/coordinator-thread";
 import { useHandleNewThread } from "../hooks/useHandleNewThread";
+import { useStartGeneralScratchThread } from "../hooks/useScratchProject";
 import { useOrderWhileOpen } from "../hooks/useOrderWhileOpen";
 import { useProjectPin } from "../hooks/useProjectGroupUpdate";
 import { filterNonBotThreads } from "../bots/bots.logic";
@@ -1094,6 +1095,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const newThreadContext = useHandleNewThread();
   // Row callbacks capture only the handler; the rest of the context changes with the route.
   const { handleNewThread } = newThreadContext;
+  const startGeneralScratchThread = useStartGeneralScratchThread();
   const primaryEnvironmentId = usePrimaryEnvironmentId();
   const clearSelection = useThreadSelectionStore((s) => s.clearSelection);
   const toggleThreadSelection = useThreadSelectionStore((s) => s.toggleThread);
@@ -3380,6 +3382,18 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     : null;
 
   const handleNewThreadClick = (event?: ReactMouseEvent) => {
+    if (
+      !event?.shiftKey &&
+      startGeneralScratchThread(
+        sidebarMode.activeThreadProject?.environmentId ??
+          projectGroups.find((group) => group.projectKey === sidebarMode.activeProjectKey)
+            ?.environmentId ??
+          null,
+      )
+    ) {
+      if (isMobile) setOpenMobile(false);
+      return;
+    }
     const scopedProjectRef = resolveScopedNewThreadProjectRef({
       shiftKey: event?.shiftKey ?? false,
       // The folder sidebar's header button always opens the picker.
