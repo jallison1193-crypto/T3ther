@@ -94,6 +94,7 @@ function makeEnvironmentPresentation(
     environmentId,
     label: environmentId,
     displayUrl: "http://localhost:3773",
+    pinned: false,
     relayManaged: false,
     entry: {
       target: new PrimaryConnectionTarget({

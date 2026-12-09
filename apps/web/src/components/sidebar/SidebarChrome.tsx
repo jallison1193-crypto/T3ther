@@ -16,6 +16,7 @@ import {
   useClientSettings,
   useEnvironmentIdentificationMode,
 } from "../../hooks/useSettings";
+import { useHiddenNavigationEntries } from "../../hooks/useHiddenNavigationEntries";
 import { shortcutLabelForCommand } from "../../keybindings";
 import {
   navigateHistory,
@@ -81,7 +82,7 @@ export const SidebarChromeHeader = memo(function SidebarChromeHeader({
         )}
       >
         {backdropVariant ? <SidebarStageBackdrop variant={backdropVariant} /> : null}
-        <div className="relative top-[calc(var(--workspace-controls-top)-env(safe-area-inset-top))] z-10 ml-[calc(var(--workspace-controls-left)+1px-env(safe-area-inset-left))] flex shrink-0 items-center md:hidden">
+        <div className="relative top-[calc(var(--workspace-controls-top)-env(safe-area-inset-top))] z-10 ml-[calc(var(--workspace-controls-left)-env(safe-area-inset-left))] flex shrink-0 items-center md:hidden">
           <SidebarTrigger
             variant={backdropVariant ? "media-navigation" : "ghost"}
             className="relative top-auto translate-y-0"
@@ -282,6 +283,7 @@ export const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
   const issuesSupported = useIssuesSupported();
   const appMode = useClientSettings((settings) => settings.appMode);
   const showCodingChrome = isCodingChromeVisible(appMode);
+  const [hiddenEntries] = useHiddenNavigationEntries();
   const closeMobileSidebar = () => {
     if (isMobile) {
       setOpenMobile(false);
@@ -321,33 +323,51 @@ export const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
   return (
     <SidebarMenu className="items-center">
       {isOnUtilityPage ? (
-        <SidebarUtilityItem icon={<ArrowLeftIcon />} label={gt`Back`} onClick={handleBackClick} />
-      ) : null}
-      <SidebarUtilityItem
-        icon={<SettingsIcon />}
-        label={gt`Settings`}
-        onClick={handleSettingsClick}
-      />
-      <SidebarUtilityItem icon={<PlugIcon />} label={gt`Plugins`} onClick={handlePluginsClick} />
-      {showCodingChrome && pullRequestsSupported ? (
-        <SidebarUtilityItem
-          icon={<PullRequestGlyph.pullRequest />}
-          label={gt`Pull requests`}
-          onClick={handlePullRequestsClick}
-        />
-      ) : null}
-      {showCodingChrome && issuesSupported ? (
-        <SidebarUtilityItem
-          icon={<IssueGlyph.issue />}
-          label={gt({ context: "sidebar link to the list of issues" })`Issues`}
-          onClick={handleIssuesClick}
-        />
-      ) : null}
-      <SidebarUtilityItem
-        icon={<ChartNoAxesColumnIcon />}
-        label={gt`Usage`}
-        onClick={handleUsageClick}
-      />
+        <SidebarMenuItem className="min-w-0 flex-1">
+          <SidebarMenuButton onClick={handleBackClick}>
+            <ArrowLeftIcon />
+            <span>
+              <T>Back</T>
+            </span>
+          </SidebarMenuButton>
+        </SidebarMenuItem>
+      ) : (
+        <>
+          <SidebarUtilityItem
+            icon={<SettingsIcon />}
+            label={gt`Settings`}
+            onClick={handleSettingsClick}
+          />
+          <SidebarUtilityItem
+            icon={<PlugIcon />}
+            label={gt`Plugins`}
+            onClick={handlePluginsClick}
+          />
+          {showCodingChrome && pullRequestsSupported && !hiddenEntries.includes("pullRequests") ? (
+            <SidebarUtilityItem
+              icon={<PullRequestGlyph.pullRequest />}
+              label={gt`Pull requests`}
+              onClick={handlePullRequestsClick}
+            />
+          ) : null}
+          {showCodingChrome && issuesSupported && !hiddenEntries.includes("issues") ? (
+            <SidebarUtilityItem
+              icon={<IssueGlyph.issue />}
+              label={gt({ context: "sidebar link to the list of issues" })`Issues`}
+              onClick={handleIssuesClick}
+            />
+          ) : null}
+          {!hiddenEntries.includes("usage") ? (
+            <SidebarUtilityItem
+              icon={<ChartNoAxesColumnIcon />}
+              label={gt`Usage`}
+              onClick={handleUsageClick}
+            />
+          ) : null}
+        </>
+      )}
+      <SidebarThreadUndoNotice />
+      <SidebarUpdatePill />
     </SidebarMenu>
   );
 });

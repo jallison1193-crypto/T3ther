@@ -1,3 +1,4 @@
+import { resolveThreadListStatus } from "@t3tools/client-runtime/state/thread-status";
 import type { ScopedThreadRef } from "@t3tools/contracts";
 import type { CompanionWindowSize } from "@t3tools/contracts/settings";
 import { useGT } from "gt-react";
@@ -15,7 +16,6 @@ import { updateClientSettings, useClientSettings } from "../../hooks/useSettings
 import { cn } from "../../lib/utils";
 import { useQuietThreadShell } from "../../state/entities";
 import type { ThreadRouteTarget } from "../../threadRoutes";
-import { resolveSidebarThreadStatus } from "../Sidebar.logic";
 import { ThreadRouteView } from "../ThreadRouteView";
 import { Button } from "../ui/button";
 import { ToggleGroup, ToggleGroupItem } from "../ui/toggle-group";
@@ -42,7 +42,7 @@ function useCompanionThread(threadRef: ScopedThreadRef) {
   const shell = useQuietThreadShell(threadRef);
   const gt = useGT();
   if (shell === null) return { title: null, status: null, statusLabel: null };
-  const sidebarStatus = resolveSidebarThreadStatus(shell);
+  const sidebarStatus = resolveThreadListStatus(shell);
   const status: CompanionStatus =
     sidebarStatus === "preparing" || sidebarStatus === "working" || sidebarStatus === "waiting"
       ? "working"

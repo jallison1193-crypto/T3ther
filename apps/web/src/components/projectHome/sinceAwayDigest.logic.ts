@@ -1,10 +1,9 @@
 import { hasUnreviewedCompletion } from "@t3tools/client-runtime/project-thread-board";
 import { hasUnseenRunFailure } from "@t3tools/client-runtime/state/thread-settled";
-
-import { resolveSidebarThreadStatus } from "../Sidebar.logic";
+import { resolveThreadListStatus } from "@t3tools/client-runtime/state/thread-status";
 
 export type SinceAwayDigestThread = Parameters<typeof hasUnreviewedCompletion>[0] &
-  Parameters<typeof resolveSidebarThreadStatus>[0] &
+  Parameters<typeof resolveThreadListStatus>[0] &
   Parameters<typeof hasUnseenRunFailure>[0];
 
 export interface SinceAwayDigest<T> {
@@ -22,7 +21,7 @@ export function buildSinceAwayDigest<T extends SinceAwayDigestThread>(
   const finished: T[] = [];
 
   for (const thread of threads) {
-    const status = resolveSidebarThreadStatus(thread);
+    const status = resolveThreadListStatus(thread);
     if (status === "approval" || status === "input" || status === "request") {
       needsYou.push(thread);
     } else if (

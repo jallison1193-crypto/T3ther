@@ -84,37 +84,43 @@ export function SandboxedAppFrame(props: {
   readonly loadErrorFallback: ReactNode;
 }) {
   const [navigatedAway, setNavigatedAway] = useState(false);
+  const [bridgeMissing, setBridgeMissing] = useState(false);
   const frameRef = useRef<HTMLIFrameElement | null>(null);
   const hostRef = useRef<McpAppHost | null>(null);
   // The frame keeps its first URL: a re-minted one would reload the app.
-  const [src, setSrc] = useState<string | null>(null);
-  const asset = useLongLivedAssetUrl(src === null ? props.environmentId : null, props.resource);
-  if (src === null && asset._tag === "Success") {
+  const [appDocument, setAppDocument] = useState<{ src: string; proof: string } | null>(null);
+  const asset = useLongLivedAssetUrl(
+    appDocument === null ? props.environmentId : null,
+    props.resource,
+  );
+  if (appDocument === null && asset._tag === "Success" && asset.mcpAppDocumentProof !== undefined) {
     // The app paints before `ui/initialize`, so it reads the initial scheme from its URL.
     const url = new URL(asset.url);
     url.searchParams.set(MCP_APP_COLOR_SCHEME_PARAM, props.appearance);
-    setSrc(url.toString());
+    setAppDocument({ src: url.toString(), proof: asset.mcpAppDocumentProof });
   }
-
-  // Navigation retains the frame window; reject second loads to prevent impersonation.
-  const loadCount = useRef(0);
-  const onFrameLoad = () => {
-    loadCount.current += 1;
-    if (loadCount.current > 1) {
-      hostRef.current?.dispose();
-      setNavigatedAway(true);
-    }
-  };
 
   // The host belongs to this frame element, which is replaced when the document is reopened.
   const attachFrame = (frame: HTMLIFrameElement) => {
+    if (appDocument === null) return;
     frameRef.current = frame;
     props.onFrameChange?.(frame);
     let host: McpAppHost | null = null;
     const documentLink = attachMcpAppDocumentLink(
       frame,
+      appDocument.proof,
       (data) => host?.receive(data),
-      () => props.onBridgeMissing?.(),
+      (reason) => {
+        hostRef.current = null;
+        props.onHostChange?.(null);
+        host?.dispose();
+        if (reason === "missing") {
+          if (props.onBridgeMissing !== undefined) props.onBridgeMissing();
+          else setBridgeMissing(true);
+        } else {
+          setNavigatedAway(true);
+        }
+      },
     );
     host = props.createHost({
       frame,
@@ -122,10 +128,10 @@ export function SandboxedAppFrame(props: {
     });
     hostRef.current = host;
     props.onHostChange?.(host);
-    window.addEventListener("message", documentLink.receive);
     return () => {
-      window.removeEventListener("message", documentLink.receive);
+      documentLink.dispose();
       void host.teardown();
+      host.dispose();
       if (hostRef.current === host) {
         hostRef.current = null;
         props.onHostChange?.(null);
@@ -138,20 +144,24 @@ export function SandboxedAppFrame(props: {
   };
 
   if (navigatedAway) return props.navigatedAwayFallback;
-  if (src !== null) {
+  if (bridgeMissing) return props.loadErrorFallback;
+  if (appDocument !== null) {
     return (
       <iframe
         ref={attachFrame}
-        src={src}
+        src={appDocument.src}
+        referrerPolicy="no-referrer"
         title={props.title}
         // Omitting allow-same-origin isolates the app from the session.
         sandbox="allow-scripts allow-forms"
         allow={props.allow}
-        onLoad={onFrameLoad}
         className={props.className}
         style={{ colorScheme: props.appearance }}
       />
     );
   }
-  return asset._tag === "Failure" ? props.loadErrorFallback : null;
+  return asset._tag === "Failure" ||
+    (asset._tag === "Success" && asset.mcpAppDocumentProof === undefined)
+    ? props.loadErrorFallback
+    : null;
 }

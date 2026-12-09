@@ -2,43 +2,59 @@ import type { EnvironmentId, ThreadId, TurnItemId } from "@t3tools/contracts";
 import {
   makeMcpAppHost,
   McpAppHostRefusal,
+  mcpAppStyleVariables,
   mcpResourceBytes,
   type McpAppCallToolResult,
   type McpAppDisplayMode,
   type McpAppHost,
+  type McpAppHostContext,
 } from "@t3tools/client-runtime/mcp-apps";
+import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import {
   clampMcpAppHeight,
+  MCP_APP_COLOR_SCHEME_PARAM,
   MCP_APP_DEFAULT_HEIGHT,
   MCP_APP_MAX_HEIGHT,
   mcpAppAllowAttribute,
   mcpAppFileName,
   type McpAppReference,
 } from "@t3tools/shared/mcpApp";
+import { parseThreadLinkHref, threadLinkCandidates } from "@t3tools/shared/threadLinks";
+import { useNavigate } from "@tanstack/react-router";
 import { msg, T, useGT, Var } from "gt-react";
 import { Minimize2Icon } from "lucide-react";
 import { useEffect, useRef, useState, type FocusEvent, type ToggleEvent } from "react";
 import { flushSync } from "react-dom";
 
+import { useLongLivedAssetUrl } from "~/assets/longLivedAssetUrls";
 import { APP_BASE_NAME, APP_VERSION } from "~/branding";
 import { isConfirmDialogActive, requestConfirmDialog } from "~/confirmDialog";
 import { useHtmlRenderTheme } from "~/hooks/useHtmlRenderTheme";
 import { useStableCallback } from "~/hooks/useStableCallback";
 import { Button } from "~/components/ui/button";
+import { isElectron } from "~/env";
 import { m } from "~/i18n/messages";
-import { cn } from "~/lib/utils";
+import { cn, randomUUID } from "~/lib/utils";
+import { resolveThreadOpenRoute } from "~/lib/sideChatPane";
+import { readThreadShell } from "~/state/entities";
 import { useEnvironmentQuery } from "~/state/query";
 import { useTurnItemDetail } from "~/state/queries";
 import { mcpAppEnvironment } from "~/state/mcpApps";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { observeResize } from "~/lib/observeResize";
+import { attachMcpAppDocumentLink } from "./mcpAppDocumentLink";
 import { useNativeTitlebarHeight } from "~/lib/windowControlsOverlay";
-import {
-  buildMcpAppHostContext,
-  openSandboxedAppLink,
-  SandboxedAppFrame,
-  sandboxedAppCommandFailure,
-} from "./SandboxedAppFrame";
+import { buildThreadRouteParams } from "~/threadRoutes";
+
+const commandFailure = (result: {
+  readonly cause: Parameters<typeof squashAtomCommandFailure>[0]["cause"];
+}) => {
+  const error = squashAtomCommandFailure(result);
+  return new McpAppHostRefusal({
+    message:
+      error instanceof Error && error.message.trim() !== "" ? error.message : "Request failed.",
+  });
+};
 
 const fullscreenSupported =
   typeof HTMLElement !== "undefined" && "popover" in HTMLElement.prototype;
@@ -89,10 +105,11 @@ export function McpAppFrame(props: {
   const boxRef = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
   const [height, setHeight] = useState(MCP_APP_DEFAULT_HEIGHT);
+  const [navigatedAway, setNavigatedAway] = useState(false);
   const [bridgeMissing, setBridgeMissing] = useState(false);
   const [displayMode, setDisplayMode] = useState<McpAppDisplayMode>("inline");
   const [closed, setClosed] = useState(false);
-  const [documentGeneration, setDocumentGeneration] = useState(0);
+  const [documentId, setDocumentId] = useState(randomUUID);
   // Closing and reopening replaces the box, which re-attaches this.
   const attachBox = (box: HTMLDivElement) => {
     boxRef.current = box;
@@ -117,7 +134,17 @@ export function McpAppFrame(props: {
     mimeType: "text/html",
     disposition: "inline" as const,
     renderIntent: "mcp-app" as const,
+    mcpAppDocumentId: documentId,
   };
+  // The frame keeps its first URL: a re-minted one would reload the app.
+  const [appDocument, setAppDocument] = useState<{ src: string; proof: string } | null>(null);
+  const asset = useLongLivedAssetUrl(appDocument === null ? props.environmentId : null, resource);
+  if (appDocument === null && asset._tag === "Success" && asset.mcpAppDocumentProof !== undefined) {
+    // The app paints before `ui/initialize`, so it reads the initial scheme from its URL.
+    const url = new URL(asset.url);
+    url.searchParams.set(MCP_APP_COLOR_SCHEME_PARAM, theme.appearance);
+    setAppDocument({ src: url.toString(), proof: asset.mcpAppDocumentProof });
+  }
 
   const detail = useTurnItemDetail({
     environmentId: props.environmentId,
@@ -150,8 +177,10 @@ export function McpAppFrame(props: {
     reportFailure: false,
   });
 
+  const navigate = useNavigate();
   // Read live values without rebuilding the host and losing the app session.
   const readLive = useStableCallback(() => ({
+    navigate,
     theme,
     width,
     props,
@@ -161,7 +190,6 @@ export function McpAppFrame(props: {
     updateModelContext,
     displayMode,
     toolDefinition,
-    toolCall,
   }));
   const hostRef = useRef<McpAppHost | null>(null);
 
@@ -198,11 +226,14 @@ export function McpAppFrame(props: {
     }
   };
 
-  const createHost = ({ post }: { readonly post: (message: unknown) => void }) => {
-    const hostContext = () => {
+  const attachFrame = useStableCallback((frame: HTMLIFrameElement) => {
+    if (appDocument === null) return;
+    frameRef.current = frame;
+    const hostContext = (): McpAppHostContext => {
       const current = readLive();
-      return buildMcpAppHostContext({
-        theme: current.theme,
+      return {
+        theme: current.theme.appearance,
+        styles: { variables: mcpAppStyleVariables(current.theme.variables) },
         displayMode: current.displayMode,
         availableDisplayModes: fullscreenSupported ? ["inline", "fullscreen"] : ["inline"],
         containerDimensions:
@@ -212,8 +243,19 @@ export function McpAppFrame(props: {
                 height: frameRef.current?.clientHeight || window.innerHeight,
               }
             : { width: current.width, maxHeight: MCP_APP_MAX_HEIGHT },
-        toolDefinition: current.toolDefinition,
-      });
+        platform: isElectron ? "desktop" : "web",
+        locale: navigator.language,
+        timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+        userAgent: `t3-code/${APP_VERSION}`,
+        deviceCapabilities: {
+          touch: window.matchMedia("(pointer: coarse)").matches,
+          hover: window.matchMedia("(hover: hover)").matches,
+        },
+        safeAreaInsets: { top: 0, right: 0, bottom: 0, left: 0 },
+        ...(current.toolDefinition === undefined
+          ? {}
+          : { toolInfo: { tool: current.toolDefinition } }),
+      };
     };
     // Return inline so approvals stay visible above the app.
     const ask = async (message: string) => {
@@ -228,15 +270,33 @@ export function McpAppFrame(props: {
       const { environmentId, threadId, itemId } = readLive().props;
       return { environmentId, input: { threadId, itemId } };
     };
+    const requireCurrentDocument = () => {
+      if (hostRef.current !== host) {
+        throw new McpAppHostRefusal({ message: "The app document was closed." });
+      }
+    };
+    const documentLink = attachMcpAppDocumentLink(
+      frame,
+      appDocument.proof,
+      (data) => host.receive(data),
+      (reason) => {
+        hostRef.current = null;
+        host.dispose();
+        if (reason === "missing") setBridgeMissing(true);
+        else setNavigatedAway(true);
+        setDisplayMode("inline");
+      },
+    );
     const host = makeMcpAppHost({
       app,
       hostVersion: APP_VERSION,
-      post,
+      post: documentLink.post,
       hostContext,
       callTool: async ({ name, arguments: args }) => {
         const { environmentId, input } = scope();
         const info = await readLive().toolInfo({ environmentId, input: { ...input, name } });
-        if (info._tag !== "Success") throw sandboxedAppCommandFailure(info);
+        requireCurrentDocument();
+        if (info._tag !== "Success") throw commandFailure(info);
         if (!info.value.callable)
           throw new McpAppHostRefusal({ message: "This app cannot call that tool." });
         if (!info.value.readOnly) {
@@ -245,11 +305,12 @@ export function McpAppFrame(props: {
           );
           if (approved !== true) throw new McpAppHostRefusal({ message: "Declined by the user." });
         }
+        requireCurrentDocument();
         const result = await readLive().callTool({
           environmentId,
           input: { ...input, name, arguments: args },
         });
-        if (result._tag !== "Success") throw sandboxedAppCommandFailure(result);
+        if (result._tag !== "Success") throw commandFailure(result);
         return result.value;
       },
       readResource: async ({ uri }) => {
@@ -258,10 +319,26 @@ export function McpAppFrame(props: {
           environmentId,
           input: { ...input, uri },
         });
-        if (result._tag !== "Success") throw sandboxedAppCommandFailure(result);
+        if (result._tag !== "Success") throw commandFailure(result);
         return result.value;
       },
-      openLink: (url) => openSandboxedAppLink(frameRef.current, url),
+      openLink: async (url) => {
+        if (document.activeElement !== frameRef.current || !navigator.userActivation?.isActive) {
+          throw new McpAppHostRefusal({ message: "Links open only from a click in the app." });
+        }
+        const { environmentId } = readLive().props;
+        const link = parseThreadLinkHref(url);
+        if (link !== null && (link.environmentId ?? environmentId) === environmentId) {
+          const candidates = threadLinkCandidates(link, environmentId);
+          const ref = candidates.find((ref) => readThreadShell(ref) !== null) ?? candidates[0]!;
+          void readLive().navigate({
+            to: "/$environmentId/$threadId",
+            params: buildThreadRouteParams(resolveThreadOpenRoute(ref, readThreadShell(ref))),
+          });
+          return;
+        }
+        window.open(url, "_blank", "noopener,noreferrer");
+      },
       sendMessage: async (text) => {
         const send = readLive().props.onSendMessage;
         if (send === undefined)
@@ -270,6 +347,7 @@ export function McpAppFrame(props: {
           `${m(msg`Send this message from ${{ server: app.server }}?`)}\n${text}`,
         );
         if (approved !== true) throw new McpAppHostRefusal({ message: "Declined by the user." });
+        requireCurrentDocument();
         await send(text);
       },
       updateModelContext: async (context) => {
@@ -282,7 +360,7 @@ export function McpAppFrame(props: {
             conversationThreadId: readLive().props.conversationThreadId,
           },
         });
-        if (result._tag !== "Success") throw sandboxedAppCommandFailure(result);
+        if (result._tag !== "Success") throw commandFailure(result);
       },
       requestDisplayMode: async (mode) => {
         const otherFullscreen = document.querySelector("[data-mcp-app-fullscreen]");
@@ -306,6 +384,7 @@ export function McpAppFrame(props: {
         const approved = await ask(m(msg`Save ${{ names }} from ${{ server: app.server }}?`));
         if (approved !== true) throw new McpAppHostRefusal({ message: "Declined by the user." });
         for (const file of files) {
+          requireCurrentDocument();
           let bytes: Uint8Array | undefined;
           let mimeType = file.mimeType ?? "application/octet-stream";
           if (file._tag === "embedded") {
@@ -316,7 +395,7 @@ export function McpAppFrame(props: {
               environmentId,
               input: { ...input, uri: file.uri },
             });
-            if (read._tag !== "Success") throw sandboxedAppCommandFailure(read);
+            if (read._tag !== "Success") throw commandFailure(read);
             const content = read.value.contents[0];
             bytes = mcpResourceBytes(content);
             const declared = (content as { readonly mimeType?: unknown } | undefined)?.mimeType;
@@ -327,6 +406,7 @@ export function McpAppFrame(props: {
           if (bytes.byteLength > MAX_DOWNLOAD_BYTES) {
             throw new McpAppHostRefusal({ message: `${file.name} is too large to save.` });
           }
+          requireCurrentDocument();
           saveBlob(new Blob([bytes.slice()], { type: mimeType }), file.name);
         }
       },
@@ -346,18 +426,15 @@ export function McpAppFrame(props: {
         if (size.height !== undefined) setHeight(clampMcpAppHeight(size.height));
       },
     });
-    return host;
-  };
-  const handleFrameChange = (frame: HTMLIFrameElement | null) => {
-    frameRef.current = frame;
-  };
-  const handleHostChange = (host: McpAppHost | null) => {
     hostRef.current = host;
-    if (host !== null) {
-      const currentCall = readLive().toolCall;
-      if (currentCall !== undefined) host.setToolCall(currentCall);
-    }
-  };
+    return () => {
+      hostRef.current = null;
+      frameRef.current = null;
+      void host.teardown();
+      host.dispose();
+      documentLink.dispose();
+    };
+  });
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- pushes theme, width, display mode and tool definition to the MCP app host in the iframe
   useEffect(() => {
@@ -369,7 +446,7 @@ export function McpAppFrame(props: {
   useEffect(() => {
     if (toolCall !== undefined) hostRef.current?.setToolCall(toolCall);
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- Each new document needs the call.
-  }, [toolCall, documentGeneration]);
+  }, [toolCall, appDocument]);
 
   if (closed) {
     return (
@@ -383,7 +460,8 @@ export function McpAppFrame(props: {
           size="xs"
           variant="ghost"
           onClick={() => {
-            setDocumentGeneration((value) => value + 1);
+            setAppDocument(null);
+            setDocumentId(randomUUID());
             setClosed(false);
           }}
         >
@@ -394,7 +472,10 @@ export function McpAppFrame(props: {
   }
 
   // Only a server that binds the app to its document gets a bridge; without one the app cannot run.
-  if (bridgeMissing) {
+  if (
+    bridgeMissing ||
+    (appDocument === null && asset._tag === "Success" && asset.mcpAppDocumentProof === undefined)
+  ) {
     return (
       <p className="rounded-lg border border-border px-3 py-2 text-muted-foreground text-xs">
         <T>
@@ -408,7 +489,15 @@ export function McpAppFrame(props: {
   const fullscreen = displayMode === "fullscreen";
   return (
     // Preserve inline row height during fullscreen to prevent timeline jumps.
-    <div style={{ height }}>
+    <div
+      // Content-box keeps the iframe at the height the app reported.
+      className={
+        app.prefersBorder === true
+          ? "box-content overflow-hidden rounded-lg border border-border"
+          : undefined
+      }
+      style={{ height }}
+    >
       <div
         ref={attachBox}
         // Preserve the frame's parent to avoid reloads; the top layer escapes timeline containment.
@@ -418,7 +507,6 @@ export function McpAppFrame(props: {
         data-mcp-app-fullscreen={fullscreen ? "" : undefined}
         className={cn(
           "relative size-full overflow-hidden",
-          app.prefersBorder === true && !fullscreen && "rounded-lg border border-border",
           fullscreen
             ? "fixed inset-0 m-0 flex h-dvh max-h-none w-dvw max-w-none flex-col border-0 bg-background p-0"
             : "block! static! m-0 border-0 bg-transparent p-0 text-inherit",
@@ -442,33 +530,31 @@ export function McpAppFrame(props: {
             </Button>
           </div>
         ) : null}
-        <SandboxedAppFrame
-          key={documentGeneration}
-          environmentId={props.environmentId}
-          resource={resource}
-          title={gt`${{ server: app.server }} app`}
-          appearance={theme.appearance}
-          allow={mcpAppAllowAttribute(app.permissions)}
-          className={cn("block w-full border-0", fullscreen ? "min-h-0 flex-1" : "h-full")}
-          createHost={createHost}
-          onFrameChange={handleFrameChange}
-          onHostChange={handleHostChange}
-          onBridgeMissing={() => setBridgeMissing(true)}
-          navigatedAwayFallback={
-            <p className="flex size-full items-center justify-center text-muted-foreground text-xs">
-              <T>
-                The <Var>{app.server}</Var> app left its page and was stopped
-              </T>
-            </p>
-          }
-          loadErrorFallback={
-            <p className="flex size-full items-center justify-center text-muted-foreground text-xs">
-              <T>
-                Unable to load the <Var>{app.server}</Var> app
-              </T>
-            </p>
-          }
-        />
+        {navigatedAway ? (
+          <p className="flex size-full items-center justify-center text-muted-foreground text-xs">
+            <T>
+              The <Var>{app.server}</Var> app left its page and was stopped
+            </T>
+          </p>
+        ) : appDocument !== null ? (
+          <iframe
+            ref={attachFrame}
+            src={appDocument.src}
+            referrerPolicy="no-referrer"
+            title={gt`${{ server: app.server }} app`}
+            // Omitting allow-same-origin isolates the app from the session.
+            sandbox="allow-scripts allow-forms"
+            allow={mcpAppAllowAttribute(app.permissions)}
+            className={cn("block w-full border-0", fullscreen ? "min-h-0 flex-1" : "h-full")}
+            style={{ colorScheme: theme.appearance }}
+          />
+        ) : asset._tag === "Failure" ? (
+          <p className="flex size-full items-center justify-center text-muted-foreground text-xs">
+            <T>
+              Unable to load the <Var>{app.server}</Var> app
+            </T>
+          </p>
+        ) : null}
       </div>
     </div>
   );
