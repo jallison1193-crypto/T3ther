@@ -102,19 +102,22 @@ export const layer = McpToolAccess.toLayer(
             );
             const commandId = yield* newCommandId();
             const messageId = MessageId.make(commandId);
-            yield* CompletionWake.tetherDirectedThread(caller, projection.thread);
-            const result = yield* ThreadMessageIntake.sendToThread({
-              projectId: projection.thread.projectId,
-              threadId: projection.thread.id,
-              commandId,
-              messageId,
-              ...(caller === undefined ? {} : { senderThreadId: caller.id }),
-              text: input.message ?? "",
-              attachments,
-              mode: "auto",
-              createdBy: "agent",
-              creationSource: "mcp",
-            }).pipe(
+            const result = yield* CompletionWake.withCoordinatorDirective(
+              caller,
+              projection.thread,
+              ThreadMessageIntake.sendToThread({
+                projectId: projection.thread.projectId,
+                threadId: projection.thread.id,
+                commandId,
+                messageId,
+                ...(caller === undefined ? {} : { senderThreadId: caller.id }),
+                text: input.message ?? "",
+                attachments,
+                mode: "auto",
+                createdBy: "agent",
+                creationSource: "mcp",
+              }),
+            ).pipe(
               Effect.mapError((error) =>
                 error._tag === "AttachmentClaimError"
                   ? new OrchestratorMcpFailure({

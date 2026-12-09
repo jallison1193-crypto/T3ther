@@ -399,16 +399,17 @@ export const layer = McpToolAccess.toLayer(ThreadToolkit, {
           case "promote_to_steer": {
             const targetRunId = yield* required(input.targetRunId, "targetRunId");
             const { threads, caller, projection } = yield* readThread(input.threadId);
-            yield* CompletionWake.tetherDirectedThread(caller, projection.thread);
-            const result = yield* threads
-              .dispatch({
+            const result = yield* CompletionWake.withCoordinatorDirective(
+              caller,
+              projection.thread,
+              threads.dispatch({
                 type: "queued-message.promote-to-steer",
                 commandId: yield* newCommandId(),
                 threadId: projection.thread.id,
                 queuedRunId: runId,
                 targetRunId,
-              })
-              .pipe(Effect.mapError(dispatchFailure));
+              }),
+            ).pipe(Effect.mapError(dispatchFailure));
             return { sequence: result.sequence };
           }
           default:

@@ -1,5 +1,6 @@
 import {
   CommandId,
+  isBotProject,
   MessageId,
   type ModelSelection,
   ThreadId,
@@ -291,8 +292,9 @@ export const layer = McpToolAccess.toLayer(ProjectToolkit, {
           Effect.flatMap((settings) => settings.getSettings),
           Effect.mapError(unavailable),
         );
-        const projectCoordinatorThreadId =
-          rawServerSettings.projectSettingsOverrides[projectId]?.coordinatorThreadId;
+        const projectCoordinatorThreadId = isBotProject(rawServerSettings, projectId)
+          ? undefined
+          : rawServerSettings.projectSettingsOverrides[projectId]?.coordinatorThreadId;
         if (
           input.notifyOnFinish === true &&
           caller === undefined &&

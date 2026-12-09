@@ -226,14 +226,31 @@ const layerUnusedScheduledTaskStub = Layer.succeed(
 );
 
 describe("orchestrator MCP toolkit", () => {
-  it.live("reports coordinator-directed work through persistent tethers", () =>
+  it.live.each([
+    {
+      name: "reports coordinator-directed work through persistent tethers",
+      scenario: "report-back",
+    },
+    {
+      name: "deduplicates a committed report after a crash and coordinator switch",
+      scenario: "receipt",
+    },
+    { name: "rolls back a tether created by a rejected directive", scenario: "rejected" },
+    { name: "leaves launches in bot projects untethered", scenario: "bot" },
+  ])("$name", ({ scenario }) =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
       const cwd = yield* fs.makeTempDirectoryScoped({ prefix: "t3-report-back-" });
       const oldThreadId = ThreadId.make("thread:mcp-report-back-old");
+      const replacementId = ThreadId.make("thread:mcp-replacement-coordinator");
       const layerSettings = ServerSettings.layerTest({
-        projectSettingsOverrides: { [projectId]: { coordinatorThreadId: parentThreadId } },
+        projectSettingsOverrides: {
+          [projectId]: {
+            coordinatorThreadId: parentThreadId,
+            ...(scenario === "bot" ? { bot: {} } : {}),
+          },
+        },
       });
       const rawTranscript = yield* readDelegatedTaskStatusTranscript(queuedFollowupResult);
       const transcript = yield* CodexOrchestratorReplayHarness.decodeTranscript(
@@ -333,6 +350,7 @@ describe("orchestrator MCP toolkit", () => {
         caller: ThreadId,
         name: string,
         args: Record<string, unknown>,
+        expectError = false,
       ) {
         const server = yield* McpServer.McpServer;
         const result = yield* server.callTool({ name, arguments: args }).pipe(
@@ -350,7 +368,7 @@ describe("orchestrator MCP toolkit", () => {
           }),
           Effect.provideService(McpSchema.McpServerClient, client),
         );
-        expect(result.isError, JSON.stringify(result.content)).toBe(false);
+        expect(result.isError, JSON.stringify(result.content)).toBe(expectError);
         return result.structuredContent;
       });
       const send = (threadId: ThreadId, message: string) =>
@@ -358,7 +376,7 @@ describe("orchestrator MCP toolkit", () => {
           Effect.flatMap(decodeThreadSendResult),
         );
 
-      const { childId, restartRun } = yield* Effect.scoped(
+      const restart = yield* Effect.scoped(
         Effect.gen(function* () {
           const orchestrator = yield* Orchestrator.OrchestratorV2;
           const sink = yield* EventSink.EventSinkV2;
@@ -448,6 +466,51 @@ describe("orchestrator MCP toolkit", () => {
               );
 
           yield* start(parentThreadId, "Coordinate report-back work");
+          if (scenario === "rejected") {
+            const link = { childThreadId: oldThreadId, notifyThreadId: parentThreadId };
+            const rejectSteer = invoke(
+              parentThreadId,
+              "t3_thread_send",
+              {
+                threadId: oldThreadId,
+                message: "Steer the idle thread",
+                mode: "steer",
+              },
+              true,
+            );
+            yield* rejectSteer;
+            expect(yield* wake.isWakePending(link), "a rejected steer leaves no new tether").toBe(
+              false,
+            );
+            yield* wake.setCoordinatorWake({ ...link, tethered: true });
+            yield* rejectSteer;
+            expect(
+              yield* wake.isWakePending(link),
+              "a rejected steer preserves an existing tether",
+            ).toBe(true);
+            return;
+          }
+          if (scenario === "bot") {
+            const child = yield* launch(parentThreadId, "Bot worker");
+            yield* finish(child.threadId, child.runId);
+            expect(
+              yield* reports(child.threadId),
+              "a bot launch sends no coordinator report",
+            ).toHaveLength(0);
+            return;
+          }
+          if (scenario === "receipt") {
+            yield* createThread(replacementId, "Replacement coordinator");
+            const child = yield* launch(parentThreadId, "Child with committed report");
+            const config = yield* ServerConfig.ServerConfig;
+            const storePath = path.join(config.stateDir, "coordinator", "completion-wakes.json");
+            const beforeReport = yield* fs.readFileString(storePath);
+            const restartRun = yield* finish(child.threadId, child.runId);
+            expect(yield* reports(child.threadId)).toHaveLength(1);
+            // Keep the committed message and SQLite receipt, but lose the in-memory delivery checkpoint.
+            yield* fs.writeFileString(storePath, beforeReport);
+            return { childId: child.threadId, restartRun };
+          }
           yield* finish(oldThreadId, yield* start(oldThreadId, "Work before tethering"));
           const directed = yield* send(oldThreadId, "Finish the existing work");
           expect(yield* reports(oldThreadId)).toHaveLength(0);
@@ -501,10 +564,26 @@ describe("orchestrator MCP toolkit", () => {
         }).pipe(Effect.provide(layerTest)),
       );
 
+      if (restart === undefined) return;
+      const { childId, restartRun } = restart;
       yield* Effect.scoped(
         Effect.gen(function* () {
           const orchestrator = yield* Orchestrator.OrchestratorV2;
           const wake = yield* CompletionWake.CompletionWakeService;
+          if (scenario === "receipt") {
+            const settings = yield* ServerSettings.ServerSettingsService;
+            yield* settings.updateSettings({
+              projectSettingsOverrides: { [projectId]: { coordinatorThreadId: replacementId } },
+            });
+            yield* wake.handle(restartRun);
+            yield* wake.isWakePending({ childThreadId: childId, notifyThreadId: replacementId });
+            const replacement = yield* orchestrator.getThreadProjection(replacementId);
+            expect(
+              replacement.messages.filter((message) => message.senderThreadId === childId),
+              "a committed report cannot be delivered again to a different coordinator",
+            ).toHaveLength(0);
+            return;
+          }
           const beforeRecovery = yield* orchestrator.getThreadEventSequence(parentThreadId);
           yield* wake.start();
           const expectedMessageId = MessageId.make(

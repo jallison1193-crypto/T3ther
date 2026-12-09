@@ -176,16 +176,23 @@ function makeHarness(options?: {
 
   return Effect.gen(function* () {
     const eventQueue = yield* Queue.unbounded<OrchestrationV2DomainEvent>();
+    const streamStarted = yield* Deferred.make<void>();
 
     const baseDeps = Layer.mergeAll(
       Layer.mock(EventSink.EventSinkV2)({
         latestSequence: () => Effect.succeed(0),
         stream: () =>
-          Stream.map(Stream.fromQueue(eventQueue), (event) => ({
-            event,
-            sequence: 1,
-            commandId: null,
-          })),
+          Stream.unwrap(
+            Deferred.succeed(streamStarted, undefined).pipe(
+              Effect.as(
+                Stream.map(Stream.fromQueue(eventQueue), (event) => ({
+                  event,
+                  sequence: 1,
+                  commandId: null,
+                })),
+              ),
+            ),
+          ),
       }),
       Layer.mock(ServerSettings.ServerSettingsService)({
         getSettings: Effect.sync(() => ({
@@ -278,11 +285,207 @@ function makeHarness(options?: {
           );
     const layer = CompletionWakeService.layer.pipe(Layer.provide(deps));
 
-    return { records, sent, eventQueue, stateRoot, coordinatorByProject, layer };
+    const runStartup = Effect.scoped(
+      Effect.gen(function* () {
+        const service = yield* CompletionWakeService.CompletionWakeService;
+        yield* service.start();
+        yield* Deferred.await(streamStarted);
+      }).pipe(Effect.provide(layer)),
+    );
+    return { records, sent, eventQueue, stateRoot, coordinatorByProject, layer, runStartup };
   });
 }
 
 describe("CompletionWakeService", () => {
+  it.effect("reports each run while a follow-up is queued", () =>
+    Effect.gen(function* () {
+      const coordinatorId = ThreadId.make("thread:coordinator");
+      const workerId = ThreadId.make("thread:worker");
+      const first = makeRun(RunId.make("run:first"), workerId, "completed", 1);
+      const second = makeRun(RunId.make("run:second"), workerId, "queued", 2);
+      const harness = yield* makeHarness({ coordinatorByProject: { [PROJECT_ID]: coordinatorId } });
+      harness.records.set(coordinatorId, { thread: makeThread(coordinatorId), runs: [] });
+      harness.records.set(workerId, { thread: makeThread(workerId), runs: [] });
+      const link = { childThreadId: workerId, notifyThreadId: coordinatorId };
+
+      yield* Effect.gen(function* () {
+        const wake = yield* CompletionWakeService.CompletionWakeService;
+        yield* wake.setCoordinatorWake({ ...link, tethered: true });
+        harness.records.set(workerId, { thread: makeThread(workerId), runs: [first, second] });
+        yield* wake.handle(makeRunUpdatedEvent(workerId, first, 1));
+        yield* wake.isWakePending(link);
+        assert.lengthOf(harness.sent, 1, "the first run reports while the second is queued");
+
+        const finished = { ...second, status: "completed" as const };
+        harness.records.set(workerId, { thread: makeThread(workerId), runs: [first, finished] });
+        yield* wake.handle(makeRunUpdatedEvent(workerId, finished, 2));
+        yield* wake.isWakePending(link);
+        assert.lengthOf(harness.sent, 2);
+      }).pipe(Effect.provide(harness.layer));
+    }),
+  );
+
+  it.effect.each(["missing", "archived", "self"] as const)(
+    "does not recover a run skipped for a %s coordinator",
+    (reason) =>
+      Effect.gen(function* () {
+        const coordinatorId = ThreadId.make("thread:coordinator");
+        const replacementId = ThreadId.make("thread:replacement");
+        const workerId = ThreadId.make("thread:worker");
+        const run = makeRun(RunId.make("run:skipped"), workerId, "completed");
+        const before = yield* makeHarness({
+          coordinatorByProject: { [PROJECT_ID]: coordinatorId },
+        });
+        before.records.set(coordinatorId, { thread: makeThread(coordinatorId), runs: [] });
+        before.records.set(workerId, { thread: makeThread(workerId), runs: [] });
+        const link = { childThreadId: workerId, notifyThreadId: coordinatorId };
+
+        yield* Effect.gen(function* () {
+          const wake = yield* CompletionWakeService.CompletionWakeService;
+          yield* wake.setCoordinatorWake({ ...link, tethered: true });
+          if (reason === "missing") {
+            delete before.coordinatorByProject[PROJECT_ID];
+          } else if (reason === "archived") {
+            before.records.set(coordinatorId, {
+              thread: makeThread(coordinatorId, { archivedAt: NOW }),
+              runs: [],
+            });
+          } else {
+            before.coordinatorByProject[PROJECT_ID] = workerId;
+          }
+          before.records.set(workerId, { thread: makeThread(workerId), runs: [run] });
+          yield* wake.handle(makeRunUpdatedEvent(workerId, run, 1));
+          yield* wake.isWakePending(link);
+        }).pipe(Effect.provide(before.layer));
+        assert.lengthOf(before.sent, 0);
+
+        before.records.set(replacementId, { thread: makeThread(replacementId), runs: [] });
+        const after = yield* makeHarness({
+          records: before.records,
+          stateRoot: before.stateRoot,
+          coordinatorByProject: { [PROJECT_ID]: replacementId },
+        });
+        yield* after.runStartup;
+        assert.lengthOf(after.sent, 0, "the replacement coordinator receives no stale report");
+      }),
+  );
+
+  it.effect("recovers the five newest unseen terminal runs while work is active", () =>
+    Effect.gen(function* () {
+      const coordinatorId = ThreadId.make("thread:coordinator");
+      const workerId = ThreadId.make("thread:worker");
+      const terminal = Array.from({ length: 8 }, (_, index) =>
+        makeRun(RunId.make(`run:offline-${index + 1}`), workerId, "completed", index + 1),
+      );
+      const before = yield* makeHarness({ coordinatorByProject: { [PROJECT_ID]: coordinatorId } });
+      before.records.set(coordinatorId, { thread: makeThread(coordinatorId), runs: [] });
+      before.records.set(workerId, { thread: makeThread(workerId), runs: terminal.slice(0, 2) });
+
+      yield* CompletionWakeService.CompletionWakeService.use((wake) =>
+        wake.setCoordinatorWake({
+          childThreadId: workerId,
+          notifyThreadId: coordinatorId,
+          tethered: true,
+        }),
+      ).pipe(Effect.provide(before.layer));
+      before.records.set(workerId, {
+        thread: makeThread(workerId),
+        runs: [
+          ...terminal,
+          makeRun(RunId.make("run:active"), workerId, "running", 9),
+          makeRun(RunId.make("run:queued"), workerId, "queued", 10),
+        ],
+      });
+      const after = yield* makeHarness({
+        records: before.records,
+        stateRoot: before.stateRoot,
+        coordinatorByProject: { [PROJECT_ID]: coordinatorId },
+      });
+      yield* after.runStartup;
+      assert.deepEqual(
+        after.sent.map(({ messageId }) => messageId.split(":").at(-1)),
+        ["offline-4", "offline-5", "offline-6", "offline-7", "offline-8"],
+        "recovery sends the capped backlog in run order",
+      );
+    }),
+  );
+
+  it.effect("keeps all live tethers and prunes archived or deleted entries on startup", () =>
+    Effect.gen(function* () {
+      const harness = yield* makeHarness();
+      const liveTethers = Array.from({ length: 501 }, (_, index) => {
+        const childThreadId = ThreadId.make(`thread:live-${index}`);
+        harness.records.set(childThreadId, { thread: makeThread(childThreadId), runs: [] });
+        return { kind: "coordinator", childThreadId, projectId: PROJECT_ID };
+      });
+      const liveUntether = {
+        kind: "coordinator-untether",
+        childThreadId: ThreadId.make("thread:detached"),
+      };
+      harness.records.set(liveUntether.childThreadId, {
+        thread: makeThread(liveUntether.childThreadId),
+        runs: [],
+      });
+      const staleEntries = (["coordinator", "coordinator-untether"] as const).flatMap((kind) => {
+        const archivedId = ThreadId.make(`thread:${kind}:archived`);
+        const deletedId = ThreadId.make(`thread:${kind}:deleted`);
+        harness.records.set(archivedId, {
+          thread: makeThread(archivedId, { archivedAt: NOW }),
+          runs: [],
+        });
+        harness.records.set(deletedId, {
+          thread: makeThread(deletedId, { deletedAt: NOW }),
+          runs: [],
+        });
+        return [
+          { kind, childThreadId: archivedId },
+          { kind, childThreadId: deletedId },
+        ];
+      });
+      const storeDir = NodePath.join(harness.stateRoot, "userdata", "coordinator");
+      const store = NodePath.join(storeDir, "completion-wakes.json");
+      NodeFS.mkdirSync(storeDir, { recursive: true });
+      NodeFS.writeFileSync(store, JSON.stringify([...liveTethers, liveUntether, ...staleEntries]));
+      yield* harness.runStartup;
+      assert.deepEqual(JSON.parse(NodeFS.readFileSync(store, "utf-8")), [
+        ...liveTethers,
+        liveUntether,
+      ]);
+    }),
+  );
+
+  it.effect("retries a failed coordinator send after restart", () =>
+    Effect.gen(function* () {
+      const coordinatorId = ThreadId.make("thread:coordinator");
+      const workerId = ThreadId.make("thread:worker");
+      const link = { childThreadId: workerId, notifyThreadId: coordinatorId };
+      const settings = { [PROJECT_ID]: coordinatorId };
+      const before = yield* makeHarness({
+        coordinatorByProject: settings,
+        sendError: new Error("workspace unavailable"),
+      });
+      before.records.set(coordinatorId, { thread: makeThread(coordinatorId), runs: [] });
+      before.records.set(workerId, { thread: makeThread(workerId), runs: [] });
+      yield* CompletionWakeService.CompletionWakeService.use((wake) =>
+        Effect.gen(function* () {
+          yield* wake.setCoordinatorWake({ ...link, tethered: true });
+          const run = makeRun(RunId.make("run:retry"), workerId, "completed");
+          before.records.set(workerId, { thread: makeThread(workerId), runs: [run] });
+          yield* wake.handle(makeRunUpdatedEvent(workerId, run, 1));
+          yield* wake.isWakePending(link);
+        }),
+      ).pipe(Effect.provide(before.layer));
+      assert.lengthOf(before.sent, 0);
+      const after = yield* makeHarness({
+        records: before.records,
+        stateRoot: before.stateRoot,
+        coordinatorByProject: settings,
+      });
+      yield* after.runStartup;
+      assert.lengthOf(after.sent, 1);
+    }),
+  );
+
   it.effect(
     "ignores non-terminal run updates and sends a single-use wake when the run reaches terminal status",
     () =>
@@ -1266,6 +1469,7 @@ describe("CompletionWakeService", () => {
 
           // A replayed event for the already-finished run does not wake
           yield* service.handle(makeRunUpdatedEvent(workerId, oldRun, 1));
+          yield* service.isWakePending({ childThreadId: workerId, notifyThreadId: coordId });
           assert.lengthOf(harness.sent, 0);
 
           // A subsequent run wakes the coordinator
@@ -1274,6 +1478,7 @@ describe("CompletionWakeService", () => {
             runs: [oldRun, nextRun],
           });
           yield* service.handle(makeRunUpdatedEvent(workerId, nextRun, 2));
+          yield* service.isWakePending({ childThreadId: workerId, notifyThreadId: coordId });
           assert.lengthOf(harness.sent, 1);
           assert.equal(harness.sent[0]?.threadId, coordId);
         }).pipe(Effect.provide(harness.layer));
