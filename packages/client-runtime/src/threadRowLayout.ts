@@ -74,9 +74,23 @@ type DefaultStoredLayout = Readonly<Record<SidebarRowLine, ReadonlyArray<string>
 };
 
 // Stored as "id" or "id:form". Spacers may repeat; every other item appears once.
-// The card as it looked before rows could be arranged, so nobody's sidebar changes until they edit
-// it. Running subagents is new; it only shows while a thread runs some.
 const DEFAULT_STORED_LAYOUT: DefaultStoredLayout = {
+  top: ["title", "environment:wide", "spacer", "time"],
+  middle: [],
+  bottom: [],
+  hidden: [
+    "projectIcon",
+    "projectName",
+    "branch:wide",
+    "terminals",
+    "subagents",
+    "pullRequest",
+    "issues",
+    "agents",
+  ],
+};
+
+const LEGACY_WEB_STORED_LAYOUT: DefaultStoredLayout = {
   top: ["projectIcon", "projectName", "spacer", "time"],
   middle: ["title"],
   bottom: [
@@ -152,8 +166,10 @@ export function resolveSidebarRowLayout(
     }
   }
   // Items a saved layout never mentions, such as ones added later, take their default line.
+  const fallback =
+    hasStored && defaults === DEFAULT_STORED_LAYOUT ? LEGACY_WEB_STORED_LAYOUT : defaults;
   for (const line of SIDEBAR_ROW_LINES) {
-    for (const value of defaults[line]) {
+    for (const value of fallback[line]) {
       const token = parseToken(value);
       if (token && token.id !== "spacer") place(line, token);
     }

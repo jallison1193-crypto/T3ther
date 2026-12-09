@@ -212,17 +212,19 @@ Asked for 2026-11-18; do it when the fork goes public, and ask Josh before the r
 
 Josh picked Direction B, "Tether Rail", on 2026-12-05, using **T3 Code's default theme colors**: no warm tint and no new color tokens. The mockups are in `C:\Users\jalli\dev\t3ther-redesign\2026-12-05\`; use them for layout only, never for their colors.
 
-The idea: a 52px icon rail on the far left picks a space (Projects, Code, Work, Bots, Library; Inbox until 2026-12-08), and the drawer beside it shows only that space. It replaces the All / Code / Work / Bots tab strip. The rail drives the existing `sidebarModeFilter`, so thread data, routes and both sidebars (classic and projects-first) stay as they are.
+The 52px icon rail opens Projects, Bots, Library, Plugins, and Scheduled. The Code and Work toggle in the sidebar drives the existing `sidebarModeFilter`.
 
 Rules for every slice: new fork files instead of growing upstream's `Sidebar.tsx`; existing tokens from `apps/web/src/index.css`; no looping animations; web and desktop (macOS traffic lights, Windows controls); narrow web screens show the rail inside the sidebar sheet; translated copy; command palette entries and keybindings for every space.
 
 1. Rail shell: the rail in `AppSidebarLayout`, wired to the mode filter, replacing the tab strip. Settings, plugins and usage icons move to the rail foot. Collapsing the sidebar keeps the rail visible. Done 2026-12-05. Same day, Josh had T3 Code's blue blueprint artwork turned off by default; dev builds show a small "Dev" label, and the artwork stays a choice in Settings > Appearance.
-2. Inbox: a drawer with every thread and bot run that needs you, across projects. Code and Work drawers get a one-line "N waiting on you" link to it. The Needs you setting keeps working. Done 2026-12-05. Replaced 2026-12-08 (Josh): the Inbox stayed empty because full-access threads rarely block, so it is gone. A Projects space now comes first in the rail: a `/projects` page with one card per project (last activity, working and waiting counts) that opens the project home. Code, Work and Bots icons show a dot when a thread there waits on you; the Waiting on you setting turns the dots off. Saved `space.inbox` keybindings decode as `space.projects`.
+2. Inbox: a drawer with every thread and bot run that needs you, across projects. Code and Work drawers get a one-line "N waiting on you" link to it. The Needs you setting keeps working. Done 2026-12-05. Replaced 2026-12-08 (Josh): the Inbox stayed empty because full-access threads rarely block, so it is gone. A Projects space now comes first in the rail: a `/projects` page with one card per project (last activity, working and waiting counts) that opens the project home. The Code and Work toggle and Bots rail icon show a dot when a thread there waits on you. The Waiting on you setting turns the dots off. Saved `space.inbox` keybindings decode as `space.projects`.
 3. Bots drawer: bot cards with status, the next run and daily run and token meters. Done 2026-12-05.
 4. Library space: opens the global Library; the drawer lists pinned and recent items. Done 2026-12-05.
 5. Tethered pane: the thread beside the coordinator gets a "Tethered to coordinator" bar showing notify-on-finish and a way to detach it. Done 2026-12-05.
 6. Inset canvas: the main pane as a rounded inset over the shell, using existing surface tokens.
 7. README screenshots retaken.
+
+On 2026-12-09, Code and Work moved to a toggle at the top of the sidebar. The rail gained Plugins and Scheduled, which open the existing Settings pages. The thread sidebar now lists Pinned, Folders, and Recents. Pinned project rows open the coordinator and expand to show their threads. Rows default to one line, and the Projects page has a Pinned section.
 
 Later, only if Josh wants it: the bot inspector panel on the right.
 

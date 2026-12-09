@@ -120,7 +120,6 @@ import {
   readThreadModeAndCoordinatorActions,
   useMoveThreadMode,
 } from "../hooks/useThreadActionMenu";
-import { useThreadActions } from "../hooks/useThreadActions";
 import { useOpenPanelPullRequestUrl } from "../hooks/useOpenPanelPullRequestUrl";
 import { copyThreadReference } from "../lib/copyThreadReference";
 import { moveDraftToProject } from "../lib/moveDraftToProject";
@@ -550,7 +549,12 @@ function OpenCommandPaletteDialog(props: {
   const updateProject = useOrchestrationCommand(projectEnvironment.update, {
     label: "project unarchive",
   });
-  const { scratchEnvironmentId, scratchWorkspaceRootFor, startScratchThread } = useScratchProject();
+  const {
+    scratchEnvironmentId,
+    generalScratchEnvironmentId,
+    scratchWorkspaceRootFor,
+    startScratchThread,
+  } = useScratchProject();
   const startTriage = useStartTriage();
   const lookupRepository = useAtomQueryRunner(sourceControlEnvironment.repository, {
     reportFailure: false,
@@ -569,8 +573,7 @@ function OpenCommandPaletteDialog(props: {
     reportFailure: false,
   });
   const moveThreadMode = useMoveThreadMode();
-  const { pinThread } = useThreadActions();
-  const { makeCoordinatorThread } = useCoordinatorThreadActions(pinThread);
+  const { makeCoordinatorThread } = useCoordinatorThreadActions();
   const desktopLocalBootstraps = useDesktopLocalBootstraps();
   const primaryEnvironmentId = usePrimaryEnvironmentId();
   const settingsSearchItems = useCommandPaletteSettingsItems(deferredQuery.trim().length > 0);
@@ -736,6 +739,8 @@ function OpenCommandPaletteDialog(props: {
   const [isRemoteProjectCloning, setIsRemoteProjectCloning] = useState(false);
   const { environmentLabelById, projectEnvironmentLocationById } = useEnvironmentLookups();
   const projectGroups = useSortedProjectGroups(environmentLabelById);
+  const projectPageKey = projectKeyFromPathname(pathname);
+  const projectPageGroup = projectGroups.find((group) => group.projectKey === projectPageKey);
   const contextualProjectRef = resolveThreadActionProjectRef({
     activeDraftThread,
     activeThread: activeThread ?? undefined,
@@ -1506,6 +1511,20 @@ function OpenCommandPaletteDialog(props: {
 
   const spacePaletteItems = useSpacePaletteItems();
   const actionItems: Array<CommandPaletteActionItem | CommandPaletteSubmenuItem> = [];
+  const generalScratchTarget = generalScratchEnvironmentId(
+    projectPageGroup?.environmentId ?? currentProjectEnvironmentId,
+  );
+  if (generalScratchTarget !== null) {
+    actionItems.push({
+      kind: "action",
+      value: "action:new-general-thread",
+      searchTerms: ["new thread", "chat", "create", "draft"],
+      title: gt`New thread`,
+      icon: <SquarePenIcon className={ITEM_ICON_CLASS} />,
+      shortcutCommand: "chat.new",
+      run: () => startScratchThread(generalScratchTarget),
+    });
+  }
 
   if (projects.length > 0) {
     const activeProjectTitle =
@@ -1802,7 +1821,6 @@ function OpenCommandPaletteDialog(props: {
           await makeCoordinatorThread(
             scopeThreadRef(thread.environmentId, thread.id),
             thread.projectId,
-            thread.pinnedAt != null,
           );
         },
       });
@@ -2169,10 +2187,9 @@ function OpenCommandPaletteDialog(props: {
     });
   }
 
-  const projectPageKey = projectKeyFromPathname(pathname);
   const activeProjectPageGroup =
     projectPageKey !== null
-      ? (projectGroups.find((group) => group.projectKey === projectPageKey) ?? null)
+      ? projectPageGroup
       : activeThreadActions?.isCoordinator
         ? currentProjectGroup
         : null;

@@ -8,6 +8,7 @@ import { DraftId, useComposerDraftStore } from "../composerDraftStore";
 import * as previewActions from "../components/preview/previewActionBus";
 import * as settings from "../hooks/useSettings";
 import * as storage from "../hooks/useLocalStorage";
+import * as scratchProjects from "../hooks/useScratchProject";
 import * as threadActions from "../lib/chatThreadActions";
 import * as previewFocus from "../lib/previewFocus";
 import { useRightPanelStore } from "../rightPanelStore";
@@ -34,6 +35,33 @@ function project(id: string): Project {
 }
 
 describe("new thread commands", () => {
+  it("starts a general thread in scratch on the active thread's machine", () => {
+    const environmentId = EnvironmentId.make("active-environment");
+    const threadRef = scopeThreadRef(environmentId, ThreadId.make("active-thread"));
+    const startGeneralScratchThread = vi.fn().mockReturnValue(true);
+    const createScratch = scratchProjects.createLiveScratchProjectActions;
+    using _scratch = vi
+      .spyOn(scratchProjects, "createLiveScratchProjectActions")
+      .mockImplementation((...args) => ({ ...createScratch(...args), startGeneralScratchThread }));
+    using openPicker = vi.spyOn(commandPalette, "openCommandPalette").mockImplementation(() => {});
+    using startLocal = vi.spyOn(threadActions, "startNewThreadFromContext").mockResolvedValue(true);
+    using register = vi.spyOn(dispatcher, "registerCommands").mockReturnValue(() => {});
+    const router = { state: { matches: [{ params: threadRef }] } } as unknown as AnyRouter;
+    using stack = new DisposableStack();
+    stack.defer(installChatRouteCommands(router));
+    const event = {
+      preventDefault: vi.fn(),
+      stopPropagation: vi.fn(),
+    } as unknown as KeyboardEvent;
+
+    register.mock.calls[0]![0]["chat.new"]!(event);
+
+    expect(startGeneralScratchThread).toHaveBeenCalledExactlyOnceWith(environmentId);
+    expect(event.preventDefault).toHaveBeenCalledOnce();
+    expect(startLocal).not.toHaveBeenCalled();
+    expect(openPicker).not.toHaveBeenCalled();
+  });
+
   it.each([
     { mode: "normal", count: 2, command: "chat.new", picker: true },
     { mode: "boring", count: 2, command: "chat.new", picker: true },
