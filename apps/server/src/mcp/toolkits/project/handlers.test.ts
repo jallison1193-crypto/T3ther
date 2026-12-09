@@ -4,13 +4,19 @@ import * as ProviderRegistry from "../../../provider/ProviderRegistry.ts";
 import { expect, it } from "@effect/vitest";
 import {
   EnvironmentId,
+  EventId,
   GitCommandError,
+  MessageId,
   ProjectId,
   ProviderInstanceId,
   ProviderDriverKind,
+  RunId,
   type ServerProvider,
   type Project as ProjectRecord,
   type ModelSelection,
+  type OrchestrationV2AppThread,
+  type OrchestrationV2Run,
+  type OrchestrationV2ThreadProjection,
   type ProjectScript,
   type RuntimeMode,
   type OrchestrationV2ThreadShell,
@@ -19,6 +25,7 @@ import {
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Cause from "effect/Cause";
+import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
@@ -32,6 +39,8 @@ import { ChildProcessSpawner } from "effect/process";
 import * as TestClock from "effect/testing/TestClock";
 
 import * as DocumentText from "../../../provider/DocumentText.ts";
+import * as CompletionWake from "../../../orchestration-v2/CompletionWakeService.ts";
+import * as Orchestrator from "../../../orchestration-v2/Orchestrator.ts";
 import { OrchestratorRuntimeModeAboveCeilingError } from "../../../orchestration-v2/Orchestrator.ts";
 import * as ThreadImportService from "../../../orchestration-v2/ThreadImportService.ts";
 import * as ThreadLaunch from "../../../orchestration-v2/ThreadLaunchService.ts";
@@ -63,6 +72,7 @@ const clientLaunchHarness = (input: {
   /** Where Settings saves a project's model; the legacy project field stays null. */
   readonly overrideModel?: ModelSelection;
   readonly overrideScripts?: readonly ProjectScript[];
+  readonly coordinatorThreadId?: ThreadId;
   readonly launched: Array<ThreadLaunch.ThreadLaunchInput>;
   readonly workspaceRoot?: string;
   readonly checkWorktreeBase?: ThreadLaunch.ThreadLaunchService["Service"]["checkWorktreeBase"];
@@ -97,16 +107,21 @@ const clientLaunchHarness = (input: {
       ...(input.defaultThreadEnvMode === undefined
         ? {}
         : { defaultThreadEnvMode: input.defaultThreadEnvMode }),
-      ...(input.overrideModel === undefined
+      ...(input.overrideModel === undefined && input.coordinatorThreadId === undefined
         ? {}
         : {
-            projectSettingsFolded: true,
+            ...(input.overrideModel === undefined ? {} : { projectSettingsFolded: true }),
             projectSettingsOverrides: {
               [projectId]: {
-                defaultModelSelection: input.overrideModel,
+                ...(input.overrideModel === undefined
+                  ? {}
+                  : { defaultModelSelection: input.overrideModel }),
                 ...(input.overrideScripts === undefined
                   ? {}
                   : { defaultProjectScripts: input.overrideScripts }),
+                ...(input.coordinatorThreadId === undefined
+                  ? {}
+                  : { coordinatorThreadId: input.coordinatorThreadId }),
               },
             },
           }),
@@ -1672,4 +1687,430 @@ it.effect("a project update or create that is refused tells the agent why", () =
       .pipe(Stream.unwrap, Stream.runCollect, Effect.provide(dependencies));
     expect(dropped.at(-1)?.result).toMatchObject({ code: "invalid_request" });
   }),
+);
+
+it.effect(
+  "t3_thread_launch tethers to the project coordinator by default, respects notifyOnFinish:false, and preserves non-coordinator wakes",
+  () =>
+    Effect.gen(function* () {
+      const now = DateTime.makeUnsafe("2026-12-08T00:00:00.000Z");
+      const coordinatorId = ThreadId.make("thread:project-coordinator");
+      const otherCallerId = ThreadId.make("thread:other-agent");
+      const projectId = ProjectId.make("project:client-target");
+      const modelSelection = {
+        instanceId: ProviderInstanceId.make("claudeAgent"),
+        model: "claude-opus",
+      };
+
+      const launchedThreadId = (result: unknown): ThreadId => {
+        if (typeof result !== "object" || result === null || !("threadId" in result)) {
+          throw new Error("Expected launch result with threadId");
+        }
+        return ThreadId.make(String(result.threadId));
+      };
+
+      const makeAppThread = (id: ThreadId, title: string): OrchestrationV2AppThread => ({
+        id,
+        projectId,
+        title,
+        createdBy: "agent",
+        creationSource: "mcp",
+        providerInstanceId: modelSelection.instanceId,
+        modelSelection,
+        runtimeMode: "full-access",
+        interactionMode: "default",
+        activeProviderThreadId: null,
+        lineage: { parentThreadId: null, relationshipToParent: null, rootThreadId: id },
+        forkedFrom: null,
+        branch: null,
+        worktreePath: null,
+        createdAt: now,
+        updatedAt: now,
+        archivedAt: null,
+        settledOverride: null,
+        settledAt: null,
+        lastVisitedAt: null,
+        deletedAt: null,
+      });
+
+      const makeShell = (
+        id: ThreadId,
+        title: string,
+        shellModelSelection: ModelSelection = modelSelection,
+        shellProjectId: ProjectId = projectId,
+      ): OrchestrationV2ThreadShell => ({
+        createdBy: "agent",
+        creationSource: "mcp",
+        id,
+        projectId: shellProjectId,
+        title,
+        providerInstanceId: shellModelSelection.instanceId,
+        modelSelection: shellModelSelection,
+        runtimeMode: "full-access",
+        interactionMode: "default",
+        branch: null,
+        worktreePath: null,
+        lineage: { parentThreadId: null, relationshipToParent: null, rootThreadId: id },
+        forkedFrom: null,
+        activeProviderThreadId: null,
+        latestRunId: null,
+        activeRunId: RunId.make(`run:${id}`),
+        status: "running",
+        pendingRuntimeRequest: null,
+        latestVisibleMessage: null,
+        latestUserMessageAt: null,
+        hasActionableProposedPlan: false,
+        pendingBackgroundTasks: [],
+        providerInstanceHistory: [],
+        itemCount: 0,
+        visibleItemCount: 0,
+        createdAt: now,
+        updatedAt: now,
+        archivedAt: null,
+        settledOverride: null,
+        settledAt: null,
+        deletedAt: null,
+      });
+
+      const makeRunRecord = (
+        id: RunId,
+        threadId: ThreadId,
+        status: OrchestrationV2Run["status"],
+        ordinal: number,
+      ): OrchestrationV2Run => ({
+        id,
+        threadId,
+        ordinal,
+        status,
+        userMessageId: MessageId.make(`msg:${id}`),
+        providerInstanceId: modelSelection.instanceId,
+        modelSelection,
+        providerThreadId: null,
+        rootNodeId: null,
+        activeAttemptId: null,
+        requestedAt: now,
+        startedAt: now,
+        completedAt: status === "completed" ? now : null,
+        checkpointId: null,
+        contextHandoffId: null,
+      });
+
+      const runScenario = Effect.fn("test.launchTetherScenario")(function* (options: {
+        readonly coordinatorThreadId?: ThreadId;
+        readonly callerThread?: OrchestrationV2ThreadShell;
+      }) {
+        const launched: Array<ThreadLaunch.ThreadLaunchInput> = [];
+        const sent: Array<{ readonly threadId: ThreadId; readonly senderThreadId?: ThreadId }> = [];
+        const runsByThread = new Map<ThreadId, Array<OrchestrationV2Run>>();
+        const harness = clientLaunchHarness({
+          runtimeModeCeiling: "full-access",
+          launched,
+          ...(options.coordinatorThreadId === undefined
+            ? {}
+            : { coordinatorThreadId: options.coordinatorThreadId }),
+          ...(options.callerThread === undefined ? {} : { callerThread: options.callerThread }),
+        });
+
+        const wakeDeps = Layer.mergeAll(
+          harness.dependencies,
+          Layer.mock(Orchestrator.OrchestratorV2)({
+            streamDomainEvents: Stream.empty,
+          }),
+          Layer.mock(ThreadManagement.ThreadManagementService)({
+            getThreadShell: (threadId) => {
+              if (threadId === options.callerThread?.id)
+                return Effect.succeed(options.callerThread);
+              const launch = launched.find((candidate) => candidate.threadId === threadId);
+              return Effect.succeed(
+                launch === undefined
+                  ? null
+                  : makeShell(threadId, launch.title, launch.modelSelection, launch.projectId),
+              );
+            },
+            getThreadRecords: (threadId) => {
+              const launch = launched.find((candidate) => candidate.threadId === threadId);
+              const title = launch?.title ?? `Thread ${threadId}`;
+              return Effect.succeed<OrchestrationV2ThreadProjection>({
+                thread: makeAppThread(threadId, title),
+                runs: runsByThread.get(threadId) ?? [],
+                attempts: [],
+                nodes: [],
+                subagents: [],
+                providerSessions: [],
+                providerThreads: [],
+                providerTurns: [],
+                runtimeRequests: [],
+                messages: [],
+                plans: [],
+                turnItems: [],
+                checkpointScopes: [],
+                checkpoints: [],
+                contextHandoffs: [],
+                contextTransfers: [],
+                visibleTurnItems: [],
+                updatedAt: now,
+              });
+            },
+            sendToThread: (input) => {
+              sent.push({
+                threadId: input.threadId,
+                ...(input.senderThreadId === undefined
+                  ? {}
+                  : { senderThreadId: input.senderThreadId }),
+              });
+              const run = makeRunRecord(
+                RunId.make(`run:${input.messageId}`),
+                input.threadId,
+                "queued",
+                1,
+              );
+              const message = {
+                id: input.messageId,
+                threadId: input.threadId,
+                runId: run.id,
+                nodeId: null,
+                role: "user" as const,
+                text: input.text,
+                attachments: [],
+                streaming: false,
+                createdBy: "agent" as const,
+                creationSource: "server" as const,
+                createdAt: now,
+                updatedAt: now,
+              };
+              return Effect.succeed({
+                dispatch: { sequence: 1, storedEvents: [] },
+                projection: {
+                  thread: makeAppThread(input.threadId, `Thread ${input.threadId}`),
+                  runs: [run],
+                  messages: [message],
+                  turnItems: [],
+                },
+                message,
+                run,
+                turnItem: null,
+                delivery: "queued" as const,
+              });
+            },
+          }),
+        );
+        const withWake = CompletionWake.layer.pipe(Layer.provideMerge(wakeDeps));
+        const toolkit = yield* ProjectToolkit.pipe(
+          Effect.provide(
+            McpToolAccess.HandlersLayer.layer(ProjectHandlers.layer).pipe(Layer.provide(withWake)),
+          ),
+        );
+        return { toolkit, withWake, sent, runsByThread };
+      });
+
+      // 1. Coordinator launches without notifyOnFinish -> tethered by default; false opts out
+      {
+        const { toolkit, withWake, sent, runsByThread } = yield* runScenario({
+          coordinatorThreadId: coordinatorId,
+          callerThread: makeShell(coordinatorId, "Coordinator"),
+        });
+        yield* Effect.gen(function* () {
+          const wake = yield* CompletionWake.CompletionWakeService;
+          const defaultLaunch = (yield* toolkit
+            .handle("t3_thread_launch", { projectId, title: "Default Tethered" })
+            .pipe(Stream.unwrap, Stream.runCollect)).at(-1)?.result;
+          const optOutLaunch = (yield* toolkit
+            .handle("t3_thread_launch", {
+              projectId,
+              title: "Opt Out",
+              notifyOnFinish: false,
+            })
+            .pipe(Stream.unwrap, Stream.runCollect)).at(-1)?.result;
+          const explicitTrueLaunch = (yield* toolkit
+            .handle("t3_thread_launch", {
+              projectId,
+              title: "Explicit True",
+              notifyOnFinish: true,
+            })
+            .pipe(Stream.unwrap, Stream.runCollect)).at(-1)?.result;
+
+          expect(defaultLaunch).toMatchObject({ projectId });
+          expect(optOutLaunch).toMatchObject({ projectId });
+          expect(explicitTrueLaunch).toMatchObject({ projectId });
+
+          const defaultId = launchedThreadId(defaultLaunch);
+          const optOutId = launchedThreadId(optOutLaunch);
+          const explicitTrueId = launchedThreadId(explicitTrueLaunch);
+
+          expect(
+            yield* wake.isWakePending({ childThreadId: defaultId, notifyThreadId: coordinatorId }),
+          ).toBe(true);
+          expect(
+            yield* wake.isWakePending({ childThreadId: optOutId, notifyThreadId: coordinatorId }),
+          ).toBe(false);
+          expect(
+            yield* wake.isWakePending({
+              childThreadId: explicitTrueId,
+              notifyThreadId: coordinatorId,
+            }),
+          ).toBe(true);
+
+          // Two runs on the default-tethered child both wake the coordinator (persistent, no duplicate)
+          const r1 = makeRunRecord(RunId.make("run:def-1"), defaultId, "completed", 1);
+          runsByThread.set(defaultId, [r1]);
+          yield* wake.handle({
+            id: EventId.make("evt:def-1"),
+            threadId: defaultId,
+            occurredAt: now,
+            type: "run.updated",
+            payload: r1,
+          });
+          expect(
+            yield* wake.isWakePending({ childThreadId: defaultId, notifyThreadId: coordinatorId }),
+          ).toBe(true);
+          const r2 = makeRunRecord(RunId.make("run:def-2"), defaultId, "completed", 2);
+          runsByThread.set(defaultId, [r1, r2]);
+          yield* wake.handle({
+            id: EventId.make("evt:def-2"),
+            threadId: defaultId,
+            occurredAt: now,
+            type: "run.updated",
+            payload: r2,
+          });
+          expect(
+            yield* wake.isWakePending({ childThreadId: defaultId, notifyThreadId: coordinatorId }),
+          ).toBe(true);
+          expect(sent).toEqual([
+            { threadId: coordinatorId, senderThreadId: defaultId },
+            { threadId: coordinatorId, senderThreadId: defaultId },
+          ]);
+        }).pipe(Effect.provide(withWake));
+      }
+
+      // 2. Non-coordinator caller in a project WITHOUT a coordinator keeps one-shot notifyOnFinish:true
+      {
+        const { toolkit, withWake, sent, runsByThread } = yield* runScenario({
+          callerThread: makeShell(otherCallerId, "Other Agent"),
+        });
+        yield* Effect.gen(function* () {
+          const wake = yield* CompletionWake.CompletionWakeService;
+          const defaultLaunch = (yield* toolkit
+            .handle("t3_thread_launch", { projectId, title: "Plain Launch" })
+            .pipe(Stream.unwrap, Stream.runCollect)).at(-1)?.result;
+          const notifyLaunch = (yield* toolkit
+            .handle("t3_thread_launch", {
+              projectId,
+              title: "One Shot Launch",
+              notifyOnFinish: true,
+            })
+            .pipe(Stream.unwrap, Stream.runCollect)).at(-1)?.result;
+
+          const plainId = launchedThreadId(defaultLaunch);
+          const notifyId = launchedThreadId(notifyLaunch);
+          expect(
+            yield* wake.isWakePending({ childThreadId: plainId, notifyThreadId: otherCallerId }),
+          ).toBe(false);
+          expect(
+            yield* wake.isWakePending({ childThreadId: notifyId, notifyThreadId: otherCallerId }),
+          ).toBe(true);
+
+          const r1 = makeRunRecord(RunId.make("run:os-1"), notifyId, "completed", 1);
+          runsByThread.set(notifyId, [r1]);
+          yield* wake.handle({
+            id: EventId.make("evt:os-1"),
+            threadId: notifyId,
+            occurredAt: now,
+            type: "run.updated",
+            payload: r1,
+          });
+          expect(
+            yield* wake.isWakePending({ childThreadId: notifyId, notifyThreadId: otherCallerId }),
+          ).toBe(false);
+          const r2 = makeRunRecord(RunId.make("run:os-2"), notifyId, "completed", 2);
+          runsByThread.set(notifyId, [r1, r2]);
+          yield* wake.handle({
+            id: EventId.make("evt:os-2"),
+            threadId: notifyId,
+            occurredAt: now,
+            type: "run.updated",
+            payload: r2,
+          });
+          expect(
+            yield* wake.isWakePending({ childThreadId: notifyId, notifyThreadId: otherCallerId }),
+          ).toBe(false);
+          expect(sent).toEqual([{ threadId: otherCallerId, senderThreadId: notifyId }]);
+        }).pipe(Effect.provide(withWake));
+      }
+
+      // 3. Non-coordinator caller in a project WITH a coordinator tethers to coordinator AND keeps one-shot wake to caller when notifyOnFinish:true
+      {
+        const { toolkit, withWake, sent, runsByThread } = yield* runScenario({
+          coordinatorThreadId: coordinatorId,
+          callerThread: makeShell(otherCallerId, "Other Agent"),
+        });
+        yield* Effect.gen(function* () {
+          const wake = yield* CompletionWake.CompletionWakeService;
+          const launch = (yield* toolkit
+            .handle("t3_thread_launch", {
+              projectId,
+              title: "Worker Sub-Launch",
+              notifyOnFinish: true,
+            })
+            .pipe(Stream.unwrap, Stream.runCollect)).at(-1)?.result;
+          const childId = launchedThreadId(launch);
+          expect(
+            yield* wake.isWakePending({ childThreadId: childId, notifyThreadId: coordinatorId }),
+          ).toBe(true);
+          expect(
+            yield* wake.isWakePending({ childThreadId: childId, notifyThreadId: otherCallerId }),
+          ).toBe(true);
+
+          const r1 = makeRunRecord(RunId.make("run:both-1"), childId, "completed", 1);
+          runsByThread.set(childId, [r1]);
+          yield* wake.handle({
+            id: EventId.make("evt:both-1"),
+            threadId: childId,
+            occurredAt: now,
+            type: "run.updated",
+            payload: r1,
+          });
+          expect(
+            yield* wake.isWakePending({ childThreadId: childId, notifyThreadId: coordinatorId }),
+          ).toBe(true);
+          expect(
+            yield* wake.isWakePending({ childThreadId: childId, notifyThreadId: otherCallerId }),
+          ).toBe(false);
+          expect(sent).toEqual([
+            { threadId: coordinatorId, senderThreadId: childId },
+            { threadId: otherCallerId, senderThreadId: childId },
+          ]);
+        }).pipe(Effect.provide(withWake));
+      }
+
+      // 4. External MCP client (no caller thread) into a coordinator project tethers by default; without a coordinator, notifyOnFinish:true still requires a calling thread
+      {
+        const { toolkit, withWake } = yield* runScenario({
+          coordinatorThreadId: coordinatorId,
+        });
+        yield* Effect.gen(function* () {
+          const wake = yield* CompletionWake.CompletionWakeService;
+          const launch = (yield* toolkit
+            .handle("t3_thread_launch", { projectId, title: "External Launch" })
+            .pipe(Stream.unwrap, Stream.runCollect)).at(-1)?.result;
+          const childId = launchedThreadId(launch);
+          expect(
+            yield* wake.isWakePending({ childThreadId: childId, notifyThreadId: coordinatorId }),
+          ).toBe(true);
+        }).pipe(Effect.provide(withWake));
+      }
+      {
+        const { toolkit, withWake } = yield* runScenario({});
+        const refused = (yield* toolkit
+          .handle("t3_thread_launch", {
+            projectId,
+            title: "External Notify Without Coordinator",
+            notifyOnFinish: true,
+          })
+          .pipe(Stream.unwrap, Stream.runCollect, Effect.provide(withWake))).at(-1)?.result;
+        expect(refused).toMatchObject({
+          code: "invalid_request",
+          message: "notifyOnFinish needs a calling thread.",
+        });
+      }
+    }),
 );

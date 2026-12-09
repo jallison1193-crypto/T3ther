@@ -1,21 +1,27 @@
 import {
   CommandId,
+  type EnvironmentId,
   MessageId,
+  ProjectId,
   type OrchestrationV2AppThread,
+  type OrchestrationV2ConversationMessage,
   type OrchestrationV2DomainEvent,
+  type OrchestrationV2Run,
   type OrchestrationV2RunStatus,
-  type RunId,
+  RunId,
   ThreadId,
   ThreadTetherError,
   type ThreadTetherSetInput,
   type ThreadTetherStatus,
 } from "@t3tools/contracts";
 import * as KeyedLock from "@t3tools/shared/KeyedLock";
+import { formatThreadLink } from "@t3tools/shared/threadLinks";
 import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
@@ -23,6 +29,7 @@ import type * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 
 import * as ServerConfig from "../config.ts";
+import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import { forkParked } from "../serverActivation.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as Orchestrator from "./Orchestrator.ts";
@@ -37,23 +44,47 @@ export interface RegisterCompletionWakeInput extends CompletionWakeLinkInput {
   readonly label?: string | undefined;
 }
 
+interface RegisterCoordinatorTetherInput {
+  readonly childThreadId: ThreadId;
+  readonly projectId?: ProjectId | undefined;
+  readonly label?: string | undefined;
+  readonly deliverIfTerminal?: boolean | undefined;
+}
+
 const PendingWake = Schema.Struct({
+  kind: Schema.optional(Schema.Literal("once")),
   childThreadId: ThreadId,
   notifyThreadId: ThreadId,
   label: Schema.optional(Schema.String),
 });
 type PendingWake = typeof PendingWake.Type;
-const PendingWakesJson = Schema.fromJsonString(Schema.Array(PendingWake));
-const decodePendingWakes = Schema.decodeUnknownEffect(PendingWakesJson);
-const encodePendingWakes = Schema.encodeEffect(PendingWakesJson);
+
+const CoordinatorTether = Schema.Struct({
+  kind: Schema.Literal("coordinator"),
+  childThreadId: ThreadId,
+  projectId: Schema.optional(ProjectId),
+  label: Schema.optional(Schema.String),
+  deliveredRunIds: Schema.optional(Schema.Array(RunId)),
+});
+type CoordinatorTether = typeof CoordinatorTether.Type;
+
+const StoredWakeEntry = Schema.Union([CoordinatorTether, PendingWake]);
+type StoredWakeEntry = typeof StoredWakeEntry.Type;
+const StoredWakesJson = Schema.fromJsonString(Schema.Array(StoredWakeEntry));
+const decodeStoredWakes = Schema.decodeUnknownEffect(StoredWakesJson);
+const encodeStoredWakes = Schema.encodeEffect(StoredWakesJson);
 
 const MAX_DELIVERED_KEYS = 10_000;
 const MAX_PENDING_WAKES = 500;
+const MAX_DELIVERED_RUNS_PER_TETHER = 50;
 
 export class CompletionWakeService extends Context.Service<
   CompletionWakeService,
   {
     readonly registerWake: (input: RegisterCompletionWakeInput) => Effect.Effect<void>;
+    readonly registerCoordinatorTether: (
+      input: RegisterCoordinatorTetherInput,
+    ) => Effect.Effect<void>;
     readonly isWakePending: (input: CompletionWakeLinkInput) => Effect.Effect<boolean>;
     readonly cancelWake: (input: CompletionWakeLinkInput) => Effect.Effect<void>;
     readonly setCoordinatorWake: (
@@ -67,50 +98,105 @@ export class CompletionWakeService extends Context.Service<
 const deliveredKeyFor = (childThreadId: ThreadId, notifyThreadId: ThreadId, runId: RunId) =>
   `${childThreadId}\u0000${notifyThreadId}\u0000${runId}`;
 
+const describeRunStarter = (input: {
+  readonly run?: OrchestrationV2Run | undefined;
+  readonly childMessages: ReadonlyArray<OrchestrationV2ConversationMessage>;
+  readonly coordinatorThreadId?: ThreadId | undefined;
+}): string | undefined => {
+  if (input.run === undefined) return undefined;
+  if (
+    input.run.usageLimitContinuationOfRunId !== undefined ||
+    input.run.restartContinuationOfRunId !== undefined
+  ) {
+    return "automatic";
+  }
+  const triggerMessage = input.childMessages.find(
+    (message) => message.id === input.run?.userMessageId,
+  );
+  if (triggerMessage === undefined) return undefined;
+  if (
+    triggerMessage.scheduledTaskId !== undefined ||
+    triggerMessage.idleCompaction !== undefined ||
+    triggerMessage.createdBy === "system" ||
+    triggerMessage.creationSource === "server"
+  ) {
+    return "automatic";
+  }
+  if (triggerMessage.createdBy === "user") {
+    return "the user";
+  }
+  if (triggerMessage.senderThreadId !== undefined) {
+    if (
+      input.coordinatorThreadId !== undefined &&
+      triggerMessage.senderThreadId === input.coordinatorThreadId
+    ) {
+      return "the coordinator";
+    }
+    return `another thread (${triggerMessage.senderThreadId})`;
+  }
+  if (triggerMessage.createdBy === "agent") {
+    return "an agent";
+  }
+  return undefined;
+};
+
 const formatWakeText = (input: {
   readonly childThreadId: ThreadId;
+  readonly environmentId?: EnvironmentId | undefined;
   readonly label?: string | undefined;
   readonly childTitle?: string | undefined;
   readonly outcome: OrchestrationV2RunStatus;
+  readonly startedBy?: string | undefined;
 }) => {
-  const labelText = input.label?.trim() || input.childTitle?.trim() || "";
+  const labelText = input.childTitle?.trim() || input.label?.trim() || "";
   const subject =
-    labelText.length > 0
-      ? `Launched thread "${labelText}" (${input.childThreadId})`
-      : `Launched thread ${input.childThreadId}`;
-  return `${subject} finished with status "${input.outcome}". Inspect its result with t3_thread_read (threadId: "${input.childThreadId}") if needed.`;
+    input.environmentId !== undefined
+      ? `Thread ${formatThreadLink(
+          { environmentId: input.environmentId, threadId: input.childThreadId },
+          labelText.length > 0 ? labelText : undefined,
+        )}`
+      : labelText.length > 0
+        ? `Thread "${labelText}" (${input.childThreadId})`
+        : `Thread ${input.childThreadId}`;
+  const summary = `${subject} finished with status "${input.outcome}".`;
+  const inspect = `Inspect its result with t3_thread_read (threadId: "${input.childThreadId}") if needed.`;
+  if (input.startedBy === undefined) {
+    return `${summary} ${inspect}`;
+  }
+  return `${summary}\nStarted by: ${input.startedBy}.\n${inspect}`;
 };
 
 const make = Effect.gen(function* () {
   const engine = yield* Orchestrator.OrchestratorV2;
   const threads = yield* ThreadManagementService;
   const serverSettings = yield* ServerSettings.ServerSettingsService;
+  const environmentIdentity = yield* Effect.serviceOption(
+    ServerEnvironment.ServerEnvironmentIdentity,
+  );
+  const environmentId = Option.isSome(environmentIdentity)
+    ? yield* environmentIdentity.value.getEnvironmentId
+    : undefined;
   const childReactions = yield* KeyedLock.makeRunner<ThreadId>();
   const wakes = new Map<ThreadId, Map<ThreadId, PendingWake>>();
+  const coordinatorTethers = new Map<ThreadId, CoordinatorTether>();
   const deliveredKeys = new Set<string>();
 
-  // Pending links outlive a restart: a launched thread can finish after the server comes back.
+  // Pending links and persistent coordinator tethers outlive a restart.
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const { stateDir } = yield* ServerConfig.ServerConfig;
   const storePath = path.join(stateDir, "coordinator", "completion-wakes.json");
   const writes = yield* Semaphore.make(1);
-  const stored = yield* fs.readFileString(storePath).pipe(
-    Effect.flatMap(decodePendingWakes),
-    Effect.catchCause(() => Effect.succeed<ReadonlyArray<PendingWake>>([])),
-  );
-  for (const entry of stored) {
-    const byNotify = wakes.get(entry.childThreadId) ?? new Map<ThreadId, PendingWake>();
-    byNotify.set(entry.notifyThreadId, entry);
-    wakes.set(entry.childThreadId, byNotify);
-  }
 
   const persist = writes.withPermit(
     Effect.gen(function* () {
-      const entries = [...wakes.values()]
-        .flatMap((byNotify) => [...byNotify.values()])
-        .slice(-MAX_PENDING_WAKES);
-      const content = yield* encodePendingWakes(entries);
+      const entries: Array<StoredWakeEntry> = [
+        ...[...coordinatorTethers.values()].slice(-MAX_PENDING_WAKES),
+        ...[...wakes.values()]
+          .flatMap((byNotify) => [...byNotify.values()])
+          .slice(-MAX_PENDING_WAKES),
+      ];
+      const content = yield* encodeStoredWakes(entries);
       const staging = `${storePath}.staging`;
       yield* fs.makeDirectory(path.dirname(storePath), { recursive: true });
       yield* fs.writeFileString(staging, content);
@@ -119,6 +205,72 @@ const make = Effect.gen(function* () {
       Effect.catchCause((cause) => Effect.logWarning("saving completion wakes failed", { cause })),
     ),
   );
+
+  const stored = yield* fs.readFileString(storePath).pipe(
+    Effect.flatMap(decodeStoredWakes),
+    Effect.catchCause(() => Effect.succeed<ReadonlyArray<StoredWakeEntry>>([])),
+  );
+  const startupSettings = yield* serverSettings.getSettings.pipe(
+    Effect.catchCause(() => Effect.undefined),
+  );
+  const startupCoordinatorIds = new Set<ThreadId>();
+  if (startupSettings !== undefined) {
+    for (const override of Object.values(startupSettings.projectSettingsOverrides)) {
+      if (override.coordinatorThreadId !== undefined) {
+        startupCoordinatorIds.add(override.coordinatorThreadId);
+      }
+    }
+  }
+
+  for (const entry of stored) {
+    if (entry.kind === "coordinator") {
+      coordinatorTethers.set(entry.childThreadId, entry);
+    }
+  }
+
+  let migrated = false;
+  for (const entry of stored) {
+    if (entry.kind === "coordinator") continue;
+    if (entry.childThreadId === entry.notifyThreadId) {
+      migrated = true;
+      continue;
+    }
+    if (startupCoordinatorIds.has(entry.notifyThreadId)) {
+      const child = yield* threads
+        .getThreadRecords(entry.childThreadId, [])
+        .pipe(Effect.catchCause(() => Effect.undefined));
+      if (child !== undefined && child.thread.deletedAt !== null) {
+        migrated = true;
+        continue;
+      }
+      const matchesProjectCoordinator =
+        child === undefined ||
+        startupSettings?.projectSettingsOverrides[child.thread.projectId]?.coordinatorThreadId ===
+          entry.notifyThreadId;
+      if (matchesProjectCoordinator) {
+        const existing = coordinatorTethers.get(entry.childThreadId);
+        const projectId = child?.thread.projectId ?? existing?.projectId;
+        const label = existing?.label ?? entry.label;
+        coordinatorTethers.set(entry.childThreadId, {
+          kind: "coordinator",
+          childThreadId: entry.childThreadId,
+          ...(projectId === undefined ? {} : { projectId }),
+          ...(label === undefined ? {} : { label }),
+          ...(existing?.deliveredRunIds === undefined
+            ? {}
+            : { deliveredRunIds: existing.deliveredRunIds }),
+        });
+        migrated = true;
+        continue;
+      }
+    }
+    const byNotify = wakes.get(entry.childThreadId) ?? new Map<ThreadId, PendingWake>();
+    byNotify.set(entry.notifyThreadId, entry);
+    wakes.set(entry.childThreadId, byNotify);
+  }
+  if (migrated) {
+    yield* persist;
+  }
 
   // The runner queues work without awaiting it; RPCs need the completed reaction's result.
   const runChildReaction = Effect.fn("CompletionWakeService.runChildReaction")(function* <A, E, R>(
@@ -140,9 +292,67 @@ const make = Effect.gen(function* () {
     return true;
   };
 
-  const deliverWake = Effect.fnUntraced(function* (input: {
+  // Untraced internal helper shared by handle, isWakePending, and cancelWake spans.
+  const resolveCurrentCoordinatorId = Effect.fnUntraced(function* (
+    projectId: ProjectId | undefined,
+  ) {
+    if (projectId === undefined) return undefined;
+    const settings = yield* serverSettings.getSettings.pipe(
+      Effect.catchCause(() => Effect.undefined),
+    );
+    return settings?.projectSettingsOverrides[projectId]?.coordinatorThreadId;
+  });
+
+  // Untraced internal helper shared by deliverOneShotWake and deliverCoordinatorTether.
+  const sendWakeMessage = Effect.fnUntraced(function* (input: {
+    readonly childThreadId: ThreadId;
+    readonly notifyThreadId: ThreadId;
+    readonly notifyProjectId: ProjectId;
+    readonly label?: string | undefined;
+    readonly childTitle?: string | undefined;
+    readonly outcome: OrchestrationV2RunStatus;
+    readonly runId: RunId;
+    readonly startedBy?: string | undefined;
+  }) {
+    const suffix = `${input.childThreadId}:${input.notifyThreadId}:${input.runId}`;
+    yield* threads
+      .sendToThread({
+        projectId: input.notifyProjectId,
+        commandId: CommandId.make(`server:completion-wake:${suffix}`),
+        threadId: input.notifyThreadId,
+        messageId: MessageId.make(`message:completion-wake:${suffix}`),
+        senderThreadId: input.childThreadId,
+        text: formatWakeText({
+          childThreadId: input.childThreadId,
+          environmentId,
+          label: input.label,
+          childTitle: input.childTitle,
+          outcome: input.outcome,
+          startedBy: input.startedBy,
+        }),
+        attachments: [],
+        mode: "queue",
+        createdBy: "agent",
+        creationSource: "server",
+      })
+      .pipe(
+        Effect.catchCause((cause) =>
+          Effect.logWarning("waking thread after launched thread completion failed", {
+            childThreadId: input.childThreadId,
+            notifyThreadId: input.notifyThreadId,
+            runId: input.runId,
+            cause,
+          }),
+        ),
+      );
+  });
+
+  // Untraced per-event delivery helper inside handle/registerWake spans.
+  const deliverOneShotWake = Effect.fnUntraced(function* (input: {
     readonly childThread: OrchestrationV2AppThread | null;
+    readonly childMessages: ReadonlyArray<OrchestrationV2ConversationMessage>;
     readonly entry: PendingWake;
+    readonly run?: OrchestrationV2Run | undefined;
     readonly outcome: OrchestrationV2RunStatus;
     readonly runId: RunId;
   }) {
@@ -165,42 +375,87 @@ const make = Effect.gen(function* () {
       return;
     }
 
-    const suffix = `${input.entry.childThreadId}:${input.entry.notifyThreadId}:${input.runId}`;
-    yield* threads
-      .sendToThread({
-        projectId: notify.thread.projectId,
-        commandId: CommandId.make(`server:completion-wake:${suffix}`),
-        threadId: input.entry.notifyThreadId,
-        messageId: MessageId.make(`message:completion-wake:${suffix}`),
-        senderThreadId: input.entry.childThreadId,
-        text: formatWakeText({
-          childThreadId: input.entry.childThreadId,
-          label: input.entry.label,
-          childTitle: input.childThread?.title,
-          outcome: input.outcome,
-        }),
-        attachments: [],
-        mode: "queue",
-        createdBy: "agent",
-        creationSource: "server",
-      })
-      .pipe(
-        Effect.catchCause((cause) =>
-          Effect.logWarning("waking thread after launched thread completion failed", {
-            childThreadId: input.entry.childThreadId,
-            notifyThreadId: input.entry.notifyThreadId,
-            runId: input.runId,
-            cause,
-          }),
-        ),
-      );
+    yield* sendWakeMessage({
+      childThreadId: input.entry.childThreadId,
+      notifyThreadId: input.entry.notifyThreadId,
+      notifyProjectId: notify.thread.projectId,
+      label: input.entry.label,
+      childTitle: input.childThread?.title,
+      outcome: input.outcome,
+      runId: input.runId,
+      startedBy: describeRunStarter({
+        run: input.run,
+        childMessages: input.childMessages,
+      }),
+    });
+  });
+
+  // Untraced per-event delivery helper inside handle/registerCoordinatorTether spans.
+  const deliverCoordinatorTether = Effect.fnUntraced(function* (input: {
+    readonly childThread: OrchestrationV2AppThread | null;
+    readonly childMessages: ReadonlyArray<OrchestrationV2ConversationMessage>;
+    readonly tether: CoordinatorTether;
+    readonly run?: OrchestrationV2Run | undefined;
+    readonly outcome: OrchestrationV2RunStatus;
+    readonly runId: RunId;
+  }) {
+    if (input.tether.deliveredRunIds?.includes(input.runId) === true) {
+      return false;
+    }
+
+    const projectId = input.childThread?.projectId ?? input.tether.projectId;
+    const coordinatorId = yield* resolveCurrentCoordinatorId(projectId);
+    if (coordinatorId === undefined || coordinatorId === input.tether.childThreadId) {
+      return false;
+    }
+
+    const notify = yield* threads
+      .getThreadRecords(coordinatorId, [])
+      .pipe(Effect.catchCause(() => Effect.undefined));
+    if (
+      notify === undefined ||
+      notify.thread.deletedAt !== null ||
+      notify.thread.archivedAt !== null ||
+      (projectId !== undefined && notify.thread.projectId !== projectId)
+    ) {
+      return false;
+    }
+
+    if (!recordDelivered(deliveredKeyFor(input.tether.childThreadId, coordinatorId, input.runId))) {
+      return false;
+    }
+
+    const deliveredRunIds = [...(input.tether.deliveredRunIds ?? []), input.runId].slice(
+      -MAX_DELIVERED_RUNS_PER_TETHER,
+    );
+    coordinatorTethers.set(input.tether.childThreadId, {
+      ...input.tether,
+      ...(projectId === undefined ? {} : { projectId }),
+      deliveredRunIds,
+    });
+
+    yield* sendWakeMessage({
+      childThreadId: input.tether.childThreadId,
+      notifyThreadId: coordinatorId,
+      notifyProjectId: notify.thread.projectId,
+      label: input.tether.label,
+      childTitle: input.childThread?.title,
+      outcome: input.outcome,
+      runId: input.runId,
+      startedBy: describeRunStarter({
+        run: input.run,
+        childMessages: input.childMessages,
+        coordinatorThreadId: coordinatorId,
+      }),
+    });
+    return true;
   });
 
   const registerWake: CompletionWakeService["Service"]["registerWake"] = Effect.fn(
     "CompletionWakeService.registerWake",
   )(function* (input) {
     if (input.childThreadId === input.notifyThreadId) return;
-    yield* runChildReaction(
+    const dirty = yield* runChildReaction(
       input.childThreadId,
       Effect.gen(function* () {
         const entry: PendingWake = {
@@ -209,28 +464,35 @@ const make = Effect.gen(function* () {
           ...(input.label === undefined ? {} : { label: input.label }),
         };
         const child = yield* threads
-          .getThreadRecords(input.childThreadId, ["runs"])
+          .getThreadRecords(input.childThreadId, ["runs", "messages"])
           .pipe(Effect.catchCause(() => Effect.undefined));
         if (child !== undefined) {
           if (child.thread.deletedAt !== null) {
-            wakes.get(input.childThreadId)?.delete(input.notifyThreadId);
-            return;
+            const existing = wakes.get(input.childThreadId);
+            if (existing?.delete(input.notifyThreadId)) {
+              if (existing.size === 0) wakes.delete(input.childThreadId);
+              return true;
+            }
+            return false;
           }
           const hasPendingRun = child.runs.some((run) => !isTerminalRunStatus(run.status));
           const latestRun = child.runs.toSorted((a, b) => b.ordinal - a.ordinal)[0];
           if (!hasPendingRun && latestRun !== undefined && isTerminalRunStatus(latestRun.status)) {
             const existing = wakes.get(input.childThreadId);
+            let removed = false;
             if (existing !== undefined) {
-              existing.delete(input.notifyThreadId);
+              removed = existing.delete(input.notifyThreadId);
               if (existing.size === 0) wakes.delete(input.childThreadId);
             }
-            yield* deliverWake({
+            yield* deliverOneShotWake({
               childThread: child.thread,
+              childMessages: child.messages,
               entry,
+              run: latestRun,
               outcome: latestRun.status,
               runId: latestRun.id,
             });
-            return;
+            return removed;
           }
         }
 
@@ -240,17 +502,106 @@ const make = Effect.gen(function* () {
           wakes.set(input.childThreadId, byNotify);
         }
         byNotify.set(input.notifyThreadId, entry);
+        return true;
       }),
     );
-    yield* persist;
+    if (dirty) {
+      yield* persist;
+    }
   });
+
+  const registerCoordinatorTether: CompletionWakeService["Service"]["registerCoordinatorTether"] =
+    Effect.fn("CompletionWakeService.registerCoordinatorTether")(function* (input) {
+      const deliverIfTerminal = input.deliverIfTerminal ?? true;
+      const dirty = yield* runChildReaction(
+        input.childThreadId,
+        Effect.gen(function* () {
+          const child = yield* threads
+            .getThreadRecords(input.childThreadId, ["runs", "messages"])
+            .pipe(Effect.catchCause(() => Effect.undefined));
+          if (child !== undefined && child.thread.deletedAt !== null) {
+            return coordinatorTethers.delete(input.childThreadId);
+          }
+
+          const projectId = child?.thread.projectId ?? input.projectId;
+          const existing = coordinatorTethers.get(input.childThreadId);
+          const existingDelivered = existing?.deliveredRunIds ?? [];
+          const hasPendingRun =
+            child !== undefined && child.runs.some((run) => !isTerminalRunStatus(run.status));
+          const latestRun =
+            child === undefined
+              ? undefined
+              : child.runs.toSorted((a, b) => b.ordinal - a.ordinal)[0];
+
+          // When manually tethering a thread whose latest run already ended, record that run as
+          // delivered so a stale replay cannot wake the coordinator for past work.
+          const seededDelivered =
+            !deliverIfTerminal &&
+            !hasPendingRun &&
+            latestRun !== undefined &&
+            isTerminalRunStatus(latestRun.status) &&
+            !existingDelivered.includes(latestRun.id)
+              ? [...existingDelivered, latestRun.id].slice(-MAX_DELIVERED_RUNS_PER_TETHER)
+              : existingDelivered;
+
+          const label = input.label ?? existing?.label;
+          const tether: CoordinatorTether = {
+            kind: "coordinator",
+            childThreadId: input.childThreadId,
+            ...(projectId === undefined ? {} : { projectId }),
+            ...(label === undefined ? {} : { label }),
+            ...(seededDelivered.length === 0 ? {} : { deliveredRunIds: seededDelivered }),
+          };
+          coordinatorTethers.set(input.childThreadId, tether);
+
+          if (
+            deliverIfTerminal &&
+            child !== undefined &&
+            !hasPendingRun &&
+            latestRun !== undefined &&
+            isTerminalRunStatus(latestRun.status)
+          ) {
+            yield* deliverCoordinatorTether({
+              childThread: child.thread,
+              childMessages: child.messages,
+              tether,
+              run: latestRun,
+              outcome: latestRun.status,
+              runId: latestRun.id,
+            });
+          }
+
+          return true;
+        }),
+      );
+      if (dirty) {
+        yield* persist;
+      }
+    });
 
   const isWakePending: CompletionWakeService["Service"]["isWakePending"] = Effect.fn(
     "CompletionWakeService.isWakePending",
   )(function* (input) {
     return yield* runChildReaction(
       input.childThreadId,
-      Effect.sync(() => wakes.get(input.childThreadId)?.has(input.notifyThreadId) ?? false),
+      Effect.gen(function* () {
+        if (wakes.get(input.childThreadId)?.has(input.notifyThreadId) === true) {
+          return true;
+        }
+        const tether = coordinatorTethers.get(input.childThreadId);
+        if (tether === undefined || input.childThreadId === input.notifyThreadId) {
+          return false;
+        }
+        const child = yield* threads
+          .getThreadRecords(input.childThreadId, [])
+          .pipe(Effect.catchCause(() => Effect.undefined));
+        if (child !== undefined && child.thread.deletedAt !== null) {
+          return false;
+        }
+        const projectId = child?.thread.projectId ?? tether.projectId;
+        const currentCoordinatorId = yield* resolveCurrentCoordinatorId(projectId);
+        return currentCoordinatorId !== undefined && currentCoordinatorId === input.notifyThreadId;
+      }),
     );
   });
 
@@ -259,12 +610,26 @@ const make = Effect.gen(function* () {
   )(function* (input) {
     const removed = yield* runChildReaction(
       input.childThreadId,
-      Effect.sync(() => {
+      Effect.gen(function* () {
+        let changed = false;
         const byNotify = wakes.get(input.childThreadId);
-        if (byNotify === undefined) return false;
-        const deleted = byNotify.delete(input.notifyThreadId);
-        if (byNotify.size === 0) wakes.delete(input.childThreadId);
-        return deleted;
+        if (byNotify !== undefined && byNotify.delete(input.notifyThreadId)) {
+          if (byNotify.size === 0) wakes.delete(input.childThreadId);
+          changed = true;
+        }
+        const tether = coordinatorTethers.get(input.childThreadId);
+        if (tether !== undefined) {
+          const child = yield* threads
+            .getThreadRecords(input.childThreadId, [])
+            .pipe(Effect.catchCause(() => Effect.undefined));
+          const projectId = child?.thread.projectId ?? tether.projectId;
+          const currentCoordinatorId = yield* resolveCurrentCoordinatorId(projectId);
+          if (currentCoordinatorId === input.notifyThreadId) {
+            coordinatorTethers.delete(input.childThreadId);
+            changed = true;
+          }
+        }
+        return changed;
       }),
     );
     if (removed) {
@@ -332,16 +697,28 @@ const make = Effect.gen(function* () {
     }
 
     if (input.tethered) {
-      yield* registerWake({
+      yield* registerCoordinatorTether({
         childThreadId: input.childThreadId,
-        notifyThreadId: input.notifyThreadId,
+        projectId: child.thread.projectId,
         label: child.thread.title,
+        deliverIfTerminal: false,
       });
     } else {
-      yield* cancelWake({
-        childThreadId: input.childThreadId,
-        notifyThreadId: input.notifyThreadId,
-      });
+      const removed = yield* runChildReaction(
+        input.childThreadId,
+        Effect.sync(() => {
+          let changed = coordinatorTethers.delete(input.childThreadId);
+          const byNotify = wakes.get(input.childThreadId);
+          if (byNotify !== undefined && byNotify.delete(input.notifyThreadId)) {
+            if (byNotify.size === 0) wakes.delete(input.childThreadId);
+            changed = true;
+          }
+          return changed;
+        }),
+      );
+      if (removed) {
+        yield* persist;
+      }
     }
 
     return {
@@ -352,12 +729,17 @@ const make = Effect.gen(function* () {
     };
   });
 
+  // Untraced high-frequency domain event listener.
   const handle: CompletionWakeService["Service"]["handle"] = Effect.fnUntraced(
     function* (event) {
       if (event.type === "thread.deleted") {
         yield* childReactions.run(
           event.threadId,
-          Effect.suspend(() => (wakes.delete(event.threadId) ? persist : Effect.void)),
+          Effect.suspend(() => {
+            const removedOneShot = wakes.delete(event.threadId);
+            const removedTether = coordinatorTethers.delete(event.threadId);
+            return removedOneShot || removedTether ? persist : Effect.void;
+          }),
         );
         for (const childThreadId of Array.from(wakes.keys())) {
           yield* childReactions.run(
@@ -382,38 +764,62 @@ const make = Effect.gen(function* () {
 
       if (event.type !== "run.updated") return;
       if (!isTerminalRunStatus(event.payload.status)) return;
-      if (!wakes.has(event.threadId)) return;
+      if (!wakes.has(event.threadId) && !coordinatorTethers.has(event.threadId)) return;
 
       yield* childReactions.run(
         event.threadId,
         Effect.gen(function* () {
           const byNotify = wakes.get(event.threadId);
-          if (byNotify === undefined || byNotify.size === 0) return;
+          const tether = coordinatorTethers.get(event.threadId);
+          if ((byNotify === undefined || byNotify.size === 0) && tether === undefined) return;
 
           const child = yield* threads
-            .getThreadRecords(event.threadId, ["runs"])
+            .getThreadRecords(event.threadId, ["runs", "messages"])
             .pipe(Effect.catchCause(() => Effect.undefined));
           if (child !== undefined) {
             if (child.thread.deletedAt !== null) {
-              wakes.delete(event.threadId);
-              return yield* persist;
+              const removedOneShot = wakes.delete(event.threadId);
+              const removedTether = coordinatorTethers.delete(event.threadId);
+              if (removedOneShot || removedTether) yield* persist;
+              return;
             }
             if (child.runs.some((run) => !isTerminalRunStatus(run.status))) {
               return;
             }
           }
 
-          const targets = [...byNotify.values()];
-          wakes.delete(event.threadId);
-          for (const entry of targets) {
-            yield* deliverWake({
+          let dirty = false;
+          if (tether !== undefined) {
+            const delivered = yield* deliverCoordinatorTether({
               childThread: child?.thread ?? null,
-              entry,
+              childMessages: child?.messages ?? [],
+              tether,
+              run: event.payload,
               outcome: event.payload.status,
               runId: event.payload.id,
             });
+            if (delivered) dirty = true;
           }
-          yield* persist;
+
+          if (byNotify !== undefined && byNotify.size > 0) {
+            const targets = [...byNotify.values()];
+            wakes.delete(event.threadId);
+            dirty = true;
+            for (const entry of targets) {
+              yield* deliverOneShotWake({
+                childThread: child?.thread ?? null,
+                childMessages: child?.messages ?? [],
+                entry,
+                run: event.payload,
+                outcome: event.payload.status,
+                runId: event.payload.id,
+              });
+            }
+          }
+
+          if (dirty) {
+            yield* persist;
+          }
         }),
       );
     },
@@ -443,6 +849,7 @@ const make = Effect.gen(function* () {
 
   return CompletionWakeService.of({
     registerWake,
+    registerCoordinatorTether,
     isWakePending,
     cancelWake,
     setCoordinatorWake,

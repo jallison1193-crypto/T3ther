@@ -119,9 +119,7 @@ export function TetherBar({
         toastManager.add(
           stackedThreadToast({
             type: "error",
-            title: nextTethered
-              ? gt`Could not notify coordinator on finish`
-              : gt`Could not detach thread`,
+            title: nextTethered ? gt`Could not tether thread` : gt`Could not detach thread`,
             ...(error instanceof Error ? { description: error.message } : {}),
           }),
         );
@@ -145,7 +143,7 @@ export function TetherBar({
         <>
           <span className="inline-flex min-w-0 items-center gap-1.5 rounded-full border border-border bg-muted/50 px-2 py-0.5 text-2xs text-foreground">
             <span className="truncate">
-              <T>Tethered to coordinator · notify on finish</T>
+              <T>Tethered to coordinator · reports every run</T>
             </span>
           </span>
           {canSetTether ? (
@@ -164,14 +162,14 @@ export function TetherBar({
           <span className="min-w-0 truncate text-2xs text-muted-foreground">
             <T>Not tethered</T>
           </span>
-          {canSetTether && !runSnapshot.isLatestRunTerminal ? (
+          {canSetTether ? (
             <Button
               variant="ghost-muted"
               size="micro"
               disabled={mutating || !connected}
               onClick={() => void handleSetTether(true)}
             >
-              <T>Notify coordinator on finish</T>
+              <T>Tether to coordinator</T>
             </Button>
           ) : null}
         </>

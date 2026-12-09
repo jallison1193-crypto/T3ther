@@ -233,11 +233,6 @@ export const layer = McpToolAccess.toLayer(ProjectToolkit, {
         const scope = yield* McpInvocationContext.McpInvocationContext;
         const context = yield* readCaller();
         const { caller } = context;
-        if (input.notifyOnFinish === true && caller === undefined)
-          return yield* new OrchestratorMcpFailure({
-            code: "invalid_request",
-            message: "notifyOnFinish needs a calling thread.",
-          });
         // A retry with the same key replays the first launch: the ids derive
         // from the caller and the key, and the launch service replays a
         // command it already accepted.
@@ -292,6 +287,21 @@ export const layer = McpToolAccess.toLayer(ProjectToolkit, {
                 ),
               )).projectId
             : yield* resolveProjectId(context, input.projectId);
+        const rawServerSettings = yield* ServerSettings.ServerSettingsService.pipe(
+          Effect.flatMap((settings) => settings.getSettings),
+          Effect.mapError(unavailable),
+        );
+        const projectCoordinatorThreadId =
+          rawServerSettings.projectSettingsOverrides[projectId]?.coordinatorThreadId;
+        if (
+          input.notifyOnFinish === true &&
+          caller === undefined &&
+          projectCoordinatorThreadId === undefined
+        )
+          return yield* new OrchestratorMcpFailure({
+            code: "invalid_request",
+            message: "notifyOnFinish needs a calling thread.",
+          });
         // A retry of an accepted launch replays it: it keeps the model it started
         // with and skips the checks only a new launch needs, which the project
         // may no longer pass, such as a base branch deleted since.
@@ -401,13 +411,7 @@ export const layer = McpToolAccess.toLayer(ProjectToolkit, {
         const projectSettings =
           replaying || project === undefined
             ? undefined
-            : yield* ServerSettings.ServerSettingsService.pipe(
-                Effect.flatMap((settings) => settings.getSettings),
-                Effect.mapError(unavailable),
-                Effect.map(
-                  (settings) => resolveProjectSettings(settings, projectId, project).settings,
-                ),
-              );
+            : resolveProjectSettings(rawServerSettings, projectId, project).settings;
         // An outside caller that names no workspace follows the new-threads-in-a-worktree
         // default, as the composer does.
         const requestedStrategy =
@@ -547,12 +551,26 @@ export const layer = McpToolAccess.toLayer(ProjectToolkit, {
         const thread = result.projection.thread;
         const run = result.projection.runs.find((run) => run.userMessageId === messageId);
         const completionWake = yield* Effect.serviceOption(CompletionWake.CompletionWakeService);
-        if (input.notifyOnFinish === true && caller !== undefined && Option.isSome(completionWake))
-          yield* completionWake.value.registerWake({
-            childThreadId: thread.id,
-            notifyThreadId: caller.id,
-            label: thread.title,
-          });
+        if (Option.isSome(completionWake) && input.notifyOnFinish !== false) {
+          if (projectCoordinatorThreadId !== undefined && thread.delegatedFrom === undefined) {
+            yield* completionWake.value.registerCoordinatorTether({
+              childThreadId: thread.id,
+              projectId: thread.projectId,
+              label: thread.title,
+            });
+          }
+          if (
+            input.notifyOnFinish === true &&
+            caller !== undefined &&
+            caller.id !== projectCoordinatorThreadId
+          ) {
+            yield* completionWake.value.registerWake({
+              childThreadId: thread.id,
+              notifyThreadId: caller.id,
+              label: thread.title,
+            });
+          }
+        }
         return {
           threadId: thread.id,
           link: McpInvocationContext.threadLinkFor(scope, thread.id, thread.title),

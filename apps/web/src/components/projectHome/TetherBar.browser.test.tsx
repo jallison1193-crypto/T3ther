@@ -146,7 +146,7 @@ function setup(options?: {
 }
 
 describe("TetherBar", () => {
-  it("shows Detach when tethered and detaches on click, then lets the user re-arm notification", async () => {
+  it("shows Detach when tethered and detaches on click, then lets the user tether again", async () => {
     setup({ runStatus: "running" });
     let pending = true;
     mocks.read.mockImplementation(async (_target, _call, family) => {
@@ -163,7 +163,9 @@ describe("TetherBar", () => {
     await using screen = await render(<TetherBar parentRef={parentRef} threadId={childId} />);
 
     const bar = screen.getByRole("region", { name: "Coordinator tether" });
-    await expect.element(bar.getByText("Tethered to coordinator · notify on finish")).toBeVisible();
+    await expect
+      .element(bar.getByText("Tethered to coordinator · reports every run"))
+      .toBeVisible();
     const detachButton = bar.getByRole("button", { name: "Detach" });
     await expect.element(detachButton).toBeVisible();
 
@@ -182,10 +184,10 @@ describe("TetherBar", () => {
       threadTetherSet,
     );
     await expect.element(bar.getByText("Not tethered")).toBeVisible();
-    const notifyButton = bar.getByRole("button", { name: "Notify coordinator on finish" });
-    await expect.element(notifyButton).toBeVisible();
+    const tetherButton = bar.getByRole("button", { name: "Tether to coordinator" });
+    await expect.element(tetherButton).toBeVisible();
 
-    await userEvent.click(notifyButton);
+    await userEvent.click(tetherButton);
     expect(mocks.command).toHaveBeenLastCalledWith(
       {
         environmentId: envId,
@@ -198,31 +200,48 @@ describe("TetherBar", () => {
       undefined,
       threadTetherSet,
     );
-    await expect.element(bar.getByText("Tethered to coordinator · notify on finish")).toBeVisible();
+    await expect
+      .element(bar.getByText("Tethered to coordinator · reports every run"))
+      .toBeVisible();
     await expect.element(bar.getByRole("button", { name: "Detach" })).toBeVisible();
   });
 
-  it("refetches when the child's run finishes and hides Notify once terminal", async () => {
+  it("keeps persistent tether status after a run finishes and allows tethering a finished thread", async () => {
     setup({ runStatus: "running" });
     let pending = true;
     mocks.read.mockImplementation(async () => ({ _tag: "Success", value: { tethered: pending } }));
+    mocks.command.mockImplementation(async ({ input }) => {
+      pending = Boolean(input.tethered);
+      return { _tag: "Success", value: { tethered: pending } };
+    });
 
     const parentRef = scopeThreadRef(envId, coordinatorId);
     await using screen = await render(<TetherBar parentRef={parentRef} threadId={childId} />);
 
     const bar = screen.getByRole("region", { name: "Coordinator tether" });
-    await expect.element(bar.getByText("Tethered to coordinator · notify on finish")).toBeVisible();
+    await expect
+      .element(bar.getByText("Tethered to coordinator · reports every run"))
+      .toBeVisible();
     const readsBeforeFinish = mocks.read.mock.calls.length;
 
-    pending = false;
     mocks.shell.mockReturnValue(makeShell("completed"));
     await screen.rerender(<TetherBar parentRef={parentRef} threadId={childId} />);
 
-    await expect.element(bar.getByText("Not tethered")).toBeVisible();
     expect(mocks.read.mock.calls.length).toBeGreaterThan(readsBeforeFinish);
     await expect
-      .element(bar.getByRole("button", { name: "Notify coordinator on finish" }))
-      .not.toBeInTheDocument();
+      .element(bar.getByText("Tethered to coordinator · reports every run"))
+      .toBeVisible();
+
+    // Detaching a finished thread still offers Tether to coordinator for future runs
+    await userEvent.click(bar.getByRole("button", { name: "Detach" }));
+    await expect.element(bar.getByText("Not tethered")).toBeVisible();
+    const tetherButton = bar.getByRole("button", { name: "Tether to coordinator" });
+    await expect.element(tetherButton).toBeVisible();
+
+    await userEvent.click(tetherButton);
+    await expect
+      .element(bar.getByText("Tethered to coordinator · reports every run"))
+      .toBeVisible();
   });
 
   it("hides action buttons without operate permission and stays hidden for non-coordinators", async () => {
@@ -234,7 +253,9 @@ describe("TetherBar", () => {
       <TetherBar parentRef={parentRef} threadId={childId} />,
     );
     const bar = readOnlyScreen.getByRole("region", { name: "Coordinator tether" });
-    await expect.element(bar.getByText("Tethered to coordinator · notify on finish")).toBeVisible();
+    await expect
+      .element(bar.getByText("Tethered to coordinator · reports every run"))
+      .toBeVisible();
     await expect.element(bar.getByRole("button", { name: "Detach" })).not.toBeInTheDocument();
     await readOnlyScreen.unmount();
 

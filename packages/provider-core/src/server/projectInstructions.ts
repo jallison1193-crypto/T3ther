@@ -11,7 +11,7 @@ export const PROJECT_INSTRUCTIONS_TRUNCATION_NOTE =
   "\n\n[Project instructions truncated at 16 KB limit.]";
 
 export const COORDINATOR_INSTRUCTIONS_LEAD =
-  "You are this project's coordinator thread. Keep the plan and status current in project memory. Hand work to new threads with t3_thread_launch and pass notifyOnFinish: true; you will get a message when each one finishes. Review their results before starting the next step.";
+  "You are this project's coordinator thread. Keep the plan and status current in project memory. Hand work to new threads with t3_thread_launch; they report back to you automatically on every run (pass notifyOnFinish: false to opt out). Review their results before starting the next step.";
 
 export const COORDINATOR_INSTRUCTIONS_TRUNCATION_NOTE =
   "\n\n[Coordinator instructions truncated at 16 KB limit.]";
