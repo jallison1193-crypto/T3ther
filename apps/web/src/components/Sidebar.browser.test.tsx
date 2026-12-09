@@ -897,7 +897,7 @@ describe("sidebar settle and advance", () => {
       expect(router.state.location.pathname).toBe(`/${local.environmentId}/${next.id}`),
     );
   });
-  it.each([{ change: "deleted", apply: () => [] }])(
+  it.each([{ change: "deleted", apply: (_thread: EnvironmentThreadShell) => [] }])(
     "skips a next thread $change elsewhere while the settle was pending",
     async ({ apply }) => {
       using stack = new DisposableStack();

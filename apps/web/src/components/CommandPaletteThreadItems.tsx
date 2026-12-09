@@ -80,7 +80,7 @@ function PaletteThreadPullRequestNumber({ thread }: { thread: SidebarThreadSumma
     <ThreadSearchPullRequestNumber
       thread={thread}
       query={use(CommandPaletteThreadQueryContext)}
-      settled={thread.settledOverride === "settled"}
+      settled={false}
     />
   );
 }

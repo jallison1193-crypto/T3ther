@@ -1,9 +1,15 @@
-import { Link } from "@tanstack/react-router";
+import { settlePromise } from "@t3tools/client-runtime/state/runtime";
+import type { ContextMenuSource } from "@t3tools/contracts";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { useGT } from "gt-react";
 import { ChevronDownIcon } from "lucide-react";
 
 import { cn } from "~/lib/utils";
-import { ProjectFavicon, type ProjectFaviconProject } from "../ProjectFavicon";
+import { contextMenuSourceOf } from "../../contextMenuSource";
+import { useProjectPin } from "../../hooks/useProjectGroupUpdate";
+import { readLocalApi } from "../../localApi";
+import type { SidebarProjectSnapshot } from "../../sidebarProjectGrouping";
+import { ProjectFavicon } from "../ProjectFavicon";
 import { SidebarMenuButton } from "../ui/sidebar";
 
 export function PinnedProjectRow({
@@ -15,7 +21,7 @@ export function PinnedProjectRow({
   onOpen,
   onToggle,
 }: {
-  readonly group: ProjectFaviconProject & { projectKey: string; displayName: string };
+  readonly group: SidebarProjectSnapshot;
   readonly active: boolean;
   readonly expanded: boolean;
   readonly hasThreads: boolean;
@@ -24,8 +30,68 @@ export function PinnedProjectRow({
   readonly onToggle: () => void;
 }) {
   const gt = useGT();
+  const navigate = useNavigate();
+  const { canPinProjectGroup, setProjectGroupPinned, setProjectGroupArchived } = useProjectPin();
+  const showMenu = async (position: { x: number; y: number }, source: ContextMenuSource) => {
+    const api = readLocalApi();
+    if (!api) return;
+    const organizable = canPinProjectGroup(group);
+    const clicked = await settlePromise(() =>
+      api.contextMenu.show(
+        [
+          { id: "project-home", label: gt`Open project home`, icon: "folder" },
+          ...(organizable
+            ? [
+                group.pinned
+                  ? { id: "unpin", label: gt`Unpin project`, icon: "pin-off" }
+                  : { id: "pin", label: gt`Pin project`, icon: "pin" },
+              ]
+            : []),
+          { id: "project-settings", label: gt`Project settings`, icon: "settings" },
+          ...(organizable
+            ? [
+                {
+                  id: "archive",
+                  label: gt({ context: "verb, archives a project" })`Archive`,
+                  icon: "archive",
+                },
+              ]
+            : []),
+        ],
+        position,
+        source,
+      ),
+    );
+    if (clicked._tag === "Failure") return;
+    switch (clicked.value) {
+      case "project-home":
+        onOpen();
+        void navigate({ to: "/projects/$projectKey", params: { projectKey: group.projectKey } });
+        return;
+      case "pin":
+      case "unpin":
+        void setProjectGroupPinned(group, clicked.value === "pin");
+        return;
+      case "project-settings":
+        onOpen();
+        void navigate({
+          to: "/settings/projects",
+          search: { project: group.projectKey, machine: undefined },
+        });
+        return;
+      case "archive":
+        void setProjectGroupArchived(group, true);
+        return;
+    }
+  };
   return (
-    <div className="flex min-w-0 items-center gap-1">
+    <div
+      className="flex min-w-0 items-center gap-1"
+      onContextMenu={(event) => {
+        event.preventDefault();
+        void showMenu({ x: event.clientX, y: event.clientY }, contextMenuSourceOf(event));
+      }}
+    >
       <div className="min-w-0 flex-1">
         <SidebarMenuButton
           isActive={active}

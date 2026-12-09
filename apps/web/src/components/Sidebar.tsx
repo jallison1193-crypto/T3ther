@@ -318,6 +318,7 @@ import {
 } from "./sidebar/SidebarProjectFolderHeader";
 import {
   SidebarDragBoundary,
+  SidebarDragShift,
   SidebarSectionHeader,
   SidebarSectionPlaceholder,
 } from "./sidebar/SidebarListMarkers";
@@ -1445,7 +1446,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const {
     canPinProjectGroup: canPinProject,
     setProjectGroupPinned,
-    setProjectGroupArchived,
     toggleProjectGroupPin,
   } = useProjectPin();
   const handleProjectSettings = useStableCallback(
@@ -1504,9 +1504,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                   ]
                 : []),
               { id: "project-settings", label: gt`Project settings`, icon: "settings" },
-              ...(canPinProject(group)
-                ? [{ id: "archive", label: gt({ context: "verb, archives a project" })`Archive` }]
-                : []),
             ],
             position,
             source,
@@ -1529,9 +1526,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             return;
           case "project-settings":
             openProjectSettings(group);
-            return;
-          case "archive":
-            void setProjectGroupArchived(group, true);
             return;
         }
       })();
@@ -4029,7 +4023,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                     const groupedThreadSection = (thread: EnvironmentThreadShell) =>
                       resolveSidebarThreadSection({
                         snoozed: effectiveSnoozed(thread, { now: snoozeNow }),
-                        settled: thread.settledOverride === "settled",
+                        settled: false,
                         pinned: thread.pinnedAt != null,
                       });
                     const from = isContextDrag ? null : (dragState?.activeSection ?? null);
@@ -4085,8 +4079,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                         onDraftContextMenu={handleDraftContextMenu}
                       />,
                     ];
+                    const makingPinnedRoom =
+                      !boringSidebarEnabled && dragTargetSection === "pinned" && from !== "pinned";
                     const folderSection = (
-                      <li
+                      <SidebarDragShift
+                        shifted={makingPinnedRoom}
                         key="thread-folders"
                         className="list-none pt-2"
                         data-thread-selection-safe
@@ -4103,7 +4100,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                             renderThreadRow(thread, groupedThreadSection(thread), parent)
                           }
                         />
-                      </li>
+                      </SidebarDragShift>
                     );
                     for (const item of sidebarListItems) {
                       if (item.kind === "thread") {
@@ -4254,12 +4251,13 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                               hasProjectFolders)
                           ) {
                             items.push(
-                              <li
+                              <SidebarDragShift
+                                shifted={makingPinnedRoom}
                                 key="recents-heading"
                                 className="px-(--sidebar-row-content-inset) pt-3 pb-1 text-xs font-medium text-sidebar-muted-foreground"
                               >
                                 <T>Recents</T>
-                              </li>,
+                              </SidebarDragShift>,
                             );
                           }
                           items.push(

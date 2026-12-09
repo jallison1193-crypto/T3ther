@@ -325,12 +325,14 @@ export function groupKeybindingRows(
 }
 
 export function buildKeybindingRows(
-  keybindings: ResolvedKeybindingsConfig,
+  allKeybindings: ResolvedKeybindingsConfig,
   platform = navigator.platform,
   sendShortcut: ClientSettings["sendShortcut"] = "enter",
   resolve: MessageResolver = m,
   plugins?: ReadonlyArray<EnvironmentPlugin>,
 ): ReadonlyArray<KeybindingRow> {
+  // Fork: older keybindings files still bind Settle, which no longer does anything.
+  const keybindings = allKeybindings.filter((binding) => binding.command !== "thread.settle");
   // Multiline sending can use either shortcut; settings have no active composer prompt.
   const modifierModes =
     sendShortcut === "mod-enter-multiline" ? [false, true] : [sendShortcut === "mod-enter"];

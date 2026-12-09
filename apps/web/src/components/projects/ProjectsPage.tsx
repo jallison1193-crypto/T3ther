@@ -139,7 +139,7 @@ export function ProjectsPage() {
               <h1 className="text-xl font-semibold tracking-tight text-foreground">
                 <T>Projects</T>
               </h1>
-              {entries.length > 0 ? (
+              {entries.length > 0 || archivedEntries.length > 0 ? (
                 <Button
                   variant="outline"
                   size="sm"

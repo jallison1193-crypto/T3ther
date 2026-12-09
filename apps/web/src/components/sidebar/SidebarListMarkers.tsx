@@ -1,7 +1,8 @@
 import { CollapsibleSectionHeader } from "../ui/collapsible-section-header";
+import { useDndContext } from "@dnd-kit/core";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { type ReactNode, useLayoutEffect } from "react";
+import { type ComponentProps, type ReactNode, useLayoutEffect } from "react";
 import { cn } from "~/lib/utils";
 import {
   animateSidebarLayoutChanges,
@@ -156,5 +157,27 @@ export function SidebarSectionHeader(props: {
         {props.label}
       </CollapsibleSectionHeader>
     </SortableSidebarMarker>
+  );
+}
+
+/**
+ * A list item that is not sortable, so the sorting strategy cannot move it. `shifted` moves it one
+ * row down, in step with the rows making room above it. A transform keeps measured rects valid.
+ */
+export function SidebarDragShift({
+  shifted,
+  style,
+  ...props
+}: ComponentProps<"li"> & { readonly shifted: boolean }) {
+  const { activeNodeRect } = useDndContext();
+  return (
+    <li
+      {...props}
+      style={
+        shifted && activeNodeRect
+          ? { ...style, transform: `translateY(${activeNodeRect.height + 1}px)` }
+          : style
+      }
+    />
   );
 }
