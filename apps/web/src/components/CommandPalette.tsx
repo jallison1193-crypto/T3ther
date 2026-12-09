@@ -2212,8 +2212,8 @@ function OpenCommandPaletteDialog(props: {
   actionItems.push({
     kind: "action",
     value: "action:toggle-needs-you-section",
-    searchTerms: ["sidebar", "needs you", "waiting", "attention", "section", "hide", "show"],
-    title: sidebarNeedsYouEnabled ? gt`Hide waiting on you link` : gt`Show waiting on you link`,
+    searchTerms: ["sidebar", "rail", "needs you", "waiting", "attention", "dot", "hide", "show"],
+    title: sidebarNeedsYouEnabled ? gt`Hide waiting on you dots` : gt`Show waiting on you dots`,
     icon: <PanelLeftIcon className={ITEM_ICON_CLASS} />,
     run: async () => {
       await updateClientSettings({

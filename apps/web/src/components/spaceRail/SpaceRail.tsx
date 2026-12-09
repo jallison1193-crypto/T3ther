@@ -11,7 +11,7 @@ import { useState } from "react";
 
 import { useAnyBotsEnabled } from "~/bots/useBots";
 import { dispatchCommandPalette } from "~/commandPaletteStore";
-import { persistClientSettingsPatch } from "~/hooks/useSettings";
+import { persistClientSettingsPatch, useClientSettings } from "~/hooks/useSettings";
 import { useStableCallback } from "~/hooks/useStableCallback";
 import { cn } from "~/lib/utils";
 import { registerCommands } from "~/shortcuts/dispatcher";
@@ -23,7 +23,7 @@ import { useSidebarModeTabs } from "../sidebar/useSidebarModeTabs";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { SidebarMenu, SidebarMenuButton, SidebarMenuItem, useSidebar } from "../ui/sidebar";
 import { isLibraryRoute } from "./LibraryDrawer.logic";
-import { waitingSpacesForNeedsYou } from "./needsYou.logic";
+import { waitingSpacesForNeedsYou, type WaitingDotSpace } from "./needsYou.logic";
 import { registerSpaceNavigation, type Space } from "./spaceNavigation";
 
 export const SPACE_RAIL_WIDTH = 52;
@@ -41,10 +41,13 @@ function SpaceRailContent() {
   const botsEnabled = useAnyBotsEnabled();
   const threads = useQuietThreadShells();
   const serverConfigs = useServerConfigs();
-  const waitingSpaces = waitingSpacesForNeedsYou(
-    threads,
-    (environmentId) => serverConfigs.get(environmentId)?.settings,
-  );
+  const waitingDotsEnabled = useClientSettings((settings) => settings.sidebarNeedsYouEnabled);
+  const waitingSpaces = waitingDotsEnabled
+    ? waitingSpacesForNeedsYou(
+        threads,
+        (environmentId) => serverConfigs.get(environmentId)?.settings,
+      )
+    : new Set<WaitingDotSpace>();
   const { effectiveModeFilter, selectMode } = useSidebarModeTabs();
   const navigate = useNavigate();
   const navigateToMainApp = useNavigateToMainApp();
