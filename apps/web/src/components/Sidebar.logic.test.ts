@@ -1250,6 +1250,18 @@ describe("Working shelf (beta)", () => {
       expect(resolveSidebarDropVerb("active", "working")).toBeNull();
     });
 
+    it("rejects a drop from a settled row onto an active row in Recents", () => {
+      const recents = [
+        marker("pinned-header"),
+        row("p1", "pinned"),
+        marker("active-placeholder"),
+        row("a1", "active"),
+        row("s1", "settled"),
+      ];
+      expect(resolveSidebarDropTarget(recents, "s1", "a1", "recents")).toBeNull();
+      expect(resolveSidebarDropTarget(recents, "s1", "p1", "recents")?.section).toBe("pinned");
+    });
+
     it.each([
       ["pinned", "p1"],
       ["active", "a2"],
