@@ -4079,11 +4079,18 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                         onDraftContextMenu={handleDraftContextMenu}
                       />,
                     ];
-                    const makingPinnedRoom =
-                      !boringSidebarEnabled && dragTargetSection === "pinned" && from !== "pinned";
+                    // Pinned rows sit above Folders and Recents, so a drag across them moves both headings.
+                    const headingShift =
+                      boringSidebarEnabled || from === null || dragTargetSection === null
+                        ? 0
+                        : dragTargetSection === "pinned" && from !== "pinned"
+                          ? 1
+                          : from === "pinned" && dragTargetSection !== "pinned"
+                            ? -1
+                            : 0;
                     const folderSection = (
                       <SidebarDragShift
-                        shifted={makingPinnedRoom}
+                        shift={headingShift}
                         key="thread-folders"
                         className="list-none pt-2"
                         data-thread-selection-safe
@@ -4252,7 +4259,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                           ) {
                             items.push(
                               <SidebarDragShift
-                                shifted={makingPinnedRoom}
+                                shift={headingShift}
                                 key="recents-heading"
                                 className="px-(--sidebar-row-content-inset) pt-3 pb-1 text-xs font-medium text-sidebar-muted-foreground"
                               >

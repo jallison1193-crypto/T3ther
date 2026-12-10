@@ -161,21 +161,21 @@ export function SidebarSectionHeader(props: {
 }
 
 /**
- * A list item that is not sortable, so the sorting strategy cannot move it. `shifted` moves it one
- * row down, in step with the rows making room above it. A transform keeps measured rects valid.
+ * A list item that is not sortable, so the sorting strategy cannot move it. `shift` moves it one row
+ * down (1) or up (-1), in step with the sortable rows around it. A transform keeps measured rects valid.
  */
 export function SidebarDragShift({
-  shifted,
+  shift,
   style,
   ...props
-}: ComponentProps<"li"> & { readonly shifted: boolean }) {
+}: ComponentProps<"li"> & { readonly shift: -1 | 0 | 1 }) {
   const { activeNodeRect } = useDndContext();
   return (
     <li
       {...props}
       style={
-        shifted && activeNodeRect
-          ? { ...style, transform: `translateY(${activeNodeRect.height + 1}px)` }
+        shift !== 0 && activeNodeRect
+          ? { ...style, transform: `translateY(${shift * (activeNodeRect.height + 1)}px)` }
           : style
       }
     />

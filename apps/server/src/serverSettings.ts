@@ -268,6 +268,12 @@ export function applyProviderInstanceMutation(
  * them off. Stored values stay on disk and come back if this is removed.
  */
 function withoutAutoSettle(settings: ServerSettings): ServerSettings {
+  const withoutSettledCleanup = <T extends ServerSettings["worktreeCleanup"] | undefined>(
+    cleanup: T,
+  ) =>
+    cleanup?.mode === "custom"
+      ? { ...cleanup, rules: { ...cleanup.rules, worktreeSettledAfterDays: null } }
+      : cleanup;
   const projectSettingsOverrides = { ...settings.projectSettingsOverrides };
   for (const [projectId, entry] of Object.entries(settings.projectSettingsOverrides)) {
     const {
@@ -276,22 +282,16 @@ function withoutAutoSettle(settings: ServerSettings): ServerSettings {
       sidebarAutoSettleKeepPullRequests: _keepPullRequests,
       ...rest
     } = entry;
-    const cleanup = rest.worktreeCleanup;
     projectSettingsOverrides[ProjectId.make(projectId)] =
-      cleanup?.mode === "custom"
-        ? {
-            ...rest,
-            worktreeCleanup: {
-              ...cleanup,
-              rules: { ...cleanup.rules, worktreeSettledAfterDays: null },
-            },
-          }
-        : rest;
+      rest.worktreeCleanup === undefined
+        ? rest
+        : { ...rest, worktreeCleanup: withoutSettledCleanup(rest.worktreeCleanup) };
   }
   return {
     ...settings,
     sidebarAutoSettleOnMerge: false,
     sidebarAutoSettleAfterDays: null,
+    worktreeCleanup: withoutSettledCleanup(settings.worktreeCleanup),
     storageCleanup: { ...settings.storageCleanup, worktreeSettledAfterDays: null },
     projectSettingsOverrides,
   };

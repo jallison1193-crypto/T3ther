@@ -3543,6 +3543,17 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
           sidebarAutoSettleOnMerge: true,
           sidebarAutoSettleAfterDays: 3,
           storageCleanup: { worktreeSettledAfterDays: 3 },
+          worktreeCleanup: {
+            mode: "custom",
+            rules: {
+              worktreeKeepWhen: "uncommitted-changes",
+              worktreeAfterDays: null,
+              worktreeSettledAfterDays: 2,
+              worktreeOnMerge: false,
+              worktreeOnDelete: false,
+              worktreeUnchanged: false,
+            },
+          },
           projectSettingsOverrides: {
             "project-1": {
               sidebarAutoSettleOnMerge: true,
@@ -3572,6 +3583,10 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
         assert.isUndefined(override?.sidebarAutoSettleAfterDays);
         assert.isUndefined(override?.sidebarAutoSettleKeepPullRequests);
         assert.isNull(settings.storageCleanup.worktreeSettledAfterDays);
+        const globalCleanup = settings.worktreeCleanup;
+        assert.isNull(
+          globalCleanup?.mode === "custom" ? globalCleanup.rules.worktreeSettledAfterDays : 1,
+        );
         const cleanup = override?.worktreeCleanup;
         assert.isNull(cleanup?.mode === "custom" ? cleanup.rules.worktreeSettledAfterDays : 1);
         assert.equal(yield* fileSystem.readFileString(serverConfig.settingsPath), stored);

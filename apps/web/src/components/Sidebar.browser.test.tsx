@@ -493,6 +493,88 @@ it("keeps Recents flat when dragging an active row across a settled row", async 
   });
 });
 
+// regression: Recents rows slid up into the place where the Recents heading stayed
+it("moves the Recents heading up with its rows when a pinned row is dragged into Recents", async () => {
+  await using _viewport = await useDesktopViewport();
+  using stack = new DisposableStack();
+  const style = document.createElement("style");
+  style.textContent = appCss;
+  document.head.append(style);
+  stack.defer(() => style.remove());
+  const previous = getClientSettings();
+  stack.defer(() => __setClientSettingsForTests(previous));
+  __setClientSettingsForTests({ ...DEFAULT_CLIENT_SETTINGS, boringSidebarEnabled: false });
+  const parent = project("unpin-project");
+  const pinned = {
+    ...threadShell(parent.id, 1),
+    updatedAt: "2026-03-03T00:00:00.000Z",
+    pinnedAt: "2026-03-03T00:00:00.000Z",
+  };
+  const first = { ...threadShell(parent.id, 2), updatedAt: "2026-03-02T00:00:00.000Z" };
+  const second = { ...threadShell(parent.id, 3), updatedAt: "2026-03-01T00:00:00.000Z" };
+  vi.mocked(useProjects).mockReturnValue([parent]);
+  vi.mocked(useQuietThreadShells).mockReturnValue([pinned, first, second]);
+  vi.mocked(useThreadRouteTarget).mockReturnValue(null);
+  vi.mocked(useConnectedEnvironmentIds).mockReturnValue([parent.environmentId]);
+  vi.mocked(useServerConfigs).mockReturnValue(
+    new Map([
+      [
+        parent.environmentId,
+        { environment: { capabilities: {} } } as unknown as EnvironmentServerConfig,
+      ],
+    ]),
+  );
+  vi.mocked(useEnvironmentScope).mockReturnValue(true);
+  vi.mocked(readEnvironmentScope).mockReturnValue(true);
+  vi.mocked(useOrchestrationCommand).mockReturnValue(
+    vi.fn().mockResolvedValue(AsyncResult.success(undefined)),
+  );
+  stack.defer(() => {
+    vi.mocked(useConnectedEnvironmentIds).mockReset();
+    vi.mocked(useServerConfigs).mockReset();
+    vi.mocked(useEnvironmentScope).mockReset();
+    vi.mocked(readEnvironmentScope).mockReset();
+    vi.mocked(useOrchestrationCommand).mockReset();
+  });
+
+  await using screen = await render(
+    <SidebarProvider style={{ height: 600, minHeight: 600 }}>
+      <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+    </SidebarProvider>,
+  );
+  const source = screen.getByRole("button", { name: new RegExp(pinned.title) }).element();
+  const firstRow = screen.getByRole("button", { name: new RegExp(first.title) }).element();
+  const target = screen.getByRole("button", { name: new RegExp(second.title) }).element();
+  const sourceBox = source.getBoundingClientRect();
+  const x = sourceBox.left + sourceBox.width / 2;
+  const pointer = (type: string, y: number, buttons = 1) =>
+    new PointerEvent(type, {
+      bubbles: true,
+      cancelable: true,
+      isPrimary: true,
+      pointerId: 1,
+      pointerType: "mouse",
+      buttons,
+      clientX: x,
+      clientY: y,
+    });
+  await act(() =>
+    source.dispatchEvent(pointer("pointerdown", sourceBox.top + sourceBox.height / 2)),
+  );
+  const targetBox = target.getBoundingClientRect();
+  const targetY = targetBox.top + targetBox.height / 2;
+  await act(() => document.dispatchEvent(pointer("pointermove", sourceBox.bottom)));
+  await act(() => document.dispatchEvent(pointer("pointermove", targetY)));
+  await act(() => document.dispatchEvent(pointer("pointermove", targetY + 1)));
+  const heading = screen.getByText("Recents", { exact: true }).element();
+  expect(heading.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+    firstRow.getBoundingClientRect().top + 1,
+  );
+  const startY = sourceBox.top + sourceBox.height / 2;
+  await act(() => document.dispatchEvent(pointer("pointermove", startY)));
+  await act(() => document.dispatchEvent(pointer("pointerup", startY, 0)));
+});
+
 describe("sidebar project labels for older records", () => {
   it.each(["repository", "repository_path", "separate"] as const)(
     "keeps names on pinned and unpinned threads when grouping by %s",
