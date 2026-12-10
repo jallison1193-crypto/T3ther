@@ -263,8 +263,9 @@ export function applyProviderInstanceMutation(
 }
 
 /**
- * Fork: Archive is the "done" action, so automatic settling is off whatever is stored, globally and
- * per project. Stored values stay on disk and come back if this is removed.
+ * Fork: Archive is the "done" action, so automatic settling and settled-worktree cleanup are off
+ * whatever is stored, globally and per project. Their settings are hidden, so nothing else could turn
+ * them off. Stored values stay on disk and come back if this is removed.
  */
 function withoutAutoSettle(settings: ServerSettings): ServerSettings {
   const projectSettingsOverrides = { ...settings.projectSettingsOverrides };
@@ -275,12 +276,23 @@ function withoutAutoSettle(settings: ServerSettings): ServerSettings {
       sidebarAutoSettleKeepPullRequests: _keepPullRequests,
       ...rest
     } = entry;
-    projectSettingsOverrides[ProjectId.make(projectId)] = rest;
+    const cleanup = rest.worktreeCleanup;
+    projectSettingsOverrides[ProjectId.make(projectId)] =
+      cleanup?.mode === "custom"
+        ? {
+            ...rest,
+            worktreeCleanup: {
+              ...cleanup,
+              rules: { ...cleanup.rules, worktreeSettledAfterDays: null },
+            },
+          }
+        : rest;
   }
   return {
     ...settings,
     sidebarAutoSettleOnMerge: false,
     sidebarAutoSettleAfterDays: null,
+    storageCleanup: { ...settings.storageCleanup, worktreeSettledAfterDays: null },
     projectSettingsOverrides,
   };
 }
