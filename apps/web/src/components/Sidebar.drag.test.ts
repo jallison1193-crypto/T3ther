@@ -740,7 +740,23 @@ describe("sidebarRowsSortingStrategy", () => {
 
   // regression: a Recents row dragged over a pinned one shifted it past the Folders heading
   it("slides a row one row height even when a heading sits between rows", () => {
-    const rects = [rect(100), rect(133), rect(300)];
+    const rects = [rect(60), rect(100), rect(133), rect(300)];
+    const shift = (index: number) =>
+      sidebarRowsSortingStrategy({
+        activeIndex: 3,
+        activeNodeRect: rects[3] ?? null,
+        index,
+        rects,
+        overIndex: 1,
+      });
+    expect(shift(1)?.y).toBe(33);
+    expect(shift(2)?.y).toBe(33);
+    expect(shift(3)?.y).toBeLessThan(0);
+  });
+
+  // regression: dropping onto the Pinned heading slid it over the pinned project rows below it
+  it("keeps the Pinned heading in place when a row is dragged onto it", () => {
+    const rects = [rect(60), rect(160), rect(300)];
     const shift = (index: number) =>
       sidebarRowsSortingStrategy({
         activeIndex: 2,
@@ -749,8 +765,7 @@ describe("sidebarRowsSortingStrategy", () => {
         rects,
         overIndex: 0,
       });
-    expect(shift(0)?.y).toBe(33);
+    expect(shift(0)).toEqual(stationary);
     expect(shift(1)?.y).toBe(33);
-    expect(shift(2)?.y).toBeLessThan(0);
   });
 });

@@ -22,11 +22,13 @@ const isShelfHeader = (item: SidebarListItem | undefined) =>
 /**
  * Rows slide one row height, whatever sits between them. The stock strategy adds the gap to the
  * next sortable row, which spans the Folders and Recents heading when a Recents row is dragged
- * over a pinned one.
+ * over a pinned one. Index 0 is always the Pinned heading; pinned projects sit under it outside
+ * the sortable list, so moving it would cover them.
  */
 export const sidebarRowsSortingStrategy: SortingStrategy = (args) => {
-  const shifted = verticalListSortingStrategy(args);
   const { activeNodeRect, activeIndex, index } = args;
+  if (index === 0) return stationary;
+  const shifted = verticalListSortingStrategy(args);
   if (shifted === null || shifted.y === 0 || index === activeIndex || !activeNodeRect) {
     return shifted;
   }
