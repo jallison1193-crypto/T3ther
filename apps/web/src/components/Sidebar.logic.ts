@@ -269,8 +269,14 @@ export function resolveSidebarDropTarget(
   const active = items[activeIndex];
   if (active?.kind !== "thread" || overIndex === -1) return null;
   const moved = items.filter((_, index) => index !== activeIndex);
-  moved.splice(overIndex, 0, active);
-  const section = sectionAtSidebarSlot(moved, overIndex);
+  const over = items[overIndex];
+  // The placeholder opens the section below it, so a row dropped on it from below lands after it.
+  const slot =
+    over?.kind === "marker" && over.marker === "active-placeholder" && activeIndex > overIndex
+      ? overIndex + 1
+      : overIndex;
+  moved.splice(slot, 0, active);
+  const section = sectionAtSidebarSlot(moved, slot);
   if (layout === "recents" && active.section === "settled" && section === "active") return null;
   if (section === "working" || section === "snoozed") return null;
   const pinnedOrder: string[] = [];

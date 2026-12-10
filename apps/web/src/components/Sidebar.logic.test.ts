@@ -27,6 +27,7 @@ import {
   shouldRecedeSidebarThread,
   sortInboxThreadsByReturn,
   resolveSidebarDropTarget,
+  sidebarMarkerId,
   planSidebarThreadDrop,
   resolveSidebarReorderableThreadKeys,
   sortPinnedThreadsForSidebar,
@@ -1259,6 +1260,28 @@ describe("Working shelf (beta)", () => {
       ];
       expect(resolveSidebarDropTarget(recents, "s1", "a1", "recents")).toBeNull();
       expect(resolveSidebarDropTarget(recents, "s1", "p1", "recents")?.section).toBe("pinned");
+    });
+
+    // regression: dropping a Recents row on the Recents heading pinned it
+    it("keeps a row dropped on the Recents heading from below in Recents", () => {
+      const recents = [
+        marker("pinned-header"),
+        row("p1", "pinned"),
+        marker("active-placeholder"),
+        row("a1", "active"),
+        row("a2", "active"),
+      ];
+      expect(
+        resolveSidebarDropTarget(recents, "a2", sidebarMarkerId("active-placeholder"), "recents"),
+      ).toEqual({
+        section: "active",
+        pinnedOrder: ["p1"],
+        activeOrder: ["a2", "a1"],
+      });
+      expect(
+        resolveSidebarDropTarget(recents, "p1", sidebarMarkerId("active-placeholder"), "recents")
+          ?.section,
+      ).toBe("active");
     });
 
     it.each([
