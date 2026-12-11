@@ -1,8 +1,22 @@
+<p align="center">
+  <a href="https://jallison1193-crypto.github.io/T3ther/"><img src=".github/readme/t3ther-clasp.svg" width="64" height="64" alt="T3ther website" /></a>
+</p>
+
 <h1 align="center">T3ther</h1>
 
 <p align="center"><strong>Your AI agents, tethered into one team.</strong></p>
 
 <p align="center">Bring the Claude, Codex, Gemini and Grok subscriptions you already pay for. T3ther gives them shared projects and memory, a coordinator that hands out the work, bots that keep going while you're away, and plugins you get just by asking. For code, and for everything else.</p>
+
+<p align="center">
+  <a href="https://jallison1193-crypto.github.io/T3ther/">Website</a>
+  ·
+  <a href="https://github.com/jallison1193-crypto/T3ther/releases">Windows downloads</a>
+</p>
+
+<p align="center">
+  <img src=".github/readme/t3ther-showcase.webp" alt="T3ther Projects in dark mode with a new chat in light mode in front." />
+</p>
 
 > [!WARNING]
 > **Alpha.** One person has tested this, on Windows only. The fork's own features have not been checked on macOS, Linux or iOS. Expect rough edges, and keep backups of anything a bot or agent can touch.
