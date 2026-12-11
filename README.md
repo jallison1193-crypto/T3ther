@@ -15,7 +15,7 @@
 </p>
 
 <p align="center">
-  <img src=".github/readme/t3ther-showcase.webp" alt="T3ther Projects in dark mode with a new chat in light mode in front." />
+  <img src=".github/readme/t3ther-showcase-transparent.webp" alt="T3ther Projects in dark mode with a new chat in light mode in front." />
 </p>
 
 > [!WARNING]
