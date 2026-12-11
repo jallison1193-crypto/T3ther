@@ -2,6 +2,21 @@
 
 Base: upstream `pingdotgg/t3code` @ `ecb295516f` (2026-11-17). Research by two Gemini 4 Hydrogen xhigh agents, key paths spot-checked by Opus.
 
+## Current release roadmap
+
+### Where T3ther stands
+
+- The [website](https://jallison1193-crypto.github.io/T3ther/) and [README](../../README.md) use the approved Convergent Clasp brand. Their overlapping app screenshots are placeholders.
+- Windows 0.1.13 is available as alpha 1. Windows 0.1.14 and its update assets are in the alpha 2 draft. The Dev and Nightly badge and artwork removal has been verified on a local branch for a later build.
+- Linux desktop is on the roadmap. The existing [desktop packaging script](../../scripts/build-desktop-artifact.ts) supports an x64 AppImage build, and the Linux executable and software-center metadata still carry upstream identifiers.
+
+### What comes next
+
+1. **Prepare the next desktop candidate.** Review the badge and artwork removal. Apply the Convergent Clasp to the in-app header, desktop icons, and installer assets. Make Check for Updates show progress and a clear result, including a failed check.
+2. **Build a Linux x64 alpha.** Start with the AppImage on a Linux runner. Give the package, executable, app metadata, and icons a consistent T3ther identity. Verify that the app launches on a clean Linux desktop, can start a thread and pair a browser, and keeps its data separate from T3 Code. Check the Linux update feed and add a Debian download once its install path is verified.
+3. **Refresh the release screenshots.** Capture the branded app in light and dark mode with sample threads. Use the new captures on the website and in the README. Publish each platform once its install and launch checks pass and the release has approval.
+4. **Keep the other work visible.** Carry the unfinished upstream sync and coordinator quota reporting as separate reliability tasks. A Projects experience for iPhone remains a separate milestone.
+
 ## Ground rules
 
 - Upstream moves ~200 commits/day. Keep new logic in **new files**; touch hot files (`Orchestrator.ts`, `ClaudeAdapterV2.ts`, `CodexAdapterV2.ts`, `Sidebar.tsx`, `settings.ts`, `orchestrationV2.ts`) with 1-5 line hooks only.
@@ -201,7 +216,7 @@ Asked for 2026-11-18; do it when the fork goes public, and ask Josh before the r
 - README shots done 2026-12-04 (`.github/readme/t3ther-*.webp`, isolated home, Luna low, dark, 1440 wide): coordinator launching two threads, the Threads board, a Pomodoro plugin panel, a bot run held by the safety gate in Needs you. Local MCP error rows and real paths were hidden in the browser before capture. Skipped: a banner (no own icon art yet), the Work mode sidebar (its tabs show in every shot), the plugin GIF and the companion window (desktop only, not capturable headless). Taken out of the README 2026-12-05 until the UI redesign is decided (Josh); the files stay for later. Retake when the look changes (item 7).
 - Before the alpha release (found 2026-11-30; each needs Josh's call):
   - Done 2026-12-02: telemetry is off by default (`AnalyticsService.ts`); it runs only with `T3CODE_TELEMETRY_ENABLED=true`.
-  - Decided 2026-12-02: Josh keeps T3 Code's logo and look; the app is named T3ther.
+  - The app is named T3ther. The original alpha used the inherited look. The Convergent Clasp rollout is tracked in the current release roadmap.
   - Done 2026-12-02: the desktop app has its own name, app ID (`com.t3ther.app`), protocol and data folder (`~/.t3ther`), so it installs beside T3 Code. Its own icon is still open.
   - Done 2026-12-03 (`15e064de0b2`): in-app links no longer send fork users to T3 Code. Was: the boot error's "report a bug" (`bootError.ts`), startup recovery's releases link (`DesktopStartupRecovery.ts`), the Triage feature (files issues on `pingdotgg/t3code`), the download and privacy links (`branding.ts`, `legalLinks.ts`).
   - Done 2026-12-03 (`15e064de0b2`), except CI: CONTRIBUTING, SECURITY and issue templates point at the fork; upstream's issue and PR bots only run on `pingdotgg/t3code`. Fork CI stays off (Blacksmith runners and mirrors); `check:changed` runs locally. Issues and private vulnerability reporting turned on 2026-12-05 (Josh). Was: Issues are off; `CONTRIBUTING.md`, `SECURITY.md`, the issue templates and the PR template point at T3 Code's Discord, Discussions and security email; `ci.yml` needs Blacksmith runners; `issue-vouch`, `pr-vouch`, `pr-limits`, `pr-size` and `stale-needs-more-info` act on fork issues and PRs with no repository guard.
@@ -216,13 +231,13 @@ The 52px icon rail opens Projects, Bots, Library, Plugins, and Scheduled. The Co
 
 Rules for every slice: new fork files instead of growing upstream's `Sidebar.tsx`; existing tokens from `apps/web/src/index.css`; no looping animations; web and desktop (macOS traffic lights, Windows controls); narrow web screens show the rail inside the sidebar sheet; translated copy; command palette entries and keybindings for every space.
 
-1. Rail shell: the rail in `AppSidebarLayout`, wired to the mode filter, replacing the tab strip. Settings, plugins and usage icons move to the rail foot. Collapsing the sidebar keeps the rail visible. Done 2026-12-05. Same day, Josh had T3 Code's blue blueprint artwork turned off by default; dev builds show a small "Dev" label, and the artwork stays a choice in Settings > Appearance.
+1. Rail shell: the rail in `AppSidebarLayout`, wired to the mode filter, replacing the tab strip. Settings, plugins and usage icons move to the rail foot. Collapsing the sidebar keeps the rail visible. Done 2026-12-05. The blueprint artwork became optional that day. Removing the inherited artwork and version badges is tracked in the current release roadmap.
 2. Inbox: a drawer with every thread and bot run that needs you, across projects. Code and Work drawers get a one-line "N waiting on you" link to it. The Needs you setting keeps working. Done 2026-12-05. Replaced 2026-12-08 (Josh): the Inbox stayed empty because full-access threads rarely block, so it is gone. A Projects space now comes first in the rail: a `/projects` page with one card per project (last activity, working and waiting counts) that opens the project home. The Code and Work toggle and Bots rail icon show a dot when a thread there waits on you. The Waiting on you setting turns the dots off. Saved `space.inbox` keybindings decode as `space.projects`.
 3. Bots drawer: bot cards with status, the next run and daily run and token meters. Done 2026-12-05.
 4. Library space: opens the global Library; the drawer lists pinned and recent items. Done 2026-12-05.
 5. Tethered pane: the thread beside the coordinator gets a "Tethered to coordinator" bar showing notify-on-finish and a way to detach it. Done 2026-12-05.
 6. Inset canvas: the main pane as a rounded inset over the shell, using existing surface tokens.
-7. README screenshots retaken.
+7. Retake the README and website screenshots after the in-app clasp rollout.
 
 On 2026-12-09, Code and Work moved to a toggle at the top of the sidebar. The rail gained Plugins and Scheduled, which open the existing Settings pages. The thread sidebar now lists Pinned, Folders, and Recents. Pinned project rows open the coordinator and expand to show their threads. Rows default to one line, and the Projects page has a Pinned section.
 
