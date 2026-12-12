@@ -106,7 +106,7 @@ For this alpha there is a Windows installer, or you can run T3ther from source. 
 1. Download `T3ther-<version>-x64.exe` from [Releases](https://github.com/jallison1193-crypto/T3ther/releases) and run it.
 2. The installer isn't signed yet, so Windows SmartScreen warns you. Click **More info**, then **Run anyway**.
 
-The app doesn't update itself yet. To update, download the new installer from Releases and run it over the old one.
+On Windows 0.1.13, download the newer installer from Releases and run it over the old version. From 0.1.14 onward, use **Settings > Version > Check for Updates**. The updater only sees releases published as Latest on GitHub. Drafts and pre-releases won't appear.
 
 ### Reach T3ther from anywhere (T3 Connect)
 

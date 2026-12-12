@@ -7,12 +7,12 @@ Base: upstream `pingdotgg/t3code` @ `ecb295516f` (2026-11-17). Research by two G
 ### Where T3ther stands
 
 - The [website](https://jallison1193-crypto.github.io/T3ther/) and [README](../../README.md) use the approved Convergent Clasp brand. Their overlapping app screenshots are placeholders.
-- Windows 0.1.13 is available as alpha 1. Windows 0.1.14 and its update assets are in the alpha 2 draft. The Dev and Nightly badge and artwork removal has been verified on a local branch for a later build.
+- Windows alpha 1 shipped as 0.1.13. The 0.1.16 alpha 2 candidate combines the 0.1.15 Windows background service fix with removal of the Dev and Nightly badges and artwork.
 - Linux desktop is on the roadmap. The existing [desktop packaging script](../../scripts/build-desktop-artifact.ts) supports an x64 AppImage build, and the Linux executable and software-center metadata still carry upstream identifiers.
 
 ### What comes next
 
-1. **Prepare the next desktop candidate.** Review the badge and artwork removal. Apply the Convergent Clasp to the in-app header, desktop icons, and installer assets. Make Check for Updates show progress and a clear result, including a failed check.
+1. **Prepare the next desktop candidate.** Confirm fresh install, upgrade and reboot with the Windows service enabled before public rollout. Apply the Convergent Clasp to the in-app header, desktop icons, and installer assets. Make Check for Updates show progress and a clear result, including a failed check.
 2. **Build a Linux x64 alpha.** Start with the AppImage on a Linux runner. Give the package, executable, app metadata, and icons a consistent T3ther identity. Verify that the app launches on a clean Linux desktop, can start a thread and pair a browser, and keeps its data separate from T3 Code. Check the Linux update feed and add a Debian download once its install path is verified.
 3. **Refresh the release screenshots.** Capture the branded app in light and dark mode with sample threads. Use the new captures on the website and in the README. Publish each platform once its install and launch checks pass and the release has approval.
 4. **Keep the other work visible.** Carry the unfinished upstream sync and coordinator quota reporting as separate reliability tasks. A Projects experience for iPhone remains a separate milestone.
