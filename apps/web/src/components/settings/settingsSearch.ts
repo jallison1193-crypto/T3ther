@@ -478,13 +478,6 @@ export const SETTINGS_SEARCH_ITEMS = [
     to: "/settings/appearance",
   },
   {
-    id: "environment-identification",
-    title: msg("Environment identification"),
-    to: "/settings/appearance",
-    searchTerms: [msg("dev nightly latest channel artwork pill label hide none")],
-    targetId: "appearance-interface",
-  },
-  {
     id: "interface-font",
     title: msg("Interface font"),
     to: "/settings/appearance",
