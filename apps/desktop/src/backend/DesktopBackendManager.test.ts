@@ -217,6 +217,48 @@ function makeTestInstance(input: MakeInstanceInput) {
 }
 
 describe("DesktopBackendManager", () => {
+  it.effect("attaches and detaches without spawning or stopping the managed server", () =>
+    Effect.gen(function* () {
+      let spawned = false;
+      let launches = 0;
+      const exited = yield* Deferred.make<void>();
+      const instance = yield* makeTestInstance({
+        configResolve: Effect.sync(() => ({
+          ...baseConfig,
+          managedService: {
+            pid: 1234 + launches++,
+            ownerId: String(launches),
+            stillOwner: Effect.succeed(true),
+            waitForExit: launches === 1 ? Deferred.await(exited) : Effect.never,
+            issueCredential: Effect.succeed("test"),
+          },
+        })),
+        spawnerLayer: Layer.succeed(
+          ChildProcessSpawner.ChildProcessSpawner,
+          ChildProcessSpawner.make(() => {
+            spawned = true;
+            return Effect.die("must not spawn a second server");
+          }),
+        ),
+      });
+      yield* instance.start;
+      yield* Effect.yieldNow;
+      assert.isFalse(spawned);
+      assert.isTrue(yield* instance.waitForReady(Duration.seconds(1)));
+      yield* Deferred.succeed(exited, undefined);
+      yield* TestClock.adjust("2 seconds");
+      assert.equal(launches, 2);
+      assert.isTrue((yield* instance.snapshot).ready);
+      yield* instance.stop();
+      assert.isFalse((yield* instance.snapshot).ready);
+      yield* instance.start;
+      assert.isTrue(yield* instance.waitForReady(Duration.seconds(1)));
+      yield* instance.stop();
+      assert.equal(launches, 3);
+      assert.isFalse(spawned);
+    }).pipe(Effect.scoped),
+  );
+
   it.effect("notifies readiness waiters on HTTP readiness and stop without clock advancement", () =>
     Effect.gen(function* () {
       const probe = yield* Deferred.make<void>();

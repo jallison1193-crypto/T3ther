@@ -101,6 +101,42 @@ const bootstrapsLayer = (instances: ReadonlyArray<DesktopBackendManager.DesktopB
   Layer.merge(DesktopBackendPool.layerTest([...instances]), backendConfigurationLayer);
 
 describe("getLocalEnvironmentBootstraps", () => {
+  const { runningDistro: _distro, ...windowsConfig } = readyWslConfig;
+  it.effect("never exposes a bundled bootstrap credential for an attached service", () =>
+    Effect.gen(function* () {
+      const result = yield* getLocalEnvironmentBootstraps.handler();
+      assert.deepEqual(result, [
+        {
+          id: "primary",
+          label: "Windows",
+          runningDistro: null,
+          httpBaseUrl: "http://127.0.0.1:3774/",
+          wsBaseUrl: "ws://127.0.0.1:3774/",
+        },
+      ]);
+    }).pipe(
+      Effect.provide(
+        bootstrapsLayer([
+          {
+            ...defaultWslInstance,
+            id: DesktopBackendManager.PRIMARY_INSTANCE_ID,
+            label: Effect.succeed("Windows"),
+            currentConfig: Effect.succeedSome({
+              ...windowsConfig,
+              managedService: {
+                pid: 1234,
+                ownerId: "first",
+                stillOwner: Effect.succeed(true),
+                waitForExit: Effect.never,
+                issueCredential: Effect.die("must stay in main"),
+              },
+            }),
+          },
+        ]),
+      ),
+    ),
+  );
+
   it.effect("hands out the current window's token to a backend launched with the secret", () =>
     Effect.gen(function* () {
       const result = yield* getLocalEnvironmentBootstraps.handler();

@@ -1,6 +1,11 @@
 // @effect-diagnostics nodeBuiltinImport:off - Probes the server's native SQLite ownership lock.
+import * as NodePath from "node:path";
+import * as NodeChildProcess from "node:child_process";
+import * as NodeUtil from "node:util";
+import { AuthAdministrativeClientScopes, ORCHESTRATION_PROTOCOL_VERSION } from "@t3tools/contracts";
 import * as NodeSqlite from "node:sqlite";
 
+import { FetchHttpClient, HttpClient } from "effect/http";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -17,6 +22,7 @@ import { BACKEND_QUIT_STOP_TIMEOUT } from "./DesktopBackendManager.ts";
 const HomeOwnerRuntimeState = Schema.Struct({
   pid: Schema.Int,
   port: Schema.Int,
+  ownerId: Schema.optional(Schema.String),
   serviceManaged: Schema.optional(Schema.Boolean),
   serverVersion: Schema.optional(Schema.String),
 });
@@ -43,7 +49,11 @@ const isHomeOwnershipLocked = Effect.fn("DesktopHomeOwner.isHomeOwnershipLocked"
   const path = yield* Path.Path;
   const { stateDir } = yield* DesktopEnvironment.DesktopEnvironment;
   const lockPath = path.join(stateDir, "server-owner.sqlite");
-  return yield* Effect.sync(() => {
+  return yield* sqliteLocked(lockPath);
+});
+
+const sqliteLocked = (lockPath: string) =>
+  Effect.sync(() => {
     try {
       const db = new NodeSqlite.DatabaseSync(lockPath, { readOnly: true });
       try {
@@ -58,7 +68,6 @@ const isHomeOwnershipLocked = Effect.fn("DesktopHomeOwner.isHomeOwnershipLocked"
       return cause instanceof Error && "errcode" in cause && cause.errcode === 5;
     }
   });
-});
 
 // A quitting app's backend holds the lock until it exits, which can outlast the relaunch of an update.
 const HOME_OWNERSHIP_RELEASE_GRACE = Duration.sum(BACKEND_QUIT_STOP_TIMEOUT, Duration.seconds(3));
@@ -91,35 +100,240 @@ export const readLiveHomeOwner = Effect.fn("DesktopHomeOwner.readLiveHomeOwner")
   );
 });
 
-export const homeOwnedMessage = (owner: Option.Option<HomeOwner>): string =>
-  Option.match(owner, {
-    onNone: () =>
-      m(
-        msg(
-          "Another T3 Code server, such as the background service, is using this data directory, or an older background service is set up for it. Stop that server or try `t3 update`. If the older launcher cannot update, run `t3 service uninstall` and optionally reinstall with `t3 service install` from a current CLI. Use `npx t3@latest` if `t3` is missing or outdated, and pass `--base-dir` with the service's T3 home to each command. Then reopen T3 Code. You can also set a separate T3CODE_HOME and pair with the running server.",
-        ),
-      ),
-    onSome: (owner) => {
-      const variables = {
-        pid: String(owner.pid),
-        port: String(owner.port),
-        version: owner.serverVersion ?? "",
-      };
-      if (owner.serviceManaged) {
-        return owner.serverVersion
-          ? m(
-              msg`The T3 Code background service is using this T3 home (PID ${{ pid: variables.pid }}, port ${{ port: variables.port }}, version ${{ version: variables.version }}). Stop it with \`t3 service uninstall\`, passing \`--base-dir\` with this T3 home, and reopen T3 Code. You can also set a separate T3CODE_HOME and pair with the running server.`,
-            )
-          : m(
-              msg`The T3 Code background service is using this T3 home (PID ${{ pid: variables.pid }}, port ${{ port: variables.port }}). Stop it with \`t3 service uninstall\`, passing \`--base-dir\` with this T3 home, and reopen T3 Code. You can also set a separate T3CODE_HOME and pair with the running server.`,
-            );
-      }
-      return owner.serverVersion
-        ? m(
-            msg`Another T3 Code server (for example \`t3 serve\`, or one started over SSH) is using this T3 home (PID ${{ pid: variables.pid }}, port ${{ port: variables.port }}, version ${{ version: variables.version }}). If a T3 Code app on another machine started it over SSH, that app restarts it: remove or disconnect that SSH environment there, or quit that app. Then stop the server, and reopen T3 Code. You can also set a separate T3CODE_HOME and pair with the running server.`,
-          )
-        : m(
-            msg`Another T3 Code server (for example \`t3 serve\`, or one started over SSH) is using this T3 home (PID ${{ pid: variables.pid }}, port ${{ port: variables.port }}). If a T3 Code app on another machine started it over SSH, that app restarts it: remove or disconnect that SSH environment there, or quit that app. Then stop the server, and reopen T3 Code. You can also set a separate T3CODE_HOME and pair with the running server.`,
-          );
+const exec = NodeUtil.promisify(NodeChildProcess.execFile);
+
+export const managedOwner = Effect.fn("DesktopHomeOwner.managedOwner")(function* () {
+  const environment = yield* DesktopEnvironment.DesktopEnvironment;
+  if (
+    environment.platform !== "win32" ||
+    environment.isDevelopment ||
+    !(yield* isHomeOwnershipLocked())
+  )
+    return Option.none<HomeOwner>();
+  return Option.filter(
+    yield* readLiveHomeOwner(),
+    (owner) =>
+      owner.serviceManaged === true &&
+      !!owner.ownerId &&
+      owner.port > 0 &&
+      owner.port <= 65535 &&
+      /^\d+\.\d+\.\d+(?:-[a-zA-Z0-9.-]+)?(?:\+[a-zA-Z0-9.-]+)?$/.test(owner.serverVersion ?? ""),
+  );
+});
+
+const decodeCredential = Schema.decodeOption(
+  Schema.fromJsonString(Schema.Struct({ credential: Schema.NonEmptyString })),
+);
+const descriptor = Schema.Struct({
+  serverVersion: Schema.String,
+  orchestrationProtocolVersion: Schema.Int,
+});
+const serviceState = Schema.fromJsonString(Schema.Struct({ activeVersion: Schema.String }));
+
+class ServiceUnavailable extends Schema.TaggedError<ServiceUnavailable>()(
+  "DesktopServiceUnavailable",
+  {},
+) {}
+async function verifyWindowsService(owner: HomeOwner, exe: string, signal: AbortSignal) {
+  const shell = NodePath.win32.join(
+    process.env.SystemRoot ?? "C:/Windows",
+    "System32",
+    "WindowsPowerShell",
+    "v1.0",
+    "powershell.exe",
+  );
+  const { stdout } = await exec(
+    shell,
+    [
+      "-NoProfile",
+      "-NonInteractive",
+      "-Command",
+      `$ErrorActionPreference = 'Stop'
+      $p = Get-Process -Id ${owner.pid}
+      if ($p.Path -ne $env:T3THER_EXPECTED_EXE) { exit 1 }
+      $listeners = Get-NetTCPConnection -State Listen -LocalPort ${owner.port} |
+        Where-Object { $_.LocalAddress -in '127.0.0.1','0.0.0.0','::','::1' }
+      if (!$listeners -or ($listeners | Where-Object { $_.OwningProcess -ne $p.Id })) { exit 1 }
+      if ($listeners.LocalAddress -contains '127.0.0.1' -or $listeners.LocalAddress -contains '0.0.0.0') { '127.0.0.1' } else { '[::1]' }`,
+    ],
+    {
+      env: { ...process.env, T3THER_EXPECTED_EXE: exe },
+      windowsHide: true,
+      timeout: 10000,
+      signal,
     },
+  );
+  const host = stdout.trim();
+  return host === "127.0.0.1" || host === "[::1]" ? host : undefined;
+}
+
+export const resolveManagedService = Effect.fn("DesktopHomeOwner.resolveManagedService")(
+  function* () {
+    const candidate = yield* managedOwner();
+    if (Option.isNone(candidate)) return Option.none();
+    const owner = candidate.value;
+    if (!owner.ownerId) return Option.none();
+    const fs = yield* FileSystem.FileSystem;
+    const { baseDir, path } = yield* DesktopEnvironment.DesktopEnvironment;
+    const state = yield* fs
+      .readFileString(path.join(baseDir, "runtime", "service-state.json"))
+      .pipe(Effect.flatMap(Schema.decodeUnknownEffect(serviceState)), Effect.option);
+    if (Option.isNone(state) || state.value.activeVersion !== owner.serverVersion)
+      return Option.none();
+    const exe = path.join(baseDir, "runtime", "versions", state.value.activeVersion, "t3.exe");
+
+    const context = yield* Effect.context<
+      FileSystem.FileSystem | Path.Path | DesktopEnvironment.DesktopEnvironment
+    >();
+    const stillOwner = managedOwner().pipe(
+      Effect.provideContext(context),
+      Effect.map(
+        (current) =>
+          Option.isSome(current) &&
+          current.value.ownerId === owner.ownerId &&
+          current.value.pid === owner.pid &&
+          current.value.port === owner.port &&
+          current.value.serverVersion === owner.serverVersion,
+      ),
+    );
+    // A live PID and a runtime file alone cannot establish who owns the loopback socket.
+    const host = yield* Effect.tryPromise({
+      try: (signal) => verifyWindowsService(owner, exe, signal),
+      catch: () => new ServiceUnavailable(),
+    }).pipe(Effect.orElseSucceed(() => false));
+    if (!host) return Option.none();
+    const httpBaseUrl = new URL(`http://${host}:${owner.port}/`);
+    const compatible = yield* HttpClient.get(
+      new URL("/.well-known/t3/environment", httpBaseUrl),
+    ).pipe(
+      Effect.flatMap((response) =>
+        response.status === 200 ? response.json : Effect.succeed(null),
+      ),
+      Effect.flatMap(Schema.decodeUnknownEffect(descriptor)),
+      Effect.map(
+        (info) =>
+          info.serverVersion === owner.serverVersion &&
+          info.orchestrationProtocolVersion === ORCHESTRATION_PROTOCOL_VERSION,
+      ),
+      Effect.provide(FetchHttpClient.layer),
+      Effect.provideService(FetchHttpClient.RequestInit, { redirect: "error" }),
+      Effect.timeout("5 seconds"),
+      Effect.orElseSucceed(() => false),
+    );
+    if (!compatible || !(yield* stillOwner)) return Option.none();
+    // Use the owning version's local auth command so an upgrade never migrates a live service's database.
+    const issueCredential = Effect.gen(function* () {
+      const unavailable = new ServiceUnavailable();
+      if (!(yield* stillOwner)) return yield* unavailable;
+      const output = yield* Effect.tryPromise({
+        try: async (signal) =>
+          (
+            await exec(
+              exe,
+              [
+                "auth",
+                "pairing",
+                "create",
+                "--base-dir",
+                baseDir,
+                "--label",
+                "T3ther Desktop",
+                "--ttl",
+                "1m",
+                "--json",
+                ...AuthAdministrativeClientScopes.flatMap((scope) => ["--scope", scope]),
+              ],
+              {
+                windowsHide: true,
+                timeout: 15000,
+                signal,
+                env: {
+                  ...process.env,
+                  T3CODE_HOME: baseDir,
+                  ELECTRON_RUN_AS_NODE: undefined,
+                  T3CODE_DEV_URL: undefined,
+                },
+              },
+            )
+          ).stdout.trim(),
+        catch: () => unavailable,
+      });
+      const issued = decodeCredential(output);
+      if (Option.isNone(issued) || !(yield* stillOwner)) return yield* unavailable;
+      return issued.value.credential;
+    });
+    const waitForExit = Effect.gen(function* () {
+      while (yield* stillOwner) yield* Effect.sleep("2 seconds");
+    });
+    return Option.some({
+      httpBaseUrl,
+      managedService: {
+        pid: owner.pid,
+        ownerId: owner.ownerId,
+        stillOwner,
+        issueCredential,
+        waitForExit,
+      },
+    });
+  },
+);
+
+export const serviceStarting = Effect.fn("DesktopHomeOwner.serviceStarting")(function* () {
+  const { platform, isDevelopment, path, baseDir } = yield* DesktopEnvironment.DesktopEnvironment;
+  return (
+    platform === "win32" &&
+    !isDevelopment &&
+    (yield* sqliteLocked(path.join(baseDir, "runtime", "service-serving.lock")))
+  );
+});
+
+// The launcher holds service-serving.lock across an update even while neither child
+// owns the database. Taking the home in that gap would interrupt trial activation.
+export const resolveWindowsHome = Effect.fn("DesktopHomeOwner.resolveWindowsHome")(function* () {
+  const { platform, isDevelopment } = yield* DesktopEnvironment.DesktopEnvironment;
+  if (platform !== "win32" || isDevelopment) return { kind: "free" } as const;
+  const serving = serviceStarting();
+  if (!(yield* serving) && Option.isNone(yield* managedOwner())) {
+    if (yield* awaitHomeOwnershipRelease()) {
+      if (!(yield* serving)) return { kind: "free" } as const;
+    }
+  }
+  const resolve = Effect.gen(function* () {
+    while (true) {
+      const service = yield* resolveManagedService();
+      if (Option.isSome(service)) return { kind: "attached", service: service.value } as const;
+      if (!(yield* serving)) {
+        if (!(yield* isHomeOwnershipLocked())) return { kind: "free" } as const;
+        return { kind: "blocked" } as const;
+      }
+      if (Option.isSome(yield* managedOwner())) return { kind: "blocked" } as const;
+      yield* Effect.sleep(HOME_OWNERSHIP_RELEASE_POLL_INTERVAL);
+    }
   });
+  return yield* resolve.pipe(
+    Effect.timeoutOrElse({
+      duration: "90 seconds",
+      orElse: () => Effect.succeed({ kind: "blocked" } as const),
+    }),
+  );
+});
+
+export const homeOwnedMessage = (owner: Option.Option<HomeOwner>): string => {
+  if (Option.isNone(owner))
+    return m(
+      msg(
+        "T3ther cannot safely open this data folder. Wait for the other server to finish shutting down, then reopen T3ther. Do not delete the database or lock files.",
+      ),
+    );
+  const { pid, port, serverVersion, serviceManaged } = owner.value;
+  const details = serverVersion
+    ? `PID ${pid}, port ${port}, version ${serverVersion}`
+    : `PID ${pid}, port ${port}`;
+  return serviceManaged
+    ? m(
+        msg`T3ther could not verify the background service (${{ details }}). Let active jobs finish, then restart the service and reopen T3ther. Your data folder is still protected.`,
+      )
+    : m(
+        msg`Another server is using the T3ther data folder (${{ details }}). Finish any active work and close that server before reopening T3ther.`,
+      );
+};

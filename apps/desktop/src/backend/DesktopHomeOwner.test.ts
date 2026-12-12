@@ -32,7 +32,7 @@ const withTempHome = <A, E>(
         DesktopEnvironment.layer({
           dirname: "/repo/apps/desktop/src",
           homeDirectory: home,
-          platform: "linux",
+          platform: "win32",
           processArch: "x64",
           appVersion: "0.0.0",
           appPath: "/repo",
@@ -93,6 +93,67 @@ describe("DesktopHomeOwner.readLiveHomeOwner", () => {
         Option.isNone(yield* readOwnerWithRuntimeFile(JSON.stringify({ pid: 0, port: 3790 }))),
       );
     }),
+  );
+});
+
+describe("DesktopHomeOwner.managedOwner", () => {
+  it.effect("waits across the launcher update gap, then allows a free desktop home", () =>
+    withTempHome((userdata) =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const runtime = `${userdata}/../runtime`;
+        yield* fs.makeDirectory(runtime);
+        assert.equal((yield* DesktopHomeOwner.resolveWindowsHome()).kind, "free");
+        const lock = new NodeSqlite.DatabaseSync(`${runtime}/service-serving.lock`);
+        try {
+          lock.exec("BEGIN EXCLUSIVE");
+          const opening = yield* Effect.forkChild(DesktopHomeOwner.resolveWindowsHome());
+          yield* TestClock.adjust("2 seconds");
+          assert.isUndefined(opening.pollUnsafe());
+          lock.exec("ROLLBACK");
+          yield* TestClock.adjust("1 second");
+          assert.equal((yield* Fiber.join(opening)).kind, "free");
+        } finally {
+          lock.close();
+        }
+      }),
+    ),
+  );
+
+  it.effect("requires a held lock, a managed live process and an exact local runtime", () =>
+    withTempHome((userdata) =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const owner = {
+          pid: process.pid,
+          port: 3773,
+          ownerId: "launch-1",
+          serviceManaged: true,
+          serverVersion: "0.1.13",
+        };
+        const publish = (record: typeof owner) =>
+          fs.writeFileString(`${userdata}/server-runtime.json`, JSON.stringify(record));
+        yield* publish(owner);
+        assert.isTrue(Option.isNone(yield* DesktopHomeOwner.managedOwner()));
+        const db = new NodeSqlite.DatabaseSync(`${userdata}/server-owner.sqlite`);
+        try {
+          db.exec("BEGIN EXCLUSIVE");
+          assert.deepStrictEqual(yield* DesktopHomeOwner.managedOwner(), Option.some(owner));
+          assert.isTrue(Option.isNone(yield* DesktopHomeOwner.resolveManagedService()));
+          for (const record of [
+            { ...owner, serviceManaged: false },
+            { ...owner, ownerId: "" },
+            { ...owner, serverVersion: "../0.1.13" },
+            { ...owner, port: 65536 },
+          ]) {
+            yield* publish(record);
+            assert.isTrue(Option.isNone(yield* DesktopHomeOwner.managedOwner()));
+          }
+        } finally {
+          db.close();
+        }
+      }),
+    ),
   );
 });
 

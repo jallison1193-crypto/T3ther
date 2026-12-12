@@ -83,6 +83,13 @@ export interface BackendReadinessProbe {
 }
 
 export interface DesktopBackendStartConfig extends BackendProcessContext {
+  readonly managedService?: {
+    readonly pid: number;
+    readonly ownerId: string;
+    readonly stillOwner: Effect.Effect<boolean>;
+    readonly waitForExit: Effect.Effect<void>;
+    readonly issueCredential: Effect.Effect<string, Error>;
+  };
   readonly args: ReadonlyArray<string>;
   readonly env: Record<string, string | undefined>;
   /** False passes env verbatim, preventing the Windows T3CODE_HOME from leaking into WSL. */
@@ -268,13 +275,16 @@ export interface DesktopBackendInstance {
 export interface BackendInstanceSpec {
   readonly id: BackendInstanceId;
   readonly label: Effect.Effect<string>;
-  readonly configResolve: Effect.Effect<DesktopBackendStartConfig, PlatformError.PlatformError>;
+  readonly configResolve: Effect.Effect<
+    DesktopBackendStartConfig | null,
+    PlatformError.PlatformError
+  >;
   readonly trackProcess?: TrackBackendProcess;
   /** Receives the ready run's URL and pid; reading current config could race a subsequent restart. */
   readonly onReady?: (httpBaseUrl: URL, pid: number) => Effect.Effect<void>;
   readonly onShutdown?: () => Effect.Effect<void>;
   readonly onPreflightFailed?: (failure: PreflightFailure) => Effect.Effect<boolean>;
-  readonly onStateDirOwned?: () => Effect.Effect<void>;
+  readonly onStateDirOwned?: () => Effect.Effect<void | "reattach">;
   /** Fires on each repeated crash or readiness timeout until the backend becomes ready. */
   readonly onStartupFailure?: (failure: BackendStartupFailure) => Effect.Effect<void>;
   readonly onMigrationProgress?: (
@@ -460,6 +470,14 @@ const decodeDesktopTelemetryControlLine = Schema.decodeUnknownEffect(
 export const runBackendProcess = Effect.fn("runBackendProcess")(function* (
   options: RunBackendProcessOptions,
 ): Effect.fn.Return<BackendProcessExit, BackendProcessError, BackendProcessRunRequirements> {
+  if (options.managedService) {
+    // The launcher owns this process. Closing a desktop run only cancels observation.
+    const detached = yield* Deferred.make<void>();
+    yield* Effect.addFinalizer(() => Deferred.succeed(detached, undefined));
+    yield* options.onReady?.(options.managedService.pid) ?? Effect.void;
+    yield* Effect.raceFirst(options.managedService.waitForExit, Deferred.await(detached));
+    return { code: Option.none(), reason: "background service disconnected" };
+  }
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
   const bootstrapJson = yield* encodeBootstrapJson(options.bootstrap).pipe(
     Effect.mapError(
@@ -807,7 +825,7 @@ export const makeBackendInstance = Effect.fn("makeBackendInstance")(function* (
             latest.ready ? { ...latest, ready: false } : latest,
           );
         }
-        const config = yield* spec.configResolve.pipe(
+        const resolved = yield* spec.configResolve.pipe(
           Effect.tapError((error) =>
             logInstanceError("failed to generate desktop backend configuration", {
               cause: error.message,
@@ -815,14 +833,23 @@ export const makeBackendInstance = Effect.fn("makeBackendInstance")(function* (
           ),
           Effect.option,
         );
-        if (Option.isNone(config)) {
+        if (Option.isNone(resolved)) {
           if (current.desiredRunning) {
             yield* scheduleRestart("failed to generate desktop backend configuration");
           }
           return;
         }
+        if (resolved.value === null) {
+          yield* SubscriptionRef.update(state, (latest) => ({
+            ...latest,
+            desiredRunning: false,
+            config: Option.none(),
+          }));
+          return;
+        }
+        const config = resolved.value;
         const entryExists = yield* fileSystem
-          .exists(config.value.entryPath)
+          .exists(config.entryPath)
           .pipe(Effect.orElseSucceed(() => false));
 
         const resetFatalPreflightCounter =
@@ -832,11 +859,11 @@ export const makeBackendInstance = Effect.fn("makeBackendInstance")(function* (
           ...latest,
           desiredRunning: true,
           ready: false,
-          config: Option.some(config.value),
+          config: Option.some(config),
           preflightFailureAttempt: resetFatalPreflightCounter ? 0 : latest.preflightFailureAttempt,
         }));
 
-        const preflightFailure = config.value.preflightFailure;
+        const preflightFailure = config.preflightFailure;
         if (Option.isSome(preflightFailure)) {
           const { reason, fatal, retryLimit } = preflightFailure.value;
           if (!fatal && retryLimit === undefined) {
@@ -891,8 +918,8 @@ export const makeBackendInstance = Effect.fn("makeBackendInstance")(function* (
           latest.preflightFailureAttempt === 0 ? latest : { ...latest, preflightFailureAttempt: 0 },
         );
 
-        if (!entryExists) {
-          yield* scheduleRestart(`missing server entry at ${config.value.entryPath}`);
+        if (!entryExists && !config.managedService) {
+          yield* scheduleRestart(`missing server entry at ${config.entryPath}`);
           return;
         }
 
@@ -994,7 +1021,14 @@ export const makeBackendInstance = Effect.fn("makeBackendInstance")(function* (
                     ...latest,
                     desiredRunning: false,
                   }));
-                  yield* (spec.onStateDirOwned?.() ?? Effect.void).pipe(Effect.ignore);
+                  const action = spec.onStateDirOwned ? yield* spec.onStateDirOwned() : undefined;
+                  if (action === "reattach") {
+                    yield* SubscriptionRef.update(state, (latest) => ({
+                      ...latest,
+                      desiredRunning: true,
+                    }));
+                    yield* scheduleRestart("background service acquired the home");
+                  }
                   return;
                 }
                 yield* scheduleRestart(reason, exitCode);
@@ -1004,7 +1038,7 @@ export const makeBackendInstance = Effect.fn("makeBackendInstance")(function* (
         });
 
         const program = runBackendProcess({
-          ...config.value,
+          ...config,
           ...(spec.trackProcess === undefined ? {} : { trackProcess: spec.trackProcess }),
           desktopTelemetryStream: desktopTelemetryPublisher.encoded,
           desktopBrowserStream: desktopBrowserHost.events,
@@ -1021,7 +1055,7 @@ export const makeBackendInstance = Effect.fn("makeBackendInstance")(function* (
             yield* spec.onMigrationProgress?.(null) ?? Effect.void;
             outputDecoders = makeOutputDecoders();
             yield* backendOutputLog.beginSession({
-              details: `pid=${pid} port=${config.value.bootstrap.port} cwd=${config.value.cwd}`,
+              details: `pid=${pid} port=${config.bootstrap.port} cwd=${config.cwd}`,
             });
           }),
           onExitObserved: () =>
@@ -1051,15 +1085,12 @@ export const makeBackendInstance = Effect.fn("makeBackendInstance")(function* (
 
             yield* Ref.set(migrationProgress, null);
             yield* spec.onMigrationProgress?.(null) ?? Effect.void;
-            yield* spec.onReady?.(config.value.httpBaseUrl, pid) ?? Effect.void;
-            if (
-              config.value.runningDistro !== undefined &&
-              config.value.wslRuntimeId !== undefined
-            ) {
+            yield* spec.onReady?.(config.httpBaseUrl, pid) ?? Effect.void;
+            if (config.runningDistro !== undefined && config.wslRuntimeId !== undefined) {
               yield* wslEnvironment.pruneRuntimes(
-                config.value.runningDistro,
-                config.value.wslRuntimeId,
-                config.value.wslT3Home ?? null,
+                config.runningDistro,
+                config.wslRuntimeId,
+                config.wslT3Home ?? null,
               );
             }
           }),

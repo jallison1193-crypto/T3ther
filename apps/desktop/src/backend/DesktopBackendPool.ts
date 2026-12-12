@@ -197,6 +197,7 @@ export const layer = Layer.effect(
 
     // The main window loads during startup and reads the primary endpoint once; a Windows fallback
     // before the first readiness replaces the WSL endpoint it read.
+    let lastPrimaryUrl: string | undefined;
     let primaryWasReady = false;
     let reloadMainOnReady = false;
     const reloadStaleMain = Effect.suspend(() => {
@@ -247,11 +248,43 @@ export const layer = Layer.effect(
       },
     );
 
+    const refuseOwner = DesktopHomeOwner.readLiveHomeOwner().pipe(
+      Effect.flatMap((owner) =>
+        electronDialog.showErrorBox(
+          m(msg("T3ther cannot open this data folder")),
+          DesktopHomeOwner.homeOwnedMessage(owner),
+        ),
+      ),
+      Effect.provideContext(homeOwnerContext),
+      Effect.andThen(electronApp.quit),
+    );
+    let lastServiceOwner: string | undefined;
     const primary = yield* DesktopBackendManager.makeBackendInstance({
       id: DesktopBackendManager.PRIMARY_INSTANCE_ID,
       // Resolve lazily: startup loads persisted settings after pool initialization.
       label: configuration.resolvePrimaryLabel,
-      configResolve: configuration.resolvePrimary,
+      configResolve: Effect.gen(function* () {
+        const config = yield* configuration.resolvePrimary;
+        if (config.runningDistro !== undefined || Option.isSome(config.preflightFailure))
+          return config;
+        const home = yield* DesktopHomeOwner.resolveWindowsHome().pipe(
+          Effect.provideContext(homeOwnerContext),
+        );
+        if (home.kind === "blocked") {
+          yield* refuseOwner;
+          return null;
+        }
+        const service = home.kind === "attached" ? home.service : undefined;
+        if (primaryWasReady && lastServiceOwner !== service?.managedService.ownerId)
+          reloadMainOnReady = true;
+        lastServiceOwner = service?.managedService.ownerId;
+        if (!service) return config;
+        return {
+          ...config,
+          ...service,
+          bootstrap: { ...config.bootstrap, port: Number(service.httpBaseUrl.port) },
+        };
+      }),
       ...(recovery === undefined
         ? {}
         : {
@@ -263,8 +296,10 @@ export const layer = Layer.effect(
               ),
           }),
       // Absorb window errors so readiness can reset restartAttempt.
-      onReady: (httpBaseUrl, pid) =>
-        FiberHandle.run(updateMarkerWait, releaseUpdateMarker(httpBaseUrl, pid)).pipe(
+      onReady: (httpBaseUrl, pid) => {
+        if (lastPrimaryUrl && lastPrimaryUrl !== httpBaseUrl.href) reloadMainOnReady = true;
+        lastPrimaryUrl = httpBaseUrl.href;
+        return FiberHandle.run(updateMarkerWait, releaseUpdateMarker(httpBaseUrl, pid)).pipe(
           Effect.andThen(reloadStaleMain),
           Effect.andThen(desktopWindow.handleBackendReady(httpBaseUrl)),
           // Only once the main window exists, so the recovery window never closes into nothing.
@@ -274,7 +309,8 @@ export const layer = Layer.effect(
               error: error.message,
             }),
           ),
-        ),
+        );
+      },
       onStartupFailure: (failure) =>
         SubscriptionRef.set(primaryBackendStartup, { _tag: "Failing", ...failure }),
       onMigrationProgress: (progress) => Ref.set(databaseMigrationProgress, progress),
@@ -283,17 +319,20 @@ export const layer = Layer.effect(
           Effect.andThen(desktopWindow.handleBackendNotReady),
         ),
       onPreflightFailed: handlePrimaryPreflightFailure,
-      onStateDirOwned: () =>
-        DesktopHomeOwner.readLiveHomeOwner().pipe(
-          Effect.flatMap((owner) =>
-            electronDialog.showErrorBox(
-              m(msg("This T3 home is unavailable")),
-              DesktopHomeOwner.homeOwnedMessage(owner),
-            ),
-          ),
-          Effect.provideContext(homeOwnerContext),
-          Effect.andThen(electronApp.quit),
-        ),
+      onStateDirOwned: Effect.fn("desktop.backendPool.onStateDirOwned")(function* () {
+        if (
+          (yield* DesktopHomeOwner.serviceStarting().pipe(
+            Effect.provideContext(homeOwnerContext),
+          )) ||
+          Option.isSome(
+            yield* DesktopHomeOwner.managedOwner().pipe(Effect.provideContext(homeOwnerContext)),
+          )
+        ) {
+          reloadMainOnReady = true;
+          return "reattach" as const;
+        }
+        yield* refuseOwner;
+      }),
     });
 
     const instancesRef = yield* SynchronizedRef.make<

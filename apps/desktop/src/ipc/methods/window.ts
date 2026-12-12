@@ -202,7 +202,7 @@ export const getLocalEnvironmentBootstraps = DesktopIpc.makeSyncIpcMethod({
         wsBaseUrl: toWebSocketBaseUrl(httpBaseUrl),
         // The renderer uses this token with httpBaseUrl once the backend has reported ready.
         // Use the current window's derived token; the launch config's token may be stale.
-        ...(!snapshot.ready
+        ...(!snapshot.ready || config.value.managedService
           ? {}
           : bootstrap.desktopBootstrapSecret
             ? { bootstrapToken: yield* configuration.currentBootstrapToken }

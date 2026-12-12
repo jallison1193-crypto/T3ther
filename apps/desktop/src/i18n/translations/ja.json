@@ -1,6 +1,6 @@
 {
   "2fee050dedbec431": "T3ther の起動に失敗しました",
-  "eb7a98801da6a8d7": "この T3 ホームは利用できません",
+  "06475f718df0668a": "T3ther cannot open this data folder",
   "0d4569fb5cff90e0": "新しいバージョンを確認しています…",
   "be924a534cb8ecc5": [
     "バージョン ",
@@ -41,38 +41,16 @@
   "95860e10448e8564": "今回の起動では Windows バックエンドを使用し、次回アプリの起動時に WSL を再試行します。",
   "1d2cdba7f33a334f": "WSL バックエンドを起動できませんでした",
   "e6b24de52db30a61": "T3ther を開けるように Windows バックエンドに切り替えます。WSL ディストリビューションを修正したら、設定 > 共有とアクセスで WSL バックエンドを再度有効にしてください。",
-  "f2fcf18e12c0e62e": "バックグラウンドサービスなどの別の T3 Code サーバーがこのデータディレクトリを使用しているか、古いバックグラウンドサービスがこのディレクトリ用に設定されています。そのサーバーを停止するか、`t3 update` を試してください。古いランチャーが更新できない場合は、`t3 service uninstall` を実行し、必要に応じて最新の CLI から `t3 service install` で再インストールしてください。`t3` がない、または古い場合は `npx t3@latest` を使い、各コマンドにサービスの T3 ホームを指定した `--base-dir` を渡してください。その後、T3 Code を開き直してください。別の T3CODE_HOME を設定して、実行中のサーバーとペアリングすることもできます。",
-  "f8a451b31416092a": [
-    "T3 Code のバックグラウンドサービスがこの T3 ホームを使用しています (PID ",
-    ["pid"],
-    "、ポート ",
-    ["port"],
-    "、バージョン ",
-    ["version"],
-    ")。この T3 ホームを指定した `--base-dir` を付けて `t3 service uninstall` で停止し、T3 Code を開き直してください。別の T3CODE_HOME を設定して、実行中のサーバーとペアリングすることもできます。"
+  "1b7ae2c4fe4586f9": "T3ther cannot safely open this data folder. Wait for the other server to finish shutting down, then reopen T3ther. Do not delete the database or lock files.",
+  "d5690e86c7a7feaa": [
+    "T3ther could not verify the background service (",
+    ["details"],
+    "). Let active jobs finish, then restart the service and reopen T3ther. Your data folder is still protected."
   ],
-  "d330689bf4d09b3c": [
-    "T3 Code のバックグラウンドサービスがこの T3 ホームを使用しています (PID ",
-    ["pid"],
-    "、ポート ",
-    ["port"],
-    ")。この T3 ホームを指定した `--base-dir` を付けて `t3 service uninstall` で停止し、T3 Code を開き直してください。別の T3CODE_HOME を設定して、実行中のサーバーとペアリングすることもできます。"
-  ],
-  "57a607f86f2e172e": [
-    "別の T3 Code サーバー (`t3 serve` や SSH 経由で起動したものなど) がこの T3 ホームを使用しています (PID ",
-    ["pid"],
-    "、ポート ",
-    ["port"],
-    "、バージョン ",
-    ["version"],
-    ")。別のマシンの T3 Code アプリが SSH 経由で起動した場合、そのアプリが再起動します。そのアプリで SSH 環境を削除するか切断するか、アプリを終了してください。その後サーバーを停止し、T3 Code を開き直してください。別の T3CODE_HOME を設定して、実行中のサーバーとペアリングすることもできます。"
-  ],
-  "ced465c680b76749": [
-    "別の T3 Code サーバー (`t3 serve` や SSH 経由で起動したものなど) がこの T3 ホームを使用しています (PID ",
-    ["pid"],
-    "、ポート ",
-    ["port"],
-    ")。別のマシンの T3 Code アプリが SSH 経由で起動した場合、そのアプリが再起動します。そのアプリで SSH 環境を削除するか切断するか、アプリを終了してください。その後サーバーを停止し、T3 Code を開き直してください。別の T3CODE_HOME を設定して、実行中のサーバーとペアリングすることもできます。"
+  "6b7391f017313d44": [
+    "Another server is using the T3ther data folder (",
+    ["details"],
+    "). Finish any active work and close that server before reopening T3ther."
   ],
   "90ccaf218f2b1927": "画面収録を設定",
   "bec9cd92b8557fb9": "アクセシビリティを設定",
