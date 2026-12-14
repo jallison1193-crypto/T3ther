@@ -17,6 +17,7 @@ let audio;
 let options;
 let nativeStreaming;
 let useVad;
+let filterSilence;
 let scored;
 let revision;
 let texts;
@@ -63,7 +64,8 @@ const begin = async (message, live) => {
       warnVad();
     }
   }
-  audio = newAudio(useVad && message.filterSilence);
+  filterSilence = useVad && message.filterSilence;
+  audio = newAudio(filterSilence);
   await openAsr();
 };
 const transcribe = async (pcm) => {
@@ -131,7 +133,33 @@ const feed = async (pcm, final = false) => {
     audio.score(0, new Array(scored).fill(1));
     await openAsr();
   }
-  return await decode(final);
+  const preview = await decode(final);
+  // Retry only short, fully rejected recordings. Keep Silero in the loop so
+  // raising the gain never sends unclassified background noise straight to ASR.
+  if (final && filterSilence && useVad && !heardAudio && audio.samples() <= 60 * 16000) {
+    const retry = audio.audio();
+    let peak = 0;
+    for (const sample of retry) peak = Math.max(peak, Math.abs(sample));
+    if (peak > 0 && peak < 0.05) {
+      const gain = Math.min(64, 0.1 / peak);
+      for (let i = 0; i < retry.length; i++) retry[i] *= gain;
+      const candidate = newAudio(true);
+      candidate.append(retry);
+      try {
+        await vad.streamReset();
+        const frames = await vad.streamFeed(retry);
+        candidate.score(frames.firstFrame, frames.probs);
+        const tail = await vad.streamFlush();
+        candidate.score(tail.firstFrame, tail.probs);
+        if (tail.firstFrame + tail.probs.length !== Math.ceil(retry.length / 512)) return preview;
+      } catch {
+        return preview;
+      }
+      audio = candidate;
+      return await decode(true);
+    }
+  }
+  return preview;
 };
 process.on("message", async (message) => {
   try {
