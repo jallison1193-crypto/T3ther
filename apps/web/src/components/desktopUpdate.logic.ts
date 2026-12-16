@@ -173,6 +173,7 @@ export function getDesktopUpdateButtonTooltip(
         }),
       );
     }
+    if (state.noPublishedRelease) return resolve(msg("No published release found yet."));
     return state.message ?? resolve(msg("Update failed"));
   }
   // The updater discards every release of the other track, so "up to date" would be false here.
@@ -275,6 +276,28 @@ export function getDesktopUpdateDisabledReason(
   return (
     state.message?.trim() || resolve(msg("Automatic updates are not available in this build."))
   );
+}
+
+/** What a failed manual check shows on the Settings Version row; the raw message stays secondary. */
+export function getDesktopUpdateCheckFailure(
+  state: DesktopUpdateState | null,
+  resolve: MessageResolver = m,
+): { summary: string; detail: string | null } | null {
+  if (
+    !state ||
+    state.status !== "error" ||
+    state.errorContext !== "check" ||
+    state.downloadedVersion !== null ||
+    state.trackMismatch !== undefined
+  ) {
+    return null;
+  }
+  return {
+    summary: state.noPublishedRelease
+      ? resolve(msg("No published release found yet."))
+      : resolve(msg("Could not check for updates.")),
+    detail: state.message?.trim() || null,
+  };
 }
 
 export function getDesktopUpdateIdleTooltip(

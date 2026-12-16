@@ -11,6 +11,7 @@ import { useAtomQueryRunner } from "~/state/use-atom-query-runner";
 import { listHtmlLibrary } from "../htmlLibrary/HtmlLibraryPage";
 import {
   globalLibrarySources,
+  libraryDirectOpenKey,
   libraryEntriesSignature,
   libraryEntryKey,
   libraryOpenKeyFromSearch,
@@ -220,7 +221,7 @@ function LibraryDrawerList({
                     key={key}
                     entry={entry}
                     pinned
-                    isActive={openKey === key}
+                    isActive={openKey === key || openKey === libraryDirectOpenKey(entry)}
                     onSelect={onSelectEntry}
                   />
                 );
@@ -246,7 +247,7 @@ function LibraryDrawerList({
                     key={key}
                     entry={entry}
                     pinned={false}
-                    isActive={openKey === key}
+                    isActive={openKey === key || openKey === libraryDirectOpenKey(entry)}
                     onSelect={onSelectEntry}
                   />
                 );

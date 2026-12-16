@@ -1,11 +1,7 @@
 import { EnvironmentId, ProjectId, ThreadId, TurnItemId } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
-import {
-  libraryEntryKey,
-  libraryOpenKeyFromSearch,
-  type HtmlLibraryEntry,
-} from "../htmlLibrary/htmlLibraryPages";
+import { libraryOpenKeyFromSearch, type HtmlLibraryEntry } from "../htmlLibrary/htmlLibraryPages";
 import {
   isLibraryRoute,
   libraryDrawerEntryHref,
@@ -99,8 +95,8 @@ describe("libraryDrawerRowSubtitle", () => {
 
 describe("libraryDrawerEntryHref", () => {
   it("builds a /library ?open= href preserving mode and clearing view=files", () => {
-    const target = { environmentId: envA, attachmentId: "att-1" };
-    const key = libraryEntryKey(target);
+    const target = makeEntry(1);
+    const key = JSON.stringify(["env-a", "att-1", "thread-1", "item-1"]);
 
     const basic = libraryDrawerEntryHref({ pathname: "/library", searchStr: "" }, target);
     expect(basic.startsWith("/library?")).toBe(true);
