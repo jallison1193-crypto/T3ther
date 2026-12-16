@@ -3,6 +3,7 @@ import type { DesktopUpdateState } from "@t3tools/contracts";
 
 import {
   getDesktopUpdateButtonTooltip,
+  getDesktopUpdateCheckFailure,
   getDesktopUpdateActionError,
   installDesktopUpdate,
   resolveDesktopUpdateButtonAction,
@@ -88,5 +89,30 @@ describe("desktop update button state", () => {
       downloadedVersion: "1.1.0",
     };
     expect(resolveDesktopUpdateButtonAction(state)).toBe("download");
+  });
+});
+
+describe("desktop update check failure", () => {
+  const failed: DesktopUpdateState = {
+    ...baseState,
+    status: "error",
+    errorContext: "check",
+    message: "Electron updater failed to check for updates on channel default.",
+  };
+
+  it("says no release is published instead of showing the raw error", () => {
+    expect(getDesktopUpdateCheckFailure({ ...failed, noPublishedRelease: true })).toEqual({
+      summary: "No published release found yet.",
+      detail: failed.message,
+    });
+    expect(getDesktopUpdateButtonTooltip({ ...failed, noPublishedRelease: true })).toBe(
+      "No published release found yet.",
+    );
+  });
+
+  it("uses a generic summary for other check errors and none otherwise", () => {
+    expect(getDesktopUpdateCheckFailure(failed)?.summary).toBe("Could not check for updates.");
+    expect(getDesktopUpdateCheckFailure({ ...baseState, status: "up-to-date" })).toBeNull();
+    expect(getDesktopUpdateCheckFailure({ ...failed, errorContext: "download" })).toBeNull();
   });
 });

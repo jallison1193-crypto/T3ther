@@ -4087,8 +4087,7 @@ export const layerWsRpc = (
                 (cause) => new OrchestrationDispatchCommandError({ message: cause.message, cause }),
               ),
             ),
-        [WS_METHODS.threadsGetTether]: (input) =>
-          completionWake.isWakePending(input).pipe(Effect.map((tethered) => ({ tethered }))),
+        [WS_METHODS.threadsGetTether]: (input) => completionWake.getTetherStatus(input),
         [WS_METHODS.threadsSetTether]: (input) => completionWake.setCoordinatorWake(input),
         [WS_METHODS.projectsCreateFromThread]: (input) =>
           threadWorkspace

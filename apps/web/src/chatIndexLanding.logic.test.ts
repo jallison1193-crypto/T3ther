@@ -60,7 +60,21 @@ function makeThread(
 }
 
 describe("chatIndexLanding.logic", () => {
-  it("preserves Code mode default draft landing on the most recent non-archived project", () => {
+  it("lands on a No project draft when the Code environment offers scratch space", () => {
+    const project = makeProject();
+    expect(
+      resolveChatIndexLandingTarget({
+        appMode: "code",
+        projects: [project],
+        threads: [makeThread(project)],
+        projectGroupingSettings: DEFAULT_GROUPING,
+        primaryEnvironmentId: ENV_LOCAL,
+        scratchEnvironmentId: ENV_LOCAL,
+      }),
+    ).toEqual({ kind: "scratch-thread", environmentId: ENV_LOCAL });
+  });
+
+  it("falls back to the most recent non-archived project when Code has no scratch space", () => {
     const older = makeProject({
       id: ProjectId.make("proj-older"),
       title: "Older",
@@ -247,8 +261,10 @@ describe("chatIndexLanding.logic", () => {
     });
   });
 
-  it("suppresses welcome bootstrap thread hijack on the index route only in Work mode", () => {
-    expect(shouldNavigateBootstrapThreadOnIndex("code")).toBe(true);
-    expect(shouldNavigateBootstrapThreadOnIndex("work")).toBe(false);
+  it("lets the Code scratch draft or Work project home take precedence over a bootstrap thread", () => {
+    expect(shouldNavigateBootstrapThreadOnIndex("code", null)).toBe(true);
+    expect(shouldNavigateBootstrapThreadOnIndex("code", "/scratch")).toBe(false);
+    expect(shouldNavigateBootstrapThreadOnIndex("work", null)).toBe(false);
+    expect(shouldNavigateBootstrapThreadOnIndex("work", "/scratch")).toBe(false);
   });
 });

@@ -299,6 +299,8 @@ export interface DesktopUpdateState {
   channelBlockedByPolicy?: true;
   /** The check failed only because this build's track differs from the saved `channel`. */
   trackMismatch?: { readonly buildChannel: DesktopUpdateChannel };
+  /** The check failed because the update feed has no published release yet. */
+  noPublishedRelease?: true;
 }
 
 export interface DesktopUpdateReleaseNote {
@@ -344,6 +346,7 @@ export const DesktopUpdateStateSchema = Schema.Struct({
   notAppliedVersion: Schema.optionalKey(Schema.String),
   channelBlockedByPolicy: Schema.optionalKey(Schema.Literal(true)),
   trackMismatch: Schema.optionalKey(Schema.Struct({ buildChannel: DesktopUpdateChannelSchema })),
+  noPublishedRelease: Schema.optionalKey(Schema.Literal(true)),
 });
 
 export const DesktopCliCommandStateSchema = Schema.Struct({
@@ -522,6 +525,7 @@ export const DesktopServerExposureModeSchema = Schema.Literals([
 ]);
 
 export interface DesktopServerExposureState {
+  serviceManaged?: boolean;
   mode: DesktopServerExposureMode;
   endpointUrl: string | null;
   advertisedHost: string | null;
@@ -530,6 +534,7 @@ export interface DesktopServerExposureState {
 }
 
 export const DesktopServerExposureStateSchema = Schema.Struct({
+  serviceManaged: Schema.optionalKey(Schema.Boolean),
   mode: DesktopServerExposureModeSchema,
   endpointUrl: Schema.NullOr(Schema.String),
   advertisedHost: Schema.NullOr(Schema.String),

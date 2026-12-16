@@ -10,6 +10,7 @@ import {
   EnvironmentId,
   NodeId,
   OrchestratorMcpThreadReadResult,
+  ProjectId,
   ProviderDriverKind,
   ProviderInstanceId,
   RunId,
@@ -20,7 +21,9 @@ import {
 } from "@t3tools/contracts";
 import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
 import * as ThreadViewers from "../../orchestration-v2/ThreadViewers.ts";
+import * as HtmlLibrary from "../../orchestration-v2/HtmlLibrary.ts";
 import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
 import * as TestClock from "effect/testing/TestClock";
 import * as Layer from "effect/Layer";
 import * as HandoffTestkit from "../../peer/handoff/ThreadHandoff.testkit.ts";
@@ -182,6 +185,47 @@ it("bounds public command rejections and redacts internal dispatch causes", () =
 
 const fullAccessThreadId = ThreadId.make("mcp-core-full-access-thread");
 
+const layerHtmlRenderTest = McpHttpServer.layerHtmlToolkit.pipe(
+  Layer.provideMerge(McpHttpServer.layerInProcessMcpServer),
+  Layer.provideMerge(McpProviderSessions.layer),
+  Layer.provide(ThreadViewers.layer),
+  Layer.provide(PreviewBrowser.layer),
+  Layer.provide(ServerConfig.layerTest(process.cwd(), { prefix: "t3-mcp-html-render-" })),
+  Layer.provide(
+    DocumentText.layer.pipe(
+      Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
+    ),
+  ),
+  Layer.provide(FetchHttpClient.layer),
+  Layer.provide(
+    Layer.mock(HtmlLibrary.HtmlLibrary)({
+      originProject: (artifactId) =>
+        Effect.succeed(
+          artifactId === "other-project-page"
+            ? ProjectId.make("project-b")
+            : artifactId === "own-project-page"
+              ? ProjectId.make("project-a")
+              : undefined,
+        ),
+    }),
+  ),
+  Layer.provide(
+    Layer.mock(ThreadManagement.ThreadManagementService)({
+      getThreadShell: (id) =>
+        Effect.succeed({
+          id,
+          projectId: ProjectId.make("project-a"),
+          deletedAt: null,
+          archivedAt: null,
+          activeRunId: RunId.make("mcp-core-run"),
+          providerInstanceId: ProviderInstanceId.make("codex"),
+          runtimeMode: id === fullAccessThreadId ? "full-access" : "approval-required",
+          interactionMode: "default",
+        } as OrchestrationV2ThreadShell),
+    }),
+  ),
+);
+
 it.effect("returns an HTML render reference that Codex and Claude tool rows both carry", () =>
   Effect.gen(function* () {
     const server = yield* McpServer.McpServer;
@@ -202,6 +246,31 @@ it.effect("returns an HTML render reference that Codex and Claude tool rows both
     expect(
       htmlRenderFromToolItem({ toolName: "mcp__t3-code__html_render", output: result.content }),
     ).toEqual(reference);
+    // A new page is its own artifact; passing that id publishes another version of it.
+    expect(result.structuredContent).toMatchObject({ artifactId: reference?.attachmentId });
+    expect(reference?.artifactId).toBe(reference?.attachmentId);
+    const republish = (artifactId: string) =>
+      server
+        .callTool({
+          name: "html_render",
+          arguments: { html: "<p>Revenue v2</p>", title: "Revenue", height: 240, artifactId },
+        })
+        .pipe(
+          Effect.provideService(McpInvocationContext.McpInvocationContext, scope),
+          Effect.provideService(McpSchema.McpServerClient, client),
+        );
+    const second = yield* republish(reference!.artifactId!);
+    const secondReference = htmlRenderFromToolItem({
+      toolName: "t3-code.html_render",
+      output: second.structuredContent,
+    });
+    expect(secondReference?.artifactId).toBe(reference?.artifactId);
+    expect(secondReference?.attachmentId).not.toBe(reference?.attachmentId);
+    expect(second.structuredContent).toMatchObject({ artifactId: reference?.artifactId });
+    for (const artifactId of ["", "a".repeat(257)]) {
+      const rejected = yield* Effect.exit(republish(artifactId));
+      expect(Exit.isFailure(rejected), `artifactId of ${artifactId.length} characters`).toBe(true);
+    }
     // Only a full-access thread may have the server read a file for it.
     const byPath = (name: string, caller: McpInvocationContext.McpInvocationScope) =>
       server
@@ -257,37 +326,36 @@ it.effect("returns an HTML render reference that Codex and Claude tool rows both
     expect(yield* withLocalImage("html_render", fullAccess, localImagePages[0]!)).toContain(
       "could not be read: /t3-missing-dir/private.png",
     );
-  }).pipe(
-    Effect.provide(
-      McpHttpServer.layerHtmlToolkit.pipe(
-        Layer.provideMerge(McpHttpServer.layerInProcessMcpServer),
-        Layer.provide(McpProviderSessions.layer),
-        Layer.provide(ThreadViewers.layer),
-        Layer.provide(PreviewBrowser.layer),
-        Layer.provide(ServerConfig.layerTest(process.cwd(), { prefix: "t3-mcp-html-render-" })),
-        Layer.provide(
-          DocumentText.layer.pipe(
-            Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
-          ),
-        ),
-        Layer.provide(FetchHttpClient.layer),
-        Layer.provide(
-          Layer.mock(ThreadManagement.ThreadManagementService)({
-            getThreadShell: (id) =>
-              Effect.succeed({
-                id,
-                deletedAt: null,
-                archivedAt: null,
-                activeRunId: RunId.make("mcp-core-run"),
-                providerInstanceId: ProviderInstanceId.make("codex"),
-                runtimeMode: id === fullAccessThreadId ? "full-access" : "approval-required",
-                interactionMode: "default",
-              } as OrchestrationV2ThreadShell),
-          }),
-        ),
-      ),
-    ),
-  ),
+  }).pipe(Effect.provide(layerHtmlRenderTest)),
+);
+
+it.effect("starts a new page when the artifactId belongs to another project", () =>
+  Effect.gen(function* () {
+    const server = yield* McpServer.McpServer;
+    const mcpSessions = yield* McpProviderSessions.McpProviderSessions;
+    const render = (artifactId: string) =>
+      Effect.gen(function* () {
+        const page = { html: "<p>Revision</p>", title: "Revenue", height: 240, artifactId };
+        const result = yield* server
+          .callTool({ name: "html_render", arguments: page })
+          .pipe(
+            Effect.provideService(McpInvocationContext.McpInvocationContext, scope),
+            Effect.provideService(McpSchema.McpServerClient, client),
+          );
+        const reference = htmlRenderFromToolItem({
+          toolName: "t3-code.html_render",
+          output: result.structuredContent,
+        })!;
+        expect(result.structuredContent).toMatchObject({ artifactId: reference.artifactId });
+        // A provider that drops the result recovers it from the arguments it actually sent.
+        expect(yield* mcpSessions.takeHtmlRender(threadId, page)).toEqual(reference);
+        return reference;
+      });
+    const foreign = yield* render("other-project-page");
+    expect(foreign.artifactId).toBe(foreign.attachmentId);
+    expect((yield* render("own-project-page")).artifactId).toBe("own-project-page");
+    expect((yield* render("never-published")).artifactId).toBe("never-published");
+  }).pipe(Effect.provide(layerHtmlRenderTest)),
 );
 
 it.effect("captures send_to_user results for providers that drop MCP outputs", () =>

@@ -336,6 +336,37 @@ describe("DesktopUpdates", () => {
     );
   });
 
+  it.effect("flags a check that failed because no release is published, then clears it", () => {
+    const cause = Object.assign(new Error("No published versions on GitHub"), {
+      code: "ERR_UPDATER_NO_PUBLISHED_VERSIONS",
+    });
+    let fail = true;
+    const harness = makeHarness({
+      checkForUpdates: Effect.suspend(() =>
+        fail
+          ? Effect.fail(
+              new ElectronUpdater.ElectronUpdaterCheckForUpdatesError({ channel: null, cause }),
+            )
+          : Effect.void,
+      ),
+    });
+
+    return Effect.scoped(
+      Effect.gen(function* () {
+        const updates = yield* DesktopUpdates.DesktopUpdates;
+        yield* updates.configure;
+
+        yield* updates.check("manual");
+        const failed = yield* updates.getState;
+        assert.equal(failed.status, "error");
+        assert.isTrue(failed.noPublishedRelease);
+
+        fail = false;
+        yield* updates.check("manual");
+        assert.isUndefined((yield* updates.getState).noPublishedRelease);
+      }),
+    ).pipe(Effect.provide(Layer.merge(TestClock.layer(), harness.layer)));
+  });
   it.effect("downloads the newest release published since the last check", () => {
     // electron-updater downloads the release its last checkForUpdates found.
     let published = "1.2.4";

@@ -11,12 +11,14 @@ import * as Cause from "effect/Cause";
 import { msg } from "gt-react";
 
 import { stackedThreadToast, toastManager } from "../components/ui/toast";
+import { legacyPinnedCoordinatorRefs } from "../components/sidebar/pinnedProjects.logic";
 import { m } from "../i18n/messages";
 import type { SidebarProjectGroupMember } from "../sidebarProjectGrouping";
-import { useProjects, useServerConfigs } from "../state/entities";
+import { readThreadShell, useProjects, useServerConfigs } from "../state/entities";
 import { readEnvironment } from "../state/environments";
 import { projectEnvironment } from "../state/projects";
 import { readEnvironmentScope, useEnvironmentsWithScope } from "../state/session";
+import { threadEnvironment } from "../state/threads";
 import { useOrchestrationCommand } from "../state/use-orchestration-command";
 
 export type ProjectGroupUpdate = Partial<{
@@ -94,16 +96,17 @@ export function useProjectGroupUpdate() {
   const canOrganizeProjectGroup = (members: ReadonlyArray<ProjectGroupMember>) =>
     members.every(
       (member) =>
-        serverConfigs.get(member.environmentId)?.environment.capabilities.projectOrganization ===
+        serverConfigs.get(member.environmentId)?.environment?.capabilities?.projectOrganization ===
         true,
     );
 
   return { updateProjectGroup, canOrganizeProjectGroup };
 }
 
-/** Pin state for a project group, shared by every list that can pin or unpin a project. */
+/** Pin and archive state for a project group, shared by every list that can change them. */
 export function useProjectPin() {
   const { updateProjectGroup, canOrganizeProjectGroup } = useProjectGroupUpdate();
+  const unpinThread = useOrchestrationCommand(threadEnvironment.unpin, { reportFailure: false });
   const environments = [...new Set(useProjects().map((project) => project.environmentId))].map(
     (environmentId) => ({ environmentId }),
   );
@@ -118,16 +121,40 @@ export function useProjectPin() {
   const canPinProjectGroup = (group: PinnableGroup) =>
     canOrganizeProjectGroup(group.memberProjects) &&
     group.memberProjects.every((member) => operableEnvironmentIds.has(member.environmentId));
-  const setProjectGroupPinned = (group: PinnableGroup, pinned: boolean) => {
-    void updateProjectGroup(
+  const setProjectGroupPinned = async (group: PinnableGroup, pinned: boolean) => {
+    const failureTitle = pinned
+      ? m(msg("Failed to pin project"))
+      : m(msg("Failed to unpin project"));
+    const result = await updateProjectGroup(group.memberProjects, { pinned }, failureTitle);
+    if (pinned || result._tag === "Failure") return;
+
+    const legacyPins = legacyPinnedCoordinatorRefs(
       group.memberProjects,
-      { pinned },
-      pinned ? m(msg("Failed to pin project")) : m(msg("Failed to unpin project")),
+      (id) => readEnvironment(id)?.serverConfig?.settings,
+      readThreadShell,
+    );
+    for (const ref of legacyPins) {
+      const unpinned = await unpinThread({
+        environmentId: ref.environmentId,
+        input: { threadId: ref.threadId },
+      });
+      if (unpinned._tag === "Failure") {
+        reportProjectFailure(failureTitle, unpinned);
+        return;
+      }
+    }
+  };
+  const setProjectGroupArchived = async (group: PinnableGroup, archived: boolean) => {
+    await updateProjectGroup(
+      group.memberProjects,
+      { archived },
+      archived ? m(msg("Failed to archive project")) : m(msg("Failed to unarchive project")),
     );
   };
   return {
     canPinProjectGroup,
     setProjectGroupPinned,
+    setProjectGroupArchived,
     toggleProjectGroupPin: (group: PinnableGroup) => setProjectGroupPinned(group, !group.pinned),
   };
 }

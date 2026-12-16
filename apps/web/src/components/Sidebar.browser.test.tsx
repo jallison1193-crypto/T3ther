@@ -12,7 +12,6 @@ import {
   scopeProjectRef,
   scopeThreadRef,
 } from "@t3tools/client-runtime/environment";
-import * as ThreadUndo from "@t3tools/client-runtime/state/thread-undo";
 import * as shelfHooks from "../state/olderSettledShelf";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import {
@@ -38,6 +37,7 @@ import { DraftId, useComposerDraftStore } from "../composerDraftStore";
 import { makeThreadFixture } from "../test-fixtures";
 import { useHandleNewThread } from "../hooks/useHandleNewThread";
 import { useNowMinute } from "../hooks/useNowMinute";
+import { useStartGeneralScratchThread } from "../hooks/useScratchProject";
 import { __setClientSettingsForTests, getClientSettings } from "../hooks/useSettings";
 import { useThreadRouteTarget } from "../hooks/useThreadRouteTarget";
 import { I18nProvider } from "../i18n/I18nProvider";
@@ -67,6 +67,7 @@ vi.mock("../state/entities", { spy: true });
 vi.mock("../state/environments", { spy: true });
 vi.mock("../hooks/useHandleNewThread", { spy: true });
 vi.mock("../hooks/useNowMinute", { spy: true });
+vi.mock("../hooks/useScratchProject", { spy: true });
 vi.mock("../hooks/useThreadRouteTarget", { spy: true });
 vi.mock("./sidebar/SidebarThreadRow", { spy: true });
 vi.mock("../state/session", { spy: true });
@@ -108,6 +109,25 @@ function project(id: string): Project {
 }
 
 describe("sidebar header new thread", () => {
+  it("opens No project from the header with no projects", async () => {
+    const startScratch = vi.fn().mockReturnValue(true);
+    vi.mocked(useStartGeneralScratchThread).mockReturnValue(startScratch);
+    using stack = new DisposableStack();
+    stack.defer(() => vi.mocked(useStartGeneralScratchThread).mockReset());
+    vi.mocked(useProjects).mockReturnValue([]);
+    vi.mocked(useQuietThreadShells).mockReturnValue([]);
+    await using screen = await render(
+      <SidebarProvider>
+        <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+      </SidebarProvider>,
+    );
+
+    const button = screen.getByRole("button", { name: "New thread", exact: true });
+    await expect.element(button).toBeEnabled();
+    await userEvent.click(button);
+    expect(startScratch).toHaveBeenCalledExactlyOnceWith(null);
+  });
+
   it.each([
     { mode: "normal", count: 2, shift: false, picker: true },
     { mode: "boring", count: 1, shift: false, picker: false },
@@ -227,6 +247,260 @@ function threadShell(projectId: ProjectId, index: number): EnvironmentThreadShel
   });
 }
 
+it("shows 30 recent threads from a long history and reveals the next 30 in place", async () => {
+  const parent = project("recents");
+  const threads = Array.from({ length: 100 }, (_, index) => {
+    const activityAt = new Date(Date.UTC(2026, 0, index + 1)).toISOString();
+    return {
+      ...threadShell(parent.id, index),
+      latestUserMessageAt: activityAt,
+      ...(index % 4 !== 0 && {
+        settledOverride: "settled" as const,
+        settledAt: "2026-05-01T00:00:00.000Z",
+      }),
+    };
+  });
+  vi.mocked(useProjects).mockReturnValue([parent]);
+  vi.mocked(useQuietThreadShells).mockReturnValue(threads);
+  vi.mocked(useThreadRouteTarget).mockReturnValue(null);
+  using _configs = vi
+    .spyOn(await import("../state/entities"), "useServerConfigs")
+    .mockReturnValue(
+      new Map([
+        [parent.environmentId, { environment: { capabilities: {} } } as EnvironmentServerConfig],
+      ]),
+    );
+  await using screen = await render(
+    <SidebarProvider>
+      <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+    </SidebarProvider>,
+  );
+  const recentRows = () =>
+    [...screen.container.querySelectorAll<HTMLElement>("[data-thread-item]")].map(
+      (row) => row.dataset.threadItem,
+    );
+  const newestKeys = (count: number) =>
+    threads
+      .slice(-count)
+      .reverse()
+      .map((thread) => scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id)));
+  expect(recentRows()).toEqual(newestKeys(30));
+  const firstRow = screen.container.querySelector("[data-thread-item]");
+  await screen.getByRole("button", { name: "Show more", exact: true }).click();
+  expect(recentRows()).toEqual(newestKeys(60));
+  expect(screen.container.querySelector("[data-thread-item]")).toBe(firstRow);
+});
+
+it("keeps a snoozed thread out of Recents until its wake time", async () => {
+  const parent = project("snoozed-recents");
+  const now = "2026-12-09T00:00:00.000Z";
+  using _timers = fakeTimers({ now: new Date(now) });
+  const newest = {
+    ...threadShell(parent.id, 1),
+    latestUserMessageAt: "2026-12-08T00:00:00.000Z",
+  };
+  const snoozed = {
+    ...threadShell(parent.id, 2),
+    latestUserMessageAt: "2026-12-07T00:00:00.000Z",
+    updatedAt: now,
+    snoozedAt: now,
+    snoozedUntil: "2026-12-09T00:00:05.000Z",
+  };
+  vi.mocked(useProjects).mockReturnValue([parent]);
+  vi.mocked(useQuietThreadShells).mockReturnValue([newest, snoozed]);
+  vi.mocked(useThreadRouteTarget).mockReturnValue(null);
+  using _configs = vi
+    .spyOn(await import("../state/entities"), "useServerConfigs")
+    .mockReturnValue(
+      new Map([
+        [parent.environmentId, { environment: { capabilities: {} } } as EnvironmentServerConfig],
+      ]),
+    );
+  await using screen = await render(
+    <SidebarProvider>
+      <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+    </SidebarProvider>,
+  );
+  const snoozedSection = screen.getByTestId("sidebar-snoozed-shelf-toggle");
+  const snoozedRow = screen.getByRole("button", { name: /Thread 2/ });
+  await expect.element(snoozedSection).toHaveAttribute("aria-expanded", "false");
+  await expect.element(snoozedRow).not.toBeInTheDocument();
+  const toggle = snoozedSection.element() as HTMLElement;
+  await act(() => toggle.click());
+  await expect.element(snoozedRow).toBeInTheDocument();
+  await act(() => toggle.click());
+  await expect.element(snoozedRow).not.toBeInTheDocument();
+  await act(() => vi.advanceTimersByTime(5000));
+  await expect.element(snoozedSection).not.toBeInTheDocument();
+  await expect.element(snoozedRow).toBeInTheDocument();
+  expect(screen.container.querySelector("[data-thread-item]")?.textContent).toContain(newest.title);
+});
+
+it("keeps Recents flat when dragging an active row across a settled row", async () => {
+  await using _viewport = await useDesktopViewport();
+  using stack = new DisposableStack();
+  const style = document.createElement("style");
+  style.textContent = appCss;
+  document.head.append(style);
+  stack.defer(() => style.remove());
+  const previous = getClientSettings();
+  stack.defer(() => __setClientSettingsForTests(previous));
+  __setClientSettingsForTests({ ...DEFAULT_CLIENT_SETTINGS, boringSidebarEnabled: false });
+  const parent = project("recents-project");
+  const active = { ...threadShell(parent.id, 1), updatedAt: "2026-03-03T00:00:00.000Z" };
+  const settled = {
+    ...threadShell(parent.id, 2),
+    updatedAt: "2026-03-02T00:00:00.000Z",
+    settledAt: "2026-03-02T00:00:00.000Z",
+    settledOverride: "settled" as const,
+  };
+  const another = { ...threadShell(parent.id, 3), updatedAt: "2026-03-01T00:00:00.000Z" };
+  vi.mocked(useProjects).mockReturnValue([parent]);
+  vi.mocked(useQuietThreadShells).mockReturnValue([active, settled, another]);
+  vi.mocked(useThreadRouteTarget).mockReturnValue(null);
+  vi.mocked(useConnectedEnvironmentIds).mockReturnValue([parent.environmentId]);
+  vi.mocked(useServerConfigs).mockReturnValue(
+    new Map([
+      [
+        parent.environmentId,
+        { environment: { capabilities: {} } } as unknown as EnvironmentServerConfig,
+      ],
+    ]),
+  );
+  vi.mocked(useEnvironmentScope).mockReturnValue(true);
+  vi.mocked(readEnvironmentScope).mockReturnValue(true);
+  const operation = vi.fn().mockResolvedValue(AsyncResult.success(undefined));
+  vi.mocked(useOrchestrationCommand).mockReturnValue(operation);
+  stack.defer(() => {
+    vi.mocked(useConnectedEnvironmentIds).mockReset();
+    vi.mocked(useServerConfigs).mockReset();
+    vi.mocked(useEnvironmentScope).mockReset();
+    vi.mocked(readEnvironmentScope).mockReset();
+    vi.mocked(useOrchestrationCommand).mockReset();
+  });
+
+  await using screen = await render(
+    <SidebarProvider style={{ height: 600, minHeight: 600 }}>
+      <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+    </SidebarProvider>,
+  );
+  const source = screen.getByRole("button", { name: new RegExp(active.title) }).element();
+  const target = screen.getByRole("button", { name: new RegExp(settled.title) }).element();
+  const sourceBox = source.getBoundingClientRect();
+  const targetBox = target.getBoundingClientRect();
+  const x = sourceBox.left + sourceBox.width / 2;
+  const start = sourceBox.top + sourceBox.height / 2;
+  const end = targetBox.top + targetBox.height / 2;
+  const pointer = (type: string, y: number, buttons = 1) =>
+    new PointerEvent(type, {
+      bubbles: true,
+      cancelable: true,
+      isPrimary: true,
+      pointerId: 1,
+      pointerType: "mouse",
+      buttons,
+      clientX: x,
+      clientY: y,
+    });
+  await act(() => source.dispatchEvent(pointer("pointerdown", start)));
+  await act(() => document.dispatchEvent(pointer("pointermove", end)));
+  const pinnedHeading = screen.getByTestId("sidebar-pinned-header");
+  await expect.element(pinnedHeading).toHaveTextContent("Pinned");
+  expect(pinnedHeading.element().getBoundingClientRect().height).toBeGreaterThan(0);
+  expect(screen.getByTestId("sidebar-pinned-divider").query()).toBeNull();
+  const showedSettledHeader = screen.getByTestId("sidebar-settled-header").query() !== null;
+  const currentTargetBox = target.getBoundingClientRect();
+  const dropY = currentTargetBox.top + currentTargetBox.height / 2;
+  await act(() => document.dispatchEvent(pointer("pointermove", dropY)));
+  await act(() => document.dispatchEvent(pointer("pointerup", dropY, 0)));
+
+  expect({ showedSettledHeader, mutations: operation.mock.calls }).toEqual({
+    showedSettledHeader: false,
+    mutations: [],
+  });
+});
+
+// regression: Recents rows slid up into the place where the Recents heading stayed
+it("moves the Recents heading up with its rows when a pinned row is dragged into Recents", async () => {
+  await using _viewport = await useDesktopViewport();
+  using stack = new DisposableStack();
+  const style = document.createElement("style");
+  style.textContent = appCss;
+  document.head.append(style);
+  stack.defer(() => style.remove());
+  const previous = getClientSettings();
+  stack.defer(() => __setClientSettingsForTests(previous));
+  __setClientSettingsForTests({ ...DEFAULT_CLIENT_SETTINGS, boringSidebarEnabled: false });
+  const parent = project("unpin-project");
+  const pinned = {
+    ...threadShell(parent.id, 1),
+    updatedAt: "2026-03-03T00:00:00.000Z",
+    pinnedAt: "2026-03-03T00:00:00.000Z",
+  };
+  const first = { ...threadShell(parent.id, 2), updatedAt: "2026-03-02T00:00:00.000Z" };
+  const second = { ...threadShell(parent.id, 3), updatedAt: "2026-03-01T00:00:00.000Z" };
+  vi.mocked(useProjects).mockReturnValue([parent]);
+  vi.mocked(useQuietThreadShells).mockReturnValue([pinned, first, second]);
+  vi.mocked(useThreadRouteTarget).mockReturnValue(null);
+  vi.mocked(useConnectedEnvironmentIds).mockReturnValue([parent.environmentId]);
+  vi.mocked(useServerConfigs).mockReturnValue(
+    new Map([
+      [
+        parent.environmentId,
+        { environment: { capabilities: {} } } as unknown as EnvironmentServerConfig,
+      ],
+    ]),
+  );
+  vi.mocked(useEnvironmentScope).mockReturnValue(true);
+  vi.mocked(readEnvironmentScope).mockReturnValue(true);
+  vi.mocked(useOrchestrationCommand).mockReturnValue(
+    vi.fn().mockResolvedValue(AsyncResult.success(undefined)),
+  );
+  stack.defer(() => {
+    vi.mocked(useConnectedEnvironmentIds).mockReset();
+    vi.mocked(useServerConfigs).mockReset();
+    vi.mocked(useEnvironmentScope).mockReset();
+    vi.mocked(readEnvironmentScope).mockReset();
+    vi.mocked(useOrchestrationCommand).mockReset();
+  });
+
+  await using screen = await render(
+    <SidebarProvider style={{ height: 600, minHeight: 600 }}>
+      <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+    </SidebarProvider>,
+  );
+  const source = screen.getByRole("button", { name: new RegExp(pinned.title) }).element();
+  const firstRow = screen.getByRole("button", { name: new RegExp(first.title) }).element();
+  const target = screen.getByRole("button", { name: new RegExp(second.title) }).element();
+  const sourceBox = source.getBoundingClientRect();
+  const x = sourceBox.left + sourceBox.width / 2;
+  const pointer = (type: string, y: number, buttons = 1) =>
+    new PointerEvent(type, {
+      bubbles: true,
+      cancelable: true,
+      isPrimary: true,
+      pointerId: 1,
+      pointerType: "mouse",
+      buttons,
+      clientX: x,
+      clientY: y,
+    });
+  await act(() =>
+    source.dispatchEvent(pointer("pointerdown", sourceBox.top + sourceBox.height / 2)),
+  );
+  const targetBox = target.getBoundingClientRect();
+  const targetY = targetBox.top + targetBox.height / 2;
+  await act(() => document.dispatchEvent(pointer("pointermove", sourceBox.bottom)));
+  await act(() => document.dispatchEvent(pointer("pointermove", targetY)));
+  await act(() => document.dispatchEvent(pointer("pointermove", targetY + 1)));
+  const heading = screen.getByText("Recents", { exact: true }).element();
+  expect(heading.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+    firstRow.getBoundingClientRect().top + 1,
+  );
+  const startY = sourceBox.top + sourceBox.height / 2;
+  await act(() => document.dispatchEvent(pointer("pointermove", startY)));
+  await act(() => document.dispatchEvent(pointer("pointerup", startY, 0)));
+});
 describe("sidebar render isolation", () => {
   // regression: #33100 Cmd+J re-rendered every sidebar row, which took hundreds of ms with many threads
   it("does not re-render thread rows when a quick Mod shortcut opens and focuses the terminal", async () => {
@@ -316,13 +590,10 @@ describe("sidebar render isolation", () => {
     const keys = threads.map((thread) =>
       scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id)),
     );
-    const settledThread = threads[1]!;
     const selection = useThreadSelectionStore.getState();
     selection.clearSelection();
     stack.defer(() => selection.clearSelection());
-    stack.defer(() => ThreadUndo.invalidate("settle", keys[1]!));
 
-    const settle = vi.fn().mockResolvedValue(AsyncResult.success(undefined));
     vi.mocked(useNowMinute).mockReturnValue("2026-01-01T00:00");
     vi.mocked(useProjects).mockReturnValue([activeProject]);
     vi.mocked(useQuietThreadShells).mockReturnValue(threads);
@@ -336,11 +607,8 @@ describe("sidebar render isolation", () => {
       ]),
     );
     vi.mocked(readEnvironmentServerConfigLoaded).mockReturnValue(true);
-    vi.mocked(useOrchestrationCommand).mockReturnValue(settle);
-    vi.mocked(readThreadShell).mockImplementation((ref) =>
-      ref.threadId === settledThread.id && settle.mock.calls.length > 0
-        ? { ...settledThread, settledOverride: "settled", settledAt: settledThread.createdAt }
-        : (threads.find((thread) => thread.id === ref.threadId) ?? null),
+    vi.mocked(readThreadShell).mockImplementation(
+      (ref) => threads.find((thread) => thread.id === ref.threadId) ?? null,
     );
     stack.defer(() => {
       vi.mocked(useNowMinute).mockReset();
@@ -399,12 +667,6 @@ describe("sidebar render isolation", () => {
     expect(router.state.location.pathname).toBe("/local/thread-1");
 
     await act(() => selection.clearSelection());
-    await userEvent.click(row(1).getByRole("button", { name: "Settle thread", exact: true }));
-    expect(settle).toHaveBeenCalledExactlyOnceWith({
-      environmentId: settledThread.environmentId,
-      input: { threadId: settledThread.id },
-    });
-    await expect.element(row(2)).toHaveAttribute("aria-current", "page");
   });
 });
 
@@ -459,28 +721,189 @@ describe("sidebar thread click", () => {
   });
 });
 
-describe("sidebar settled pagination", () => {
+describe("sidebar selection menu", () => {
+  it("offers no Settle item for the selection", async () => {
+    const activeProject = project("active");
+    const activeThread = threadShell(activeProject.id, 0);
+    const settledThread = makeThreadFixture({
+      environmentId: activeProject.environmentId,
+      projectId: activeProject.id,
+      id: ThreadId.make("thread-1"),
+      title: "Thread 1",
+      settledOverride: "settled",
+      settledAt: "2026-01-01T00:00:00.000Z",
+    });
+    const settledRef = { environmentId: activeProject.environmentId, threadId: settledThread.id };
+    const show = vi.fn().mockResolvedValue(null);
+    vi.mocked(readLocalApi).mockReturnValue({ contextMenu: { show } } as unknown as LocalApi);
+    vi.mocked(useProjects).mockReturnValue([activeProject]);
+    vi.mocked(useQuietThreadShells).mockReturnValue([activeThread, settledThread]);
+    vi.mocked(useThreadRouteTarget).mockReturnValue({ kind: "server", threadRef: settledRef });
+    vi.mocked(useHandleNewThread).mockReturnValue({
+      activeDraftThread: null,
+      activeThread: null,
+      defaultProjectRef: {
+        environmentId: activeProject.environmentId,
+        projectId: activeProject.id,
+      },
+      defaultProjectFallbackReady: true,
+      handleNewThread: vi.fn().mockResolvedValue(null),
+      routeDraftId: null,
+      routeThreadRef: settledRef,
+    });
+    await using screen = await render(
+      <SidebarProvider>
+        <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+      </SidebarProvider>,
+    );
+    await expect.element(screen.getByText("Thread 1").first()).toBeInTheDocument();
+    const selection = useThreadSelectionStore.getState();
+    selection.clearSelection();
+    selection.toggleThread(
+      scopedThreadKey(scopeThreadRef(activeProject.environmentId, activeThread.id)),
+    );
+    selection.toggleThread(scopedThreadKey(settledRef));
+    await userEvent.click(screen.getByText("Thread 0").first(), { button: "right" });
+    await vi.waitFor(() => expect(show).toHaveBeenCalledTimes(1));
+    const settleItem = show.mock.lastCall?.[0].find((item: { id: string }) => item.id === "settle");
+    expect(settleItem).toBeUndefined();
+    selection.clearSelection();
+  });
+});
+
+describe("sidebar Recents pagination", () => {
+  it("does not offer Show more in an empty Work view with older Code threads", async () => {
+    using stack = new DisposableStack();
+    const previous = getClientSettings();
+    stack.defer(() => __setClientSettingsForTests(previous));
+    __setClientSettingsForTests({ ...DEFAULT_CLIENT_SETTINGS, sidebarModeFilter: "work" });
+    const parent = project("code-only");
+    vi.mocked(useProjects).mockReturnValue([parent]);
+    vi.mocked(useQuietThreadShells).mockReturnValue([threadShell(parent.id, 1)]);
+    vi.mocked(useThreadRouteTarget).mockReturnValue(null);
+    const originalShelf = vi.mocked(shelfHooks.useOlderSettledShelf).getMockImplementation()!;
+    using _shelf = vi.spyOn(shelfHooks, "useOlderSettledShelf").mockImplementation((input) => ({
+      ...originalShelf(input),
+      unloadedCount: () => 60,
+    }));
+
+    await using screen = await render(
+      <SidebarProvider>
+        <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+      </SidebarProvider>,
+    );
+    expect(screen.container.querySelector("[data-thread-item]")).toBeNull();
+    expect(screen.container.querySelector('[data-sidebar-row="recents:more"]')).toBeNull();
+    await expect.element(screen.getByText("No Work threads yet")).toBeVisible();
+  });
+
+  it("keeps the viewport in place while loading older threads", async () => {
+    using stack = new DisposableStack();
+    const style = document.createElement("style");
+    style.textContent = appCss;
+    document.head.append(style);
+    stack.defer(() => style.remove());
+    const focusController = createWorkspaceFocusController(document);
+    stack.defer(() => focusController.dispose());
+    let loading = false;
+    const originalShelf = vi.mocked(shelfHooks.useOlderSettledShelf).getMockImplementation()!;
+    using _shelf = vi.spyOn(shelfHooks, "useOlderSettledShelf").mockImplementation((input) => ({
+      ...originalShelf(input),
+      loading,
+      retry: () => {
+        loading = true;
+      },
+    }));
+    const activeProject = project("active");
+    const threads = Array.from({ length: 70 }, (_, index) =>
+      makeThreadFixture({
+        environmentId: activeProject.environmentId,
+        projectId: activeProject.id,
+        id: ThreadId.make(`settled-${index}`),
+        title: `Settled thread ${index}`,
+        settledOverride: "settled",
+        settledAt: "2026-01-01T00:00:00.000Z",
+      }),
+    );
+    threads.unshift(threadShell(activeProject.id, 100));
+    vi.mocked(useProjects).mockReturnValue([activeProject]);
+    vi.mocked(useQuietThreadShells).mockReturnValue(threads);
+    vi.mocked(useThreadRouteTarget).mockReturnValue({
+      kind: "server",
+      threadRef: { environmentId: activeProject.environmentId, threadId: threads[0]!.id },
+    });
+    vi.mocked(useHandleNewThread).mockReturnValue({
+      activeDraftThread: null,
+      activeThread: null,
+      defaultProjectRef: {
+        environmentId: activeProject.environmentId,
+        projectId: activeProject.id,
+      },
+      defaultProjectFallbackReady: true,
+      handleNewThread: vi.fn().mockResolvedValue(null),
+      routeDraftId: null,
+      routeThreadRef: { environmentId: activeProject.environmentId, threadId: threads[0]!.id },
+    });
+    vi.mocked(useServerConfigs).mockReturnValue(
+      new Map([
+        [
+          activeProject.environmentId,
+          {
+            scratchWorkspaceRoot: null,
+            shellThreadFamilies: false,
+          } as unknown as EnvironmentServerConfig,
+        ],
+      ]),
+    );
+    await using screen = await render(
+      <SidebarProvider
+        {...workspaceAreaProps("sidebar", 0, "Threads")}
+        style={{ height: 400, minHeight: 400 }}
+      >
+        <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+      </SidebarProvider>,
+    );
+    const more = screen.getByRole("button", { name: "Show more", exact: true });
+    await expect.element(more).toBeInTheDocument();
+    const moreButton = more.element() as HTMLButtonElement;
+    const viewport = moreButton.closest<HTMLElement>('[data-slot="scroll-area-viewport"]')!;
+    viewport.style.height = "300px";
+    viewport.style.maxHeight = "300px";
+    moreButton.scrollIntoView({ block: "nearest" });
+    const before = viewport.scrollTop;
+    expect(before).toBeGreaterThan(0);
+    moreButton.focus({ preventScroll: true });
+    await act(() => moreButton.click());
+    await expect
+      .element(screen.getByRole("button", { name: "Loading", exact: true }))
+      .toBeInTheDocument();
+    await expect
+      .element(screen.getByRole("button", { name: "Loading", exact: true }))
+      .toHaveFocus();
+    expect(viewport.scrollTop).toBe(before);
+    const loadedRows = screen.container.querySelectorAll("[data-thread-item]").length;
+    await act(() => moreButton.click());
+    expect(screen.container.querySelectorAll("[data-thread-item]")).toHaveLength(loadedRows);
+  });
   it("retries a failed page without revealing another one", async () => {
-    // Threads below `loaded` are listed; a page past them fails while `failing` is set.
-    let loaded = 0;
-    let failing = false;
+    // Simulate the older-thread stream after an initial page request fails.
+    let loaded = 31;
+    const total = 70;
     const originalShelf = vi.mocked(shelfHooks.useOlderSettledShelf).getMockImplementation()!;
     using _shelf = vi.spyOn(shelfHooks, "useOlderSettledShelf").mockImplementation((input) => {
       const [, setVersion] = useState(0);
-      if (!failing) loaded = Math.max(loaded, input.visibleCount);
       return {
         ...originalShelf(input),
-        isListed: (thread) => Number(thread.id.split("-")[1]) < loaded,
         failed: input.visibleCount > loaded,
         retry: () => {
           if (input.visibleCount <= loaded) return;
-          failing = false;
+          loaded = input.visibleCount;
           setVersion((version) => version + 1);
         },
       };
     });
     const activeProject = project("active");
-    const threads = Array.from({ length: 70 }, (_, index) =>
+    const threads = Array.from({ length: total }, (_, index) =>
       makeThreadFixture({
         environmentId: activeProject.environmentId,
         projectId: activeProject.id,
@@ -491,7 +914,7 @@ describe("sidebar settled pagination", () => {
       }),
     );
     vi.mocked(useProjects).mockReturnValue([activeProject]);
-    vi.mocked(useQuietThreadShells).mockReturnValue(threads);
+    vi.mocked(useQuietThreadShells).mockImplementation(() => threads.slice(0, loaded));
     vi.mocked(useServerConfigs).mockReturnValue(
       new Map([
         [
@@ -508,30 +931,23 @@ describe("sidebar settled pagination", () => {
         <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
       </SidebarProvider>,
     );
-    const shelf = screen.container.querySelector<HTMLElement>(
-      '[data-sidebar-row="shelf:settled"]',
-    )!;
-    if (shelf.getAttribute("aria-expanded") === "false") await act(() => shelf.click());
     const settledRows = () =>
-      screen.container.querySelectorAll(
-        '[data-sidebar-parent="shelf:settled"][data-sidebar-row]:not([data-sidebar-row="settled:more"])',
-      ).length;
+      screen.container.querySelectorAll('[data-thread-item*="settled-"]').length;
     const retryButton = screen.getByRole("button", {
       name: "Could not load older threads. Retry",
       exact: true,
     });
-    const moreButton = screen.getByRole("button", { name: /^Show \d+ more$/ });
+    const moreButton = screen.getByRole("button", { name: "Show more", exact: true });
 
     await expect.element(moreButton).toBeInTheDocument();
-    expect(settledRows()).toBe(10);
+    expect(settledRows()).toBe(30);
 
-    failing = true;
     await act(() => (moreButton.element() as HTMLButtonElement).click());
     await expect.element(retryButton).toBeInTheDocument();
-    expect(settledRows()).toBe(10);
+    expect(settledRows()).toBe(31);
     await act(() => (retryButton.element() as HTMLButtonElement).click());
     await expect.element(moreButton).toBeInTheDocument();
-    expect(settledRows()).toBe(35);
+    expect(settledRows()).toBe(60);
   });
 });
 
@@ -561,15 +977,15 @@ function overflowingParts(card: HTMLElement) {
 describe("sidebar thread card layout", () => {
   const states = ["plain", "long", "linked", "working", "pinned"] as const;
   const RUNNING_TERMINALS = ["term-1"];
-  // Heights per thread state, in the order above, including the li's py-0.5.
+  // Heights per thread state, in the order above, including the row padding.
   it.each([
-    { name: "default", layout: {}, heights: [82, 82, 82, 82, 82] },
+    { name: "default", layout: {}, heights: [32, 32, 32, 32, 32] },
     // Heights are measured back at the 16px default, so the card must scale with its contents.
     {
       name: "default, 20px interface font",
       layout: {},
       fontSize: 20,
-      heights: [82, 82, 82, 82, 82],
+      heights: [32, 32, 32, 32, 32],
     },
     {
       name: "title beside the project icon",
@@ -743,7 +1159,7 @@ describe("sidebar thread card layout", () => {
     {
       name: "two environments, default layout",
       layout: {},
-      heights: [82, 82, 82, 82, 82],
+      heights: [32, 32, 32, 32, 32],
       environments: 2,
     },
     {
@@ -768,7 +1184,10 @@ describe("sidebar thread card layout", () => {
     },
   ])("$name: every card fits the height it reserves", async (row) => {
     const { layout, heights } = row;
-    const environments = "environments" in row ? row.environments : 1;
+    const defaultLayout = Object.keys(layout).length === 0;
+    const hasRemoteProject = "environments" in row;
+    const multiEnvironment = hasRemoteProject || !defaultLayout;
+    const resolved = resolveSidebarRowLayout(layout);
     const scale = ("fontSize" in row ? row.fontSize : 16) / 16;
     await using _viewport = await useDesktopViewport();
     using stack = new DisposableStack();
@@ -792,14 +1211,18 @@ describe("sidebar thread card layout", () => {
     const longProject = {
       ...project("long"),
       title: longName,
-      ...(environments === 2 && { environmentId: remoteId }),
+      ...(hasRemoteProject && { environmentId: remoteId }),
     };
     const environmentId = shortProject.environmentId;
     vi.mocked(useEnvironmentIdentities).mockReturnValue([
       { environmentId, label: "This Mac" },
-      ...(environments === 2 ? [{ environmentId: remoteId, label: remoteLabel }] : []),
+      ...(multiEnvironment ? [{ environmentId: remoteId, label: remoteLabel }] : []),
     ]);
     stack.defer(() => vi.mocked(useEnvironmentIdentities).mockRestore());
+    vi.mocked(useConnectedEnvironmentIds).mockReturnValue(
+      multiEnvironment ? [environmentId, remoteId] : [environmentId],
+    );
+    stack.defer(() => vi.mocked(useConnectedEnvironmentIds).mockRestore());
     const thread = (state: (typeof states)[number]) =>
       makeThreadFixture({
         environmentId: state === "long" ? longProject.environmentId : environmentId,
@@ -889,13 +1312,14 @@ describe("sidebar thread card layout", () => {
         </div>
       </SidebarProvider>,
     );
-    const working = screen.getByRole("button", { name: "Working 1" });
-    if (working.element().getAttribute("aria-expanded") !== "true") await userEvent.click(working);
     for (const state of states) {
       await expect.element(screen.getByText(thread(state).title).first()).toBeVisible();
     }
-    if (!("hidden" in layout && layout.hidden.includes("pullRequest"))) {
-      await expect.element(screen.getByRole("link", { name: /PR #4242/ })).toBeInTheDocument();
+    const pullRequestLink = screen.getByRole("link", { name: /PR #4242/ });
+    if (resolved.hidden.some((token) => token.id === "pullRequest")) {
+      await expect.element(pullRequestLink).not.toBeInTheDocument();
+    } else {
+      await expect.element(pullRequestLink).toBeInTheDocument();
     }
     for (const [index, state] of states.entries()) {
       const item = screen.container.querySelector<HTMLElement>(
@@ -905,7 +1329,7 @@ describe("sidebar thread card layout", () => {
       const reserved =
         Number.parseFloat(getComputedStyle(item).containIntrinsicSize.replace("auto ", "")) / scale;
       expect(Math.round(item.getBoundingClientRect().height / scale), state).toBe(heights[index]);
-      expect(reserved + 4, `${state} reserved`).toBe(
+      expect(reserved + (defaultLayout ? 2 : 4), `${state} reserved`).toBe(
         ("reserved" in row ? row.reserved : heights)[index],
       );
       expect(overflowingParts(card), state).toEqual([]);
@@ -937,9 +1361,15 @@ describe("sidebar thread card layout", () => {
           );
         }
       }
-      if ("top" in layout && layout.top.at(-1) === "time") {
+      if (resolved.top.at(-1)?.id === "time") {
         const inlineTime = card.querySelector(":scope > div:first-child > .tabular-nums");
         expect(inlineTime, `${state}: time outside the status slot`).toBeNull();
+      }
+      if (defaultLayout && state === "plain") {
+        expect(
+          card.querySelector(".tabular-nums")?.textContent ?? "",
+          "idle card has no timestamp",
+        ).toBe("");
       }
       if (state === "working") {
         // The status takes the time's place: on its line, or the top line when the time is hidden.
@@ -959,16 +1389,16 @@ describe("sidebar thread card layout", () => {
           timeLine === "top" ? 0 : timeLine === "bottom" ? lines.length - 1 : 1,
         );
       }
-      // The environment shows wherever the layout places it, as on main, even with one machine.
-      const resolved = resolveSidebarRowLayout(layout);
       const placesEnvironment = (["top", "middle", "bottom"] as const).some((line) =>
         resolved[line].some((token) => token.id === "environment"),
       );
-      const environmentLabel = state === "long" && environments === 2 ? remoteLabel : "This Mac";
+      const environmentLabel = state === "long" && hasRemoteProject ? remoteLabel : "This Mac";
       const showsEnvironment =
         card.querySelector(`[aria-label="${environmentLabel}"]`) !== null ||
         card.textContent?.includes(environmentLabel) === true;
-      expect(showsEnvironment, `${state}: environment shown`).toBe(placesEnvironment);
+      expect(showsEnvironment, `${state}: environment shown`).toBe(
+        multiEnvironment && placesEnvironment,
+      );
       const title = screen.getByText(thread(state).title, { exact: true }).first().element();
       expect(title.getBoundingClientRect().width, state).toBeGreaterThan(0);
       // Hover swaps the status label for the row's controls.

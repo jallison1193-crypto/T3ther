@@ -18,6 +18,17 @@ const LINES = ["top", "middle", "bottom", "hidden"] as const;
 const VISIBLE_LINES = ["top", "middle", "bottom"] as const;
 
 describe("stored thread row layouts", () => {
+  it("uses one line by default and keeps the old layout fallbacks for saved configurations", () => {
+    const defaults = resolveSidebarRowLayout({});
+    expect(ids(defaults.top)).toEqual(["title", "environment", "spacer", "time"]);
+    expect(defaults.middle).toEqual([]);
+    expect(defaults.bottom).toEqual([]);
+
+    const saved = resolveSidebarRowLayout({ top: ["title"], bottom: ["branch"] });
+    expect(ids(saved.top)).toEqual(["title", "projectIcon", "projectName", "time"]);
+    expect(ids(saved.bottom)).toContain("agents");
+  });
+
   it.each([
     {
       name: "unknown ids, junk, and bad forms",

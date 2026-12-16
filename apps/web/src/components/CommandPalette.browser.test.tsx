@@ -129,13 +129,6 @@ describe("CommandPalette open intents", () => {
           },
         }),
         makeThreadFixture({
-          id: ThreadId.make("settled"),
-          environmentId,
-          projectId,
-          latestUserMessageAt: "2026-03-05T00:00:00.000Z",
-          settledOverride: "settled",
-        }),
-        makeThreadFixture({
           id: ThreadId.make("snoozed"),
           environmentId,
           projectId,

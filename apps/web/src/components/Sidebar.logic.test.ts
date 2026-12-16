@@ -308,7 +308,11 @@ describe("getFallbackThreadIdAfterDelete", () => {
   });
 
   it.each([
-    ["settled", { settledOverride: "settled", settledAt: "2026-03-09T10:06:00.000Z" }],
+    [
+      "snoozed",
+      { snoozedUntil: "2099-01-01T00:00:00.000Z", snoozedAt: "2026-03-09T10:06:00.000Z" },
+    ],
+    ["delegated", { id: ThreadId.make("thread-delegated") }],
     [
       "subagent",
       {
@@ -595,6 +599,40 @@ describe("Working shelf (beta)", () => {
         activeOrder: ["a1", "a2", "p1"],
       });
       expect(resolveSidebarDropVerb("active", "working")).toBeNull();
+    });
+
+    it("rejects a drop from a settled row onto an active row in Recents", () => {
+      const recents = [
+        marker("pinned-header"),
+        row("p1", "pinned"),
+        marker("active-placeholder"),
+        row("a1", "active"),
+        row("s1", "settled"),
+      ];
+      expect(resolveSidebarDropTarget(recents, "s1", "a1", "recents")).toBeNull();
+      expect(resolveSidebarDropTarget(recents, "s1", "p1", "recents")?.section).toBe("pinned");
+    });
+
+    // regression: dropping a Recents row on the Recents heading pinned it
+    it("keeps a row dropped on the Recents heading from below in Recents", () => {
+      const recents = [
+        marker("pinned-header"),
+        row("p1", "pinned"),
+        marker("active-placeholder"),
+        row("a1", "active"),
+        row("a2", "active"),
+      ];
+      expect(
+        resolveSidebarDropTarget(recents, "a2", sidebarMarkerId("active-placeholder"), "recents"),
+      ).toEqual({
+        section: "active",
+        pinnedOrder: ["p1"],
+        activeOrder: ["a2", "a1"],
+      });
+      expect(
+        resolveSidebarDropTarget(recents, "p1", sidebarMarkerId("active-placeholder"), "recents")
+          ?.section,
+      ).toBe("active");
     });
 
     describe("thread groups", () => {

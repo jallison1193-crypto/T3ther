@@ -74,6 +74,7 @@ import {
   ACP_EMPTY_OPTION_VALUE,
   ACP_LITERAL_EMPTY_OPTION_VALUE,
 } from "@t3tools/provider-acp/server/sessionConfig";
+import { makeProviderFailure } from "@t3tools/provider-core/server/failure";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import { makeTurnInput } from "./AcpAdapterV2.testkit.ts";
@@ -8546,6 +8547,334 @@ describe("AcpAdapterV2", () => {
         "buffered spawn ACK must not create a continuation-owned turn item",
       );
       assert.isFalse(yield* hasPendingBackgroundWork);
+    }).pipe(Effect.provide(layerTest)),
+  );
+
+  it.effect("fails a provider wake turn that hit a usage limit instead of completing it", () =>
+    Effect.gen(function* () {
+      const childProcessSpawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+      const idAllocator = yield* IdAllocator.IdAllocatorV2;
+      const selfInvocation = yield* resolveSelfInvocation();
+      const mockAgentPath = yield* bundledMockAgentPath;
+      const protocolEvents = yield* Queue.bounded<EffectAcpProtocol.AcpProtocolLogEvent>(256);
+      const continuationRequests: Array<ProviderContinuationRequests.ProviderContinuationRequest> =
+        [];
+      const instanceId = ProviderInstanceId.make("acp-test");
+      const childSessionId = "019f44a6-4820-7402-925d-bc862ee711dd";
+      let subagentPhase: "spawn" | "complete" = "spawn";
+      type RuntimeService = AcpSessionRuntime.AcpSessionRuntime["Service"];
+      let sessionUpdateHandler: Parameters<RuntimeService["handleSessionUpdate"]>[0] | undefined;
+      const adapter = yield* makeAcpAdapterV2({
+        instanceId,
+        flavor: {
+          driver: ACP_TEST_DRIVER,
+          capabilities: AcpProviderCapabilitiesV2,
+          enablePostSettleContinuation: true,
+          watchWakeOutcome: () =>
+            Effect.succeed({
+              failure: makeProviderFailure({
+                class: "usage_limit",
+                message: "You have reached your quota for this period.",
+                retryable: true,
+                resetAt: "2026-11-23T03:17:13.000Z",
+              }),
+              threadDisposition: "reusable" as const,
+            }),
+          extractSubagentUpdate: (toolCall) =>
+            toolCall.toolCallId !== "tool-call-generic-1"
+              ? undefined
+              : subagentPhase === "spawn"
+                ? {
+                    nativeTaskId: "task-generic-1",
+                    prompt: "background subagent",
+                    title: "background subagent",
+                    model: null,
+                    status: "running",
+                    childSessionId,
+                    result: null,
+                  }
+                : {
+                    nativeTaskId: "task-generic-1",
+                    prompt: "",
+                    title: null,
+                    model: null,
+                    status: "completed",
+                    childSessionId,
+                    result: "SUB_DONE",
+                  },
+          makeRuntime: makeMockRuntime({
+            childProcessSpawner,
+            mockAgentPath,
+            environment: { T3_ACP_EMIT_GENERIC_TOOL_PLACEHOLDERS: "1" },
+            protocolEvents,
+            wrapRuntime: (runtime) => ({
+              ...runtime,
+              handleSessionUpdate: (handler) =>
+                Effect.sync(() => {
+                  sessionUpdateHandler = handler;
+                }).pipe(Effect.andThen(runtime.handleSessionUpdate(handler))),
+            }),
+          }),
+        },
+        selfInvocation,
+        continuationRequests: {
+          offer: (request) =>
+            Effect.sync(() => {
+              continuationRequests.push(request);
+            }),
+        },
+      });
+      const threadId = ThreadId.make("thread-acp-completed-root-eager-carryover");
+      const runtimePolicy = ProviderAdapter.ProviderAdapterV2RuntimePolicy.make({
+        runtimeMode: "full-access",
+        interactionMode: "default",
+        cwd: process.cwd(),
+      });
+      const modelSelection = { instanceId, model: "default" } as const;
+      const runtime = yield* adapter.openSession({
+        threadId,
+        providerSessionId: ProviderSessionId.make(
+          "provider-session-acp-completed-root-eager-carryover",
+        ),
+        modelSelection,
+        runtimePolicy,
+      });
+      if (runtime.hasPendingBackgroundWork === undefined) {
+        return yield* Effect.die(
+          "ACP runtime must expose hasPendingBackgroundWork when post-settle continuation is enabled.",
+        );
+      }
+      const hasPendingBackgroundWork = runtime.hasPendingBackgroundWork;
+      const events = yield* Queue.unbounded<ProviderAdapter.ProviderAdapterV2Event>();
+      yield* runtime.events.pipe(
+        Stream.runForEach((event) => Queue.offer(events, event)),
+        Effect.forkScoped,
+      );
+      const providerThread = yield* runtime.ensureThread({
+        threadId,
+        modelSelection,
+        runtimePolicy,
+      });
+      const now = yield* DateTime.now;
+      yield* runtime.startTurn(
+        makeTurnInput({ threadId, providerThread, instanceId, runtimePolicy, now }),
+      );
+      yield* Stream.fromQueue(protocolEvents).pipe(
+        Stream.filter(
+          (event) =>
+            event.direction === "incoming" &&
+            event.stage === "raw" &&
+            typeof event.payload === "string" &&
+            event.payload.includes('"stopReason"'),
+        ),
+        Stream.runHead,
+      );
+      yield* Effect.yieldNow;
+      yield* Effect.yieldNow;
+      yield* TestClock.adjust("1 second");
+
+      const firstProviderTurnId = idAllocator.derive.providerTurn({
+        driver: ACP_TEST_DRIVER,
+        nativeTurnId: acpScopedNativeId(instanceId, "mock-session-1:turn:1"),
+      });
+      let firstTerminalStatus: string | null = null;
+      while (firstTerminalStatus === null) {
+        const event = yield* Queue.take(events);
+        if (event.type === "turn.terminal" && event.providerTurnId === firstProviderTurnId) {
+          firstTerminalStatus = event.status;
+        }
+      }
+      assert.equal(firstTerminalStatus, "completed");
+      assert.isTrue(yield* hasPendingBackgroundWork);
+      assert.isDefined(sessionUpdateHandler, "session update handler must be wired");
+
+      // Grok reports spawn ACKs as completed tools with running subagents and non-empty prompts.
+      yield* sessionUpdateHandler!({
+        sessionId: "mock-session-1",
+        update: {
+          sessionUpdate: "tool_call",
+          toolCallId: "tool-call-generic-1",
+          title: "spawn_subagent",
+          kind: "other",
+          status: "completed",
+          rawInput: {
+            description: "background subagent",
+            prompt: "background subagent",
+            subagent_type: "general-purpose",
+          },
+          rawOutput: {
+            type: "Text",
+            text: [
+              "Subagent started in background.",
+              `subagent_id: ${childSessionId}`,
+              "type: general-purpose",
+              "description: background subagent",
+              "",
+              `Use get_command_or_subagent_output with task_ids=["${childSessionId}"] and timeout_ms to wait for results.`,
+            ].join("\n"),
+          },
+        },
+      });
+
+      subagentPhase = "complete";
+      yield* sessionUpdateHandler!({
+        sessionId: childSessionId,
+        update: {
+          sessionUpdate: "tool_call_update" as const,
+          toolCallId: "tool-call-generic-1",
+          title: "background subagent",
+          kind: "other" as const,
+          status: "completed" as const,
+          rawOutput: { content: "SUB_DONE" },
+        },
+      });
+      yield* Effect.yieldNow;
+      yield* Effect.yieldNow;
+
+      let eagerCompletedUpdates = 0;
+      let eagerRunningUpdates = 0;
+      let polled = yield* Queue.poll(events);
+      while (Option.isSome(polled)) {
+        const event = polled.value;
+        if (event.type === "turn_item.updated" && event.turnItem.type === "subagent") {
+          if (event.turnItem.status === "completed") eagerCompletedUpdates += 1;
+          if (event.turnItem.status === "running") eagerRunningUpdates += 1;
+        }
+        polled = yield* Queue.poll(events);
+      }
+      assert.equal(eagerCompletedUpdates, 1, "completed root must project before any attach");
+      assert.equal(eagerRunningUpdates, 0);
+      assert.lengthOf(continuationRequests, 1);
+      assert.isTrue(yield* hasPendingBackgroundWork, "buffered spawn ACK still requires a drain");
+
+      const continuationNow = yield* DateTime.now;
+      const continuationInput = makeTurnInput({
+        threadId,
+        providerThread,
+        instanceId,
+        runtimePolicy,
+        now: continuationNow,
+        ordinal: 2,
+        messageCreatedBy: "agent",
+        messageCreationSource: "provider",
+        messageText: "Background task completed.",
+      });
+      yield* runtime.startTurn(continuationInput);
+      let continuationStatus: string | undefined;
+      while (continuationStatus === undefined) {
+        const event = yield* Queue.take(events);
+        if (event.type === "turn.terminal") continuationStatus = event.status;
+      }
+      assert.equal(continuationStatus, "failed");
+    }).pipe(Effect.provide(layerTest)),
+  );
+
+  it.effect("fails a deferred wake turn whose usage limit is logged after the drain", () =>
+    Effect.gen(function* () {
+      const childProcessSpawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+      const selfInvocation = yield* resolveSelfInvocation();
+      const mockAgentPath = yield* bundledMockAgentPath;
+      const instanceId = ProviderInstanceId.make("acp-test");
+      type RuntimeService = AcpSessionRuntime.AcpSessionRuntime["Service"];
+      let sessionUpdateHandler: Parameters<RuntimeService["handleSessionUpdate"]>[0] | undefined;
+      let wakeChecks = 0;
+      const adapter = yield* makeAcpAdapterV2({
+        instanceId,
+        flavor: {
+          driver: ACP_TEST_DRIVER,
+          capabilities: AcpProviderCapabilitiesV2,
+          // Antigravity's shape: a wake turn ends on the deferred quiet timer.
+          deferFinalizeForBackgroundWork: true,
+          enablePostSettleContinuation: true,
+          watchWakeOutcome: () =>
+            Effect.sync(() =>
+              ++wakeChecks === 1
+                ? undefined
+                : {
+                    failure: makeProviderFailure({
+                      class: "usage_limit",
+                      message: "You have reached your quota for this period.",
+                      retryable: true,
+                    }),
+                    threadDisposition: "reusable" as const,
+                  },
+            ),
+          makeRuntime: makeMockRuntime({
+            childProcessSpawner,
+            mockAgentPath,
+            wrapRuntime: (runtime) => ({
+              ...runtime,
+              handleSessionUpdate: (handler) =>
+                Effect.sync(() => {
+                  sessionUpdateHandler = handler;
+                }).pipe(Effect.andThen(runtime.handleSessionUpdate(handler))),
+            }),
+          }),
+        },
+        selfInvocation,
+        continuationRequests: { offer: () => Effect.void },
+      });
+      const threadId = ThreadId.make("thread-acp-late-wake-limit");
+      const runtimePolicy = ProviderAdapter.ProviderAdapterV2RuntimePolicy.make({
+        runtimeMode: "full-access",
+        interactionMode: "default",
+        cwd: process.cwd(),
+      });
+      const modelSelection = { instanceId, model: "default" } as const;
+      const runtime = yield* adapter.openSession({
+        threadId,
+        providerSessionId: ProviderSessionId.make("provider-session-acp-late-wake-limit"),
+        modelSelection,
+        runtimePolicy,
+      });
+      const events = yield* Queue.unbounded<ProviderAdapter.ProviderAdapterV2Event>();
+      yield* runtime.events.pipe(
+        Stream.runForEach((event) => Queue.offer(events, event)),
+        Effect.forkScoped,
+      );
+      const takeTerminalStatus = Effect.gen(function* () {
+        while (true) {
+          const event = yield* Queue.take(events);
+          if (event.type === "turn.terminal") return event.status;
+        }
+      });
+      const providerThread = yield* runtime.ensureThread({
+        threadId,
+        modelSelection,
+        runtimePolicy,
+      });
+      yield* runtime.startTurn(
+        makeTurnInput({
+          threadId,
+          providerThread,
+          instanceId,
+          runtimePolicy,
+          now: yield* DateTime.now,
+        }),
+      );
+      assert.equal(yield* takeTerminalStatus, "completed");
+      yield* sessionUpdateHandler!({
+        sessionId: "mock-session-1",
+        update: {
+          sessionUpdate: "agent_message_chunk",
+          content: { type: "text", text: "Woken by a background task." },
+        },
+      });
+      yield* runtime.startTurn(
+        makeTurnInput({
+          threadId,
+          providerThread,
+          instanceId,
+          runtimePolicy,
+          now: yield* DateTime.now,
+          ordinal: 2,
+          messageCreatedBy: "agent",
+          messageCreationSource: "provider",
+          messageText: "Background task completed.",
+        }),
+      );
+      yield* TestClock.adjust("3 seconds");
+      assert.equal(yield* takeTerminalStatus, "failed");
     }).pipe(Effect.provide(layerTest)),
   );
 

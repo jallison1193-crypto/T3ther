@@ -501,12 +501,13 @@ function ConnectionsSettingsContent({
       ),
     );
   })();
-  const isLocalBackendNetworkAccessible = desktopBridge
-    ? desktopServerExposureState?.mode === "network-accessible"
-    : isServerNetworkAccessible({
-        authPolicy: currentAuthPolicy,
-        directEndpoints: accessEnvironment?.serverConfig?.directEndpoints,
-      });
+  const isLocalBackendNetworkAccessible =
+    desktopBridge && !desktopServerExposureState?.serviceManaged
+      ? desktopServerExposureState?.mode === "network-accessible"
+      : isServerNetworkAccessible({
+          authPolicy: currentAuthPolicy,
+          directEndpoints: accessEnvironment?.serverConfig?.directEndpoints,
+        });
   const trimmedTailscaleServePortInput = tailscaleServePortInput.trim();
   const parsedTailscaleServePort = Number(trimmedTailscaleServePortInput);
   const isTailscaleServePortValid =
@@ -1425,9 +1426,23 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
             ) : null}
             {canManageLocalBackend && desktopBridge ? (
               <>
-                {renderNetworkAccessRow()}
-                {renderEndpointRows()}
-                {renderTailscaleRow()}
+                {desktopServerExposureState?.serviceManaged ? (
+                  <SettingsRow
+                    title={searchableSetting("network-access").title}
+                    description={
+                      <T>
+                        Network exposure changes restart the backend and must be controlled where
+                        the server process is launched.
+                      </T>
+                    }
+                  />
+                ) : (
+                  <>
+                    {renderNetworkAccessRow()}
+                    {renderEndpointRows()}
+                    {renderTailscaleRow()}
+                  </>
+                )}
                 {renderWslRow()}
               </>
             ) : canManageLocalBackend ? (

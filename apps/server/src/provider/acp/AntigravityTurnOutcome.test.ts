@@ -8,12 +8,16 @@ import * as Path from "effect/Path";
 import type * as EffectAcpSchema from "effect-acp/compat";
 import type { OrchestrationV2ProviderFailure } from "@t3tools/contracts";
 
-import { watchAntigravityPromptOutcome } from "./AntigravityTurnOutcome.ts";
+import {
+  readAntigravityWakeFailure,
+  watchAntigravityPromptOutcome,
+} from "./AntigravityTurnOutcome.ts";
 
 const USER_INPUT = 14;
 const PLANNER_RESPONSE = 15;
 const TOOL = 8;
 const ERROR_MESSAGE = 17;
+const WAKE_MESSAGE = 101;
 
 // Error-step payloads trimmed from Antigravity 1.4.5 against a local Gemini endpoint.
 const errorPayload = (error: string) =>
@@ -451,6 +455,62 @@ describe("watchAntigravityPromptOutcome", () => {
           retryable: true,
         }),
       );
+    }).pipe(Effect.provide(NodeServices.layer)),
+  );
+});
+
+describe("readAntigravityWakeFailure", () => {
+  it.effect("reports a quota error that ends a wake the agent started itself", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const profileDirectory = yield* fs.makeTempDirectoryScoped();
+      const sessionId = "e6aba774-5472-4277-b6ee-27b2e05570a7";
+      const conversations = path.join(profileDirectory, "antigravity-acp", "conversations");
+      yield* fs.makeDirectory(conversations, { recursive: true });
+      let nextIndex = 0;
+      const appendSteps = (steps: ReadonlyArray<readonly [number, Uint8Array]>) => {
+        const database = new NodeSqlite.DatabaseSync(path.join(conversations, `${sessionId}.db`));
+        try {
+          database.exec(
+            "CREATE TABLE IF NOT EXISTS steps (idx INTEGER PRIMARY KEY, step_type INTEGER, step_payload BLOB)",
+          );
+          const insert = database.prepare("INSERT INTO steps VALUES (?, ?, ?)");
+          for (const [type, payload] of steps) insert.run(nextIndex++, type, payload);
+        } finally {
+          database.close();
+        }
+      };
+      const wake = Buffer.from("[Message] A background task finished.");
+
+      appendSteps([
+        [USER_INPUT, Buffer.from("Run the fixture.")],
+        [ERROR_MESSAGE, STATUS_QUOTA_ERROR],
+      ]);
+      // An error from a turn the user started is the prompt check's to report.
+      assert.isUndefined(yield* readAntigravityWakeFailure(profileDirectory, sessionId));
+
+      appendSteps([[WAKE_MESSAGE, wake]]);
+      assert.isUndefined(yield* readAntigravityWakeFailure(profileDirectory, sessionId));
+
+      appendSteps([[ERROR_MESSAGE, STATUS_QUOTA_ERROR]]);
+      const failure = yield* readAntigravityWakeFailure(profileDirectory, sessionId);
+      assert.strictEqual(failure?.failure.class, "usage_limit");
+      assert.strictEqual(failure?.threadDisposition, "reusable");
+      assert.isString(failure?.failure.resetAt);
+
+      // Only a quota error counts, and only at the tail of the log.
+      appendSteps([
+        [WAKE_MESSAGE, wake],
+        [ERROR_MESSAGE, INVALID_ARGUMENT_ERROR],
+      ]);
+      assert.isUndefined(yield* readAntigravityWakeFailure(profileDirectory, sessionId));
+      appendSteps([
+        [WAKE_MESSAGE, wake],
+        [ERROR_MESSAGE, STATUS_QUOTA_ERROR],
+        [PLANNER_RESPONSE, Buffer.from("FIXTURE_OK")],
+      ]);
+      assert.isUndefined(yield* readAntigravityWakeFailure(profileDirectory, sessionId));
     }).pipe(Effect.provide(NodeServices.layer)),
   );
 });

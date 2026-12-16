@@ -1,4 +1,4 @@
-import { type ScopedThreadRef, type ServerLifecycleWelcomePayload } from "@t3tools/contracts";
+import { type ScopedThreadRef } from "@t3tools/contracts";
 import { scopedProjectKey, scopeProjectRef } from "@t3tools/client-runtime/environment";
 import {
   Outlet,
@@ -421,12 +421,14 @@ function EventRouter({
   const appMode = useClientSettings((settings) => settings.appMode);
   const projectGroupingSettings = useClientSettings(selectProjectGroupingSettings);
   const serverConfig = useAtomValue(primaryServerConfigAtom);
+  const serverConfigReady = serverConfig !== null;
+  const scratchWorkspaceRoot = serverConfig?.scratchWorkspaceRoot ?? null;
   const serverWelcome = useAtomValue(primaryServerWelcomeAtom);
   const readPathname = useEffectEvent(() => pathname);
   const handledBootstrapThreadIdRef = useRef<string | null>(null);
   const skipInitialBootstrapNavigationRef = useRef(skipInitialBootstrapNavigation);
 
-  const handleWelcome = useEffectEvent((payload: ServerLifecycleWelcomePayload | null) => {
+  const handleWelcome = useEffectEvent((payload: typeof serverWelcome, scratch: string | null) => {
     if (!payload) return;
 
     void (async () => {
@@ -451,7 +453,7 @@ function EventRouter({
       if (readPathname() !== "/") {
         return;
       }
-      if (!shouldNavigateBootstrapThreadOnIndex(appMode)) {
+      if (!shouldNavigateBootstrapThreadOnIndex(appMode, scratch)) {
         handledBootstrapThreadIdRef.current = payload.bootstrapThreadId;
         return;
       }
@@ -477,8 +479,8 @@ function EventRouter({
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- expands the bootstrap project in the UI store and navigates the router on a server welcome
   useEffect(() => {
-    handleWelcome(serverWelcome);
-  }, [serverWelcome]);
+    if (serverConfigReady) handleWelcome(serverWelcome, scratchWorkspaceRoot);
+  }, [serverConfigReady, scratchWorkspaceRoot, serverWelcome]);
 
   return null;
 }

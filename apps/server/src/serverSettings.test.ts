@@ -2059,6 +2059,67 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
       assert.equal(yield* fileSystem.readFileString(serverConfig.settingsPath), broken);
     }).pipe(Effect.provide(layerServerSettings())),
   );
+
+  it.effect(
+    "reads auto-settle as off however it is stored, and leaves the stored value alone",
+    () =>
+      Effect.gen(function* () {
+        const serverConfig = yield* ServerConfig.ServerConfig;
+        const fileSystem = yield* FileSystem.FileSystem;
+        const serverSettings = yield* ServerSettingsModule.ServerSettingsService;
+        const stored = JSON.stringify({
+          sidebarAutoSettleOnMerge: true,
+          sidebarAutoSettleAfterDays: 3,
+          storageCleanup: { worktreeSettledAfterDays: 3 },
+          worktreeCleanup: {
+            mode: "custom",
+            rules: {
+              worktreeKeepWhen: "uncommitted-changes",
+              worktreeAfterDays: null,
+              worktreeSettledAfterDays: 2,
+              worktreeOnMerge: false,
+              worktreeOnDelete: false,
+              worktreeUnchanged: false,
+            },
+          },
+          projectSettingsOverrides: {
+            "project-1": {
+              sidebarAutoSettleOnMerge: true,
+              sidebarAutoSettleAfterDays: 2,
+              sidebarAutoSettleKeepPullRequests: true,
+              worktreeCleanup: {
+                mode: "custom",
+                rules: {
+                  worktreeKeepWhen: "uncommitted-changes",
+                  worktreeAfterDays: null,
+                  worktreeSettledAfterDays: 1,
+                  worktreeOnMerge: false,
+                  worktreeOnDelete: false,
+                  worktreeUnchanged: false,
+                },
+              },
+            },
+          },
+        });
+        yield* fileSystem.writeFileString(serverConfig.settingsPath, stored);
+
+        const settings = yield* serverSettings.getSettings;
+        assert.isFalse(settings.sidebarAutoSettleOnMerge);
+        assert.isNull(settings.sidebarAutoSettleAfterDays);
+        const override = settings.projectSettingsOverrides[ProjectId.make("project-1")];
+        assert.isUndefined(override?.sidebarAutoSettleOnMerge);
+        assert.isUndefined(override?.sidebarAutoSettleAfterDays);
+        assert.isUndefined(override?.sidebarAutoSettleKeepPullRequests);
+        assert.isNull(settings.storageCleanup.worktreeSettledAfterDays);
+        const globalCleanup = settings.worktreeCleanup;
+        assert.isNull(
+          globalCleanup?.mode === "custom" ? globalCleanup.rules.worktreeSettledAfterDays : 1,
+        );
+        const cleanup = override?.worktreeCleanup;
+        assert.isNull(cleanup?.mode === "custom" ? cleanup.rules.worktreeSettledAfterDays : 1);
+        assert.equal(yield* fileSystem.readFileString(serverConfig.settingsPath), stored);
+      }).pipe(Effect.provide(layerServerSettings())),
+  );
 });
 
 it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))(

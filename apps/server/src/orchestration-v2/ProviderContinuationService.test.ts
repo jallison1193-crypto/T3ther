@@ -5,13 +5,16 @@ import {
   ProjectId,
   ProviderDriverKind,
   ProviderInstanceId,
+  ProviderSessionId,
   ProviderThreadId,
   RunId,
   ThreadId,
   type OrchestrationV2ThreadProjection,
   type OrchestrationV2Notification,
+  type OrchestrationV2StoredEvent,
 } from "@t3tools/contracts";
 import * as Clock from "effect/Clock";
+import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -19,12 +22,14 @@ import * as Option from "effect/Option";
 import * as Queue from "effect/Queue";
 import * as Ref from "effect/Ref";
 import * as Semaphore from "effect/Semaphore";
+import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import * as ProviderContinuationRequests from "@t3tools/provider-core/server/ProviderContinuationRequests";
 import * as Orchestrator from "./Orchestrator.ts";
 import * as ProviderContinuationService from "./ProviderContinuationService.ts";
+import * as ProviderSessionManager from "./ProviderSessionManager.ts";
 import * as ThreadManagementService from "./ThreadManagementService.ts";
 
 const threadId = ThreadId.make("thread-provider-continuation");
@@ -34,8 +39,12 @@ const parentRunId = RunId.make("run-provider-continuation-parent");
 const delegatedMessageId = MessageId.make("message-provider-continuation-delegated");
 const projection = {
   thread: { archivedAt: null, deletedAt: null },
+  runs: [],
   messages: [],
+  providerThreads: [],
 } as unknown as OrchestrationV2ThreadProjection;
+
+const layerSessions = Layer.mock(ProviderSessionManager.ProviderSessionManagerV2)({});
 
 const request = (
   dispatchIfCurrent?: ProviderContinuationRequests.ProviderContinuationRequest["dispatchIfCurrent"],
@@ -96,9 +105,46 @@ function layerTest(input: {
   readonly dispatched: Queue.Queue<unknown>;
   readonly getThreadRecords: () => Effect.Effect<OrchestrationV2ThreadProjection>;
   readonly beforeDispatch?: (threadId: ThreadId) => Effect.Effect<void>;
+  /** Runs the thread creates while the worker watches it. */
+  readonly createdRuns?: Queue.Queue<RunId>;
+  /** Existing runs that change status while the worker watches. */
+  readonly updatedRuns?: Queue.Queue<{ readonly id: RunId; readonly status: string }>;
+  /** Thread lifecycle events while the worker watches. */
+  readonly threadEvents?: Queue.Queue<"thread.archived" | "thread.deleted">;
+  readonly keepOpen?: ProviderSessionManager.ProviderSessionManagerV2Shape["keepOpen"];
 }) {
+  const runEvents = (type: string, runs: Queue.Queue<{ readonly id: RunId; status: string }>) =>
+    Stream.fromQueue(runs).pipe(
+      Stream.map(
+        (payload) => ({ event: { type, payload } }) as unknown as OrchestrationV2StoredEvent,
+      ),
+    );
   const layerThreads = Layer.mock(ThreadManagementService.ThreadManagementService)({
     getThreadRecords: input.getThreadRecords,
+    streamStoredEventsFrom: (filter) => {
+      if (filter?.eventType === "thread.archived" || filter?.eventType === "thread.deleted") {
+        return input.threadEvents === undefined
+          ? Stream.never
+          : Stream.fromQueue(input.threadEvents).pipe(
+              Stream.map((type) => ({ event: { type } }) as unknown as OrchestrationV2StoredEvent),
+            );
+      }
+      if (filter?.eventType === "run.updated") {
+        return input.updatedRuns === undefined
+          ? Stream.never
+          : runEvents("run.updated", input.updatedRuns);
+      }
+      return input.createdRuns === undefined
+        ? Stream.never
+        : Stream.fromQueue(input.createdRuns).pipe(
+            Stream.map(
+              (id) =>
+                ({
+                  event: { type: "run.created", payload: { id, status: "running" } },
+                }) as unknown as OrchestrationV2StoredEvent,
+            ),
+          );
+    },
     dispatch: (command) =>
       (
         ("threadId" in command ? input.beforeDispatch?.(command.threadId) : undefined) ??
@@ -107,7 +153,14 @@ function layerTest(input: {
   });
   const layerWorker = ProviderContinuationService.layer.pipe(
     Layer.provide(
-      Layer.mergeAll(IdAllocator.layer, ProviderContinuationRequests.layer, layerThreads),
+      Layer.mergeAll(
+        IdAllocator.layer,
+        ProviderContinuationRequests.layer,
+        layerThreads,
+        Layer.mock(ProviderSessionManager.ProviderSessionManagerV2)({
+          keepOpen: input.keepOpen ?? (() => Effect.void),
+        }),
+      ),
     ),
   );
   return Layer.merge(ProviderContinuationRequests.layer, layerWorker);
@@ -283,7 +336,12 @@ describe("ProviderContinuationService", () => {
         });
         const layerWorker = ProviderContinuationService.layer.pipe(
           Layer.provide(
-            Layer.mergeAll(IdAllocator.layer, ProviderContinuationRequests.layer, layerThreads),
+            Layer.mergeAll(
+              IdAllocator.layer,
+              ProviderContinuationRequests.layer,
+              layerThreads,
+              layerSessions,
+            ),
           ),
         );
 
@@ -348,7 +406,12 @@ describe("ProviderContinuationService", () => {
         });
         const layerWorker = ProviderContinuationService.layer.pipe(
           Layer.provide(
-            Layer.mergeAll(IdAllocator.layer, ProviderContinuationRequests.layer, layerThreads),
+            Layer.mergeAll(
+              IdAllocator.layer,
+              ProviderContinuationRequests.layer,
+              layerThreads,
+              layerSessions,
+            ),
           ),
         );
 
@@ -440,6 +503,545 @@ describe("ProviderContinuationService", () => {
     });
   });
 
+  // Default settings never arm limitRecovery, so the failed run itself has to hold the wake.
+  const limitedRun = RunId.make("run-provider-continuation-unarmed");
+  const limitedProjection = (resetAt: string | null) =>
+    ({
+      thread: { archivedAt: null, deletedAt: null, limitRecovery: null },
+      providerThreads: [],
+      runs: [{ id: limitedRun, threadId, ordinal: 1, status: "failed", rootNodeId: "root" }],
+      turnItems: [
+        {
+          type: "error",
+          status: "failed",
+          runId: limitedRun,
+          nodeId: "root",
+          failure: { class: "usage_limit", message: "Out of quota.", resetAt },
+          ordinal: 1,
+          updatedAt: DateTime.makeUnsafe(0),
+        },
+      ],
+      messages: [],
+    }) as unknown as OrchestrationV2ThreadProjection;
+
+  it.effect.each([
+    ["before its reset", "1970-01-01T01:00:00.000Z"],
+    ["with no known reset", null],
+  ] as const)("holds a background wake %s with no limit recovery armed", ([, resetAt]) =>
+    Effect.gen(function* () {
+      const dispatched = yield* Queue.unbounded<unknown>();
+      const cleared = yield* Ref.make(false);
+      yield* Effect.gen(function* () {
+        const requests = yield* ProviderContinuationRequests.ProviderContinuationRequests;
+        yield* requests.offer({ ...request(), clearIfCurrent: () => Ref.set(cleared, true) });
+        yield* TestClock.adjust("30 minutes");
+        assert.isTrue(Option.isNone(yield* Queue.poll(dispatched)));
+        assert.isFalse(yield* Ref.get(cleared));
+      }).pipe(
+        Effect.provide(
+          layerTest({
+            dispatched,
+            getThreadRecords: () => Effect.succeed(limitedProjection(resetAt)),
+          }),
+        ),
+        Effect.scoped,
+      );
+    }),
+  );
+
+  it.effect("delivers a background wake once the usage limit has reset", () =>
+    Effect.gen(function* () {
+      const dispatched = yield* Queue.unbounded<unknown>();
+      yield* TestClock.adjust("2 hours");
+      yield* Effect.gen(function* () {
+        const requests = yield* ProviderContinuationRequests.ProviderContinuationRequests;
+        yield* requests.offer(request());
+        const command = (yield* Queue.take(dispatched)) as { readonly type: string };
+        assert.equal(command.type, "message.dispatch");
+      }).pipe(
+        Effect.provide(
+          layerTest({
+            dispatched,
+            getThreadRecords: () => Effect.succeed(limitedProjection("1970-01-01T01:00:00.000Z")),
+          }),
+        ),
+        Effect.scoped,
+      );
+    }),
+  );
+
+  // Arms auto-resume for the limited run the way the recovery worker's sweep does.
+  const armRecovery = (limited: OrchestrationV2ThreadProjection, resetAt: string) =>
+    ({
+      ...limited,
+      thread: {
+        ...limited.thread,
+        limitRecovery: { runId: limitedRun, resetAt, autoResume: true, snooze: false },
+      },
+    }) as unknown as OrchestrationV2ThreadProjection;
+
+  it.effect.each(["before the wake", "while the wake is held", "before a late wake"] as const)(
+    "leaves a held wake to auto-resume when recovery is armed %s",
+    (armed) =>
+      Effect.gen(function* () {
+        const dispatched = yield* Queue.unbounded<unknown>();
+        const createdRuns = yield* Queue.unbounded<RunId>();
+        const cleared = yield* Ref.make(false);
+        const resetAt = "1970-01-01T01:00:00.000Z";
+        const limited = limitedProjection(resetAt);
+        let current = armed === "while the wake is held" ? limited : armRecovery(limited, resetAt);
+        if (armed === "before a late wake") yield* TestClock.adjust("2 hours");
+        yield* Effect.gen(function* () {
+          const requests = yield* ProviderContinuationRequests.ProviderContinuationRequests;
+          yield* requests.offer({ ...request(), clearIfCurrent: () => Ref.set(cleared, true) });
+          yield* TestClock.adjust("30 minutes");
+          current = armRecovery(limited, resetAt);
+          yield* TestClock.adjust("2 hours");
+          assert.isTrue(
+            Option.isNone(yield* Queue.poll(dispatched)),
+            "a wake at the reset would make auto-resume skip",
+          );
+          const resumed = RunId.make("run-provider-continuation-resumed");
+          current = {
+            ...current,
+            runs: [
+              ...current.runs,
+              { ...current.runs[0]!, id: resumed, ordinal: 2, status: "starting" },
+            ],
+          };
+          yield* Queue.offer(createdRuns, resumed);
+          assert.propertyVal(yield* Queue.take(dispatched), "creationSource", "provider");
+          assert.isFalse(yield* Ref.get(cleared), "clearing the latch would discard output");
+        }).pipe(
+          Effect.provide(
+            layerTest({
+              dispatched,
+              createdRuns,
+              getThreadRecords: () => Effect.sync(() => current),
+            }),
+          ),
+          Effect.scoped,
+        );
+      }),
+  );
+
+  it.effect.each([
+    ["already queued", true],
+    ["queued after the hold began", false],
+  ] as const)("releases a held wake when a run %s starts", ([, queuedAtHold]) =>
+    Effect.gen(function* () {
+      const dispatched = yield* Queue.unbounded<unknown>();
+      const updatedRuns = yield* Queue.unbounded<{ readonly id: RunId; status: string }>();
+      const createdRuns = yield* Queue.unbounded<RunId>();
+      const queued = RunId.make("run-provider-continuation-queued");
+      const limited = limitedProjection(null);
+      const withQueued = (status: string) =>
+        ({
+          ...limited,
+          runs: [
+            ...limited.runs,
+            { ...limited.runs[0]!, id: queued, ordinal: 2, status, startedAt: null },
+          ],
+        }) as unknown as OrchestrationV2ThreadProjection;
+      let current = queuedAtHold ? withQueued("queued") : limited;
+      yield* Effect.gen(function* () {
+        const requests = yield* ProviderContinuationRequests.ProviderContinuationRequests;
+        yield* requests.offer(request());
+        yield* TestClock.adjust("1 minute");
+        current = withQueued("queued");
+        if (!queuedAtHold) yield* Queue.offer(createdRuns, queued);
+        yield* Queue.offer(updatedRuns, { id: queued, status: "queued" });
+        yield* TestClock.adjust("1 minute");
+        assert.isTrue(Option.isNone(yield* Queue.poll(dispatched)));
+        current = withQueued("starting");
+        yield* Queue.offer(updatedRuns, { id: queued, status: "starting" });
+        assert.propertyVal(yield* Queue.take(dispatched), "creationSource", "provider");
+      }).pipe(
+        Effect.provide(
+          layerTest({
+            dispatched,
+            createdRuns,
+            updatedRuns,
+            getThreadRecords: () => Effect.sync(() => current),
+          }),
+        ),
+        Effect.scoped,
+      );
+    }),
+  );
+
+  it.effect.each([
+    ["replayed", "failed"],
+    ["released", "rolled_back"],
+  ] as const)(
+    "keeps the provider session open while it holds a buffered wake, until it is %s",
+    ([, limitedStatus]) =>
+      Effect.gen(function* () {
+        const dispatched = yield* Queue.unbounded<unknown>();
+        const createdRuns = yield* Queue.unbounded<RunId>();
+        const opened = yield* Deferred.make<ProviderSessionId>();
+        const closed = yield* Deferred.make<void>();
+        const limited = {
+          ...onProvider(limitedProjection(null), providerInstanceId, providerThreadId),
+          providerThreads: [
+            { id: providerThreadId, providerInstanceId, providerSessionId: sessionId },
+          ],
+        } as unknown as OrchestrationV2ThreadProjection;
+        let current = limited;
+        yield* Effect.gen(function* () {
+          const requests = yield* ProviderContinuationRequests.ProviderContinuationRequests;
+          yield* requests.offer(request());
+          assert.equal(yield* Deferred.await(opened), sessionId);
+          yield* TestClock.adjust("30 days");
+          assert.isFalse(yield* Deferred.isDone(closed));
+          const next = RunId.make("run-provider-continuation-next-turn");
+          current = {
+            ...limited,
+            runs: [
+              { ...limited.runs[0]!, status: limitedStatus },
+              { ...limited.runs[0]!, id: next, ordinal: 2, status: "running" },
+            ],
+          };
+          yield* Queue.offer(createdRuns, next);
+          yield* Deferred.await(closed);
+        }).pipe(
+          Effect.provide(
+            layerTest({
+              dispatched,
+              createdRuns,
+              getThreadRecords: () => Effect.sync(() => current),
+              keepOpen: (providerSessionId) =>
+                Effect.acquireRelease(Deferred.succeed(opened, providerSessionId), () =>
+                  Deferred.succeed(closed, undefined),
+                ).pipe(Effect.asVoid),
+            }),
+          ),
+          Effect.scoped,
+        );
+      }),
+  );
+
+  const providerInstanceId = ProviderInstanceId.make("instance-provider-continuation");
+  const otherInstanceId = ProviderInstanceId.make("instance-provider-continuation-other");
+  const otherProviderThreadId = ProviderThreadId.make("provider-thread-continuation-other");
+  const sessionId = ProviderSessionId.make("session-provider-continuation");
+  const onProvider = (
+    base: OrchestrationV2ThreadProjection,
+    instanceId: ProviderInstanceId,
+    activeProviderThreadId: ProviderThreadId,
+  ) =>
+    ({
+      ...base,
+      thread: { ...base.thread, modelSelection: { instanceId }, activeProviderThreadId },
+      providerThreads: [{ id: providerThreadId, providerInstanceId, providerSessionId: sessionId }],
+    }) as unknown as OrchestrationV2ThreadProjection;
+
+  // Holds a buffered wake and reports when its latch and its session are let go.
+  const holdBufferedWake = Effect.fnUntraced(function* () {
+    const dispatched = yield* Queue.unbounded<unknown>();
+    const createdRuns = yield* Queue.unbounded<RunId>();
+    const updatedRuns = yield* Queue.unbounded<{ readonly id: RunId; status: string }>();
+    const threadEvents = yield* Queue.unbounded<"thread.archived" | "thread.deleted">();
+    const opened = yield* Deferred.make<void>();
+    const closed = yield* Deferred.make<void>();
+    const released = yield* Deferred.make<void>();
+    return {
+      dispatched,
+      createdRuns,
+      updatedRuns,
+      threadEvents,
+      opened,
+      closed,
+      released,
+      offer: Effect.flatMap(ProviderContinuationRequests.ProviderContinuationRequests, (requests) =>
+        requests.offer({
+          ...request(),
+          clearIfCurrent: () => Deferred.succeed(released, undefined),
+        }),
+      ),
+      layer: (current: () => OrchestrationV2ThreadProjection) =>
+        layerTest({
+          dispatched,
+          createdRuns,
+          updatedRuns,
+          threadEvents,
+          getThreadRecords: () => Effect.sync(current),
+          keepOpen: () =>
+            Effect.acquireRelease(Deferred.succeed(opened, undefined), () =>
+              Deferred.succeed(closed, undefined),
+            ).pipe(Effect.asVoid),
+        }),
+    };
+  });
+
+  const resumedRun = (base: OrchestrationV2ThreadProjection, id: RunId) =>
+    ({
+      ...base,
+      runs: [...base.runs, { ...base.runs[0]!, id, ordinal: 2, status: "running" }],
+    }) as unknown as OrchestrationV2ThreadProjection;
+
+  it.effect.each([
+    ["another provider", otherInstanceId, otherProviderThreadId],
+    ["another provider before its first run there", otherInstanceId, providerThreadId],
+    ["another provider thread", providerInstanceId, otherProviderThreadId],
+  ] as const)(
+    "drops a held buffered wake when the thread has moved to %s",
+    ([, instanceId, activeProviderThreadId]) =>
+      Effect.gen(function* () {
+        const hold = yield* holdBufferedWake();
+        const limited = onProvider(limitedProjection(null), providerInstanceId, providerThreadId);
+        let current = limited;
+        yield* Effect.gen(function* () {
+          yield* hold.offer;
+          yield* Deferred.await(hold.opened);
+          const next = RunId.make("run-provider-continuation-switched");
+          current = resumedRun(onProvider(limited, instanceId, activeProviderThreadId), next);
+          yield* Queue.offer(hold.createdRuns, next);
+          yield* Deferred.await(hold.released);
+          yield* Deferred.await(hold.closed);
+          assert.isTrue(Option.isNone(yield* Queue.poll(hold.dispatched)));
+        }).pipe(Effect.provide(hold.layer(() => current)), Effect.scoped);
+      }),
+  );
+
+  it.effect("drops a held buffered wake at the reset when the provider was switched", () =>
+    Effect.gen(function* () {
+      const hold = yield* holdBufferedWake();
+      const limited = onProvider(
+        limitedProjection("1970-01-01T01:00:00.000Z"),
+        providerInstanceId,
+        providerThreadId,
+      );
+      let current = limited;
+      yield* Effect.gen(function* () {
+        yield* hold.offer;
+        yield* Deferred.await(hold.opened);
+        current = onProvider(limited, otherInstanceId, providerThreadId);
+        yield* TestClock.adjust("2 hours");
+        yield* Deferred.await(hold.released);
+        yield* Deferred.await(hold.closed);
+        assert.isTrue(Option.isNone(yield* Queue.poll(hold.dispatched)));
+      }).pipe(Effect.provide(hold.layer(() => current)), Effect.scoped);
+    }),
+  );
+
+  it.effect.each([
+    ["thread.archived", "archivedAt"],
+    ["thread.deleted", "deletedAt"],
+  ] as const)("releases a held wake on %s", ([eventType, field]) =>
+    Effect.gen(function* () {
+      const hold = yield* holdBufferedWake();
+      const limited = onProvider(limitedProjection(null), providerInstanceId, providerThreadId);
+      let current = limited;
+      yield* Effect.gen(function* () {
+        yield* hold.offer;
+        yield* Deferred.await(hold.opened);
+        // Replayed history: an archive that has since been undone keeps the hold.
+        yield* Queue.offer(hold.threadEvents, eventType);
+        yield* TestClock.adjust("1 minute");
+        assert.isFalse(yield* Deferred.isDone(hold.released));
+        current = {
+          ...limited,
+          thread: { ...limited.thread, [field]: DateTime.makeUnsafe(0) },
+        };
+        yield* Queue.offer(hold.threadEvents, eventType);
+        yield* Deferred.await(hold.released);
+        yield* Deferred.await(hold.closed);
+        assert.isTrue(Option.isNone(yield* Queue.poll(hold.dispatched)));
+      }).pipe(Effect.provide(hold.layer(() => current)), Effect.scoped);
+    }),
+  );
+
+  it.effect("releases a held wake as soon as the limited run is rolled back", () =>
+    Effect.gen(function* () {
+      const hold = yield* holdBufferedWake();
+      const limited = onProvider(limitedProjection(null), providerInstanceId, providerThreadId);
+      let current = limited;
+      yield* Effect.gen(function* () {
+        yield* hold.offer;
+        yield* Deferred.await(hold.opened);
+        current = {
+          ...limited,
+          runs: [{ ...limited.runs[0]!, status: "rolled_back" }],
+        };
+        yield* Queue.offer(hold.updatedRuns, { id: limitedRun, status: "rolled_back" });
+        yield* Deferred.await(hold.released);
+        yield* Deferred.await(hold.closed);
+        assert.isTrue(Option.isNone(yield* Queue.poll(hold.dispatched)));
+      }).pipe(Effect.provide(hold.layer(() => current)), Effect.scoped);
+    }),
+  );
+
+  const commandFinished = (
+    dispatchIfCurrent?: ProviderContinuationRequests.ProviderContinuationRequest["dispatchIfCurrent"],
+  ): ProviderContinuationRequests.ProviderContinuationRequest => ({
+    ...request(dispatchIfCurrent, "Command finished."),
+    delivery: "message_text",
+  });
+
+  it.effect("delivers a held message_text wake once, after the known reset", () =>
+    Effect.gen(function* () {
+      const dispatched = yield* Queue.unbounded<unknown>();
+      const claimed = yield* Deferred.make<void>();
+      yield* Effect.gen(function* () {
+        const requests = yield* ProviderContinuationRequests.ProviderContinuationRequests;
+        const guard = yield* makeGuard(claimed);
+        yield* requests.offer(commandFinished(yield* guard.capture));
+        yield* Deferred.await(claimed);
+        // Cursor releases the idle session, and its wake guard, long before the reset.
+        yield* guard.invalidate;
+        assert.isTrue(Option.isNone(yield* Queue.poll(dispatched)));
+        yield* TestClock.adjust("2 hours");
+        const command = (yield* Queue.take(dispatched)) as { readonly text: string };
+        assert.equal(command.text, "Command finished.");
+        yield* Effect.yieldNow;
+        assert.isTrue(Option.isNone(yield* Queue.poll(dispatched)));
+      }).pipe(
+        Effect.provide(
+          layerTest({
+            dispatched,
+            getThreadRecords: () => Effect.succeed(limitedProjection("1970-01-01T01:00:00.000Z")),
+          }),
+        ),
+        Effect.scoped,
+      );
+    }),
+  );
+
+  it.effect("delivers a held message_text wake after a provider switch", () =>
+    Effect.gen(function* () {
+      const dispatched = yield* Queue.unbounded<unknown>();
+      const createdRuns = yield* Queue.unbounded<RunId>();
+      const claimed = yield* Deferred.make<void>();
+      const limited = onProvider(limitedProjection(null), providerInstanceId, providerThreadId);
+      let current = limited;
+      yield* Effect.gen(function* () {
+        const requests = yield* ProviderContinuationRequests.ProviderContinuationRequests;
+        const guard = yield* makeGuard(claimed);
+        yield* requests.offer(commandFinished(yield* guard.capture));
+        yield* Deferred.await(claimed);
+        const next = RunId.make("run-provider-continuation-switched");
+        current = resumedRun(onProvider(limited, otherInstanceId, otherProviderThreadId), next);
+        yield* Queue.offer(createdRuns, next);
+        assert.propertyVal(yield* Queue.take(dispatched), "text", "Command finished.");
+      }).pipe(
+        Effect.provide(
+          layerTest({
+            dispatched,
+            createdRuns,
+            getThreadRecords: () => Effect.sync(() => current),
+          }),
+        ),
+        Effect.scoped,
+      );
+    }),
+  );
+
+  it.effect.each([
+    ["delivers", "failed", true],
+    ["drops", "rolled_back", false],
+  ] as const)(
+    "%s a message_text wake with no known reset at the thread's next run (limited run %s)",
+    ([, limitedStatus, delivered]) =>
+      Effect.gen(function* () {
+        const dispatched = yield* Queue.unbounded<unknown>();
+        const createdRuns = yield* Queue.unbounded<RunId>();
+        const claimed = yield* Deferred.make<void>();
+        const nextRunId = RunId.make("run-provider-continuation-next-turn");
+        const limited = limitedProjection(null);
+        let current = limited;
+        yield* Effect.gen(function* () {
+          const requests = yield* ProviderContinuationRequests.ProviderContinuationRequests;
+          const guard = yield* makeGuard(claimed);
+          yield* requests.offer(commandFinished(yield* guard.capture));
+          yield* Deferred.await(claimed);
+          yield* TestClock.adjust("30 days");
+          assert.isTrue(Option.isNone(yield* Queue.poll(dispatched)));
+          current = {
+            ...limited,
+            runs: [
+              { ...limited.runs[0]!, status: limitedStatus },
+              { ...limited.runs[0]!, id: nextRunId, ordinal: 2, status: "running" },
+            ],
+          };
+          yield* Queue.offer(createdRuns, nextRunId);
+          if (delivered) yield* Queue.take(dispatched);
+          yield* TestClock.adjust("1 minute");
+          assert.isTrue(Option.isNone(yield* Queue.poll(dispatched)));
+        }).pipe(
+          Effect.provide(
+            layerTest({
+              dispatched,
+              createdRuns,
+              getThreadRecords: () => Effect.sync(() => current),
+            }),
+          ),
+          Effect.scoped,
+        );
+      }),
+  );
+
+  it.effect.each([
+    ["replays", "failed", true],
+    ["releases", "rolled_back", false],
+  ] as const)(
+    "%s a buffered wake held by a usage limit at the thread's next run (limited run %s)",
+    ([, limitedStatus, replayed]) =>
+      Effect.gen(function* () {
+        const dispatched = yield* Queue.unbounded<unknown>();
+        const createdRuns = yield* Queue.unbounded<RunId>();
+        const read = yield* Deferred.make<void>();
+        const released = yield* Deferred.make<void>();
+        const latched = yield* Ref.make(true);
+        const nextRunId = RunId.make("run-provider-continuation-next-turn");
+        const limited = limitedProjection(null);
+        let current = limited;
+        yield* Effect.gen(function* () {
+          const requests = yield* ProviderContinuationRequests.ProviderContinuationRequests;
+          // Like ACP: once the latch is released, the buffered frames are discarded.
+          yield* requests.offer({
+            ...request((effect) =>
+              Ref.get(latched).pipe(
+                Effect.flatMap((held) => (held ? Effect.asSome(effect) : Effect.succeedNone)),
+              ),
+            ),
+            clearIfCurrent: () =>
+              Ref.set(latched, false).pipe(Effect.andThen(Deferred.succeed(released, undefined))),
+          });
+          yield* Deferred.await(read);
+          yield* TestClock.adjust("30 days");
+          assert.isTrue(Option.isNone(yield* Queue.poll(dispatched)));
+          assert.isTrue(yield* Ref.get(latched));
+          current = {
+            ...limited,
+            runs: [
+              { ...limited.runs[0]!, status: limitedStatus },
+              { ...limited.runs[0]!, id: nextRunId, ordinal: 2, status: "running" },
+            ],
+          };
+          yield* Queue.offer(createdRuns, nextRunId);
+          if (replayed) {
+            assert.propertyVal(yield* Queue.take(dispatched), "creationSource", "provider");
+          } else {
+            yield* Deferred.await(released);
+          }
+          assert.equal(yield* Ref.get(latched), replayed);
+          assert.isTrue(Option.isNone(yield* Queue.poll(dispatched)));
+        }).pipe(
+          Effect.provide(
+            layerTest({
+              dispatched,
+              createdRuns,
+              getThreadRecords: () =>
+                Effect.sync(() => current).pipe(
+                  Effect.tap(() => Deferred.succeed(read, undefined)),
+                ),
+            }),
+          ),
+          Effect.scoped,
+        );
+      }),
+  );
   it.effect("does not revive an old request when a later generation is current", () => {
     return Effect.gen(function* () {
       const dispatched = yield* Queue.unbounded<unknown>();

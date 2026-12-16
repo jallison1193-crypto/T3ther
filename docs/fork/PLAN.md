@@ -2,6 +2,62 @@
 
 Base: upstream `pingdotgg/t3code` @ `ecb295516f` (2026-11-17). Research by two Gemini 4 Hydrogen xhigh agents, key paths spot-checked by Opus.
 
+## Current release roadmap
+
+T3ther aims to bring Claude Desktop's project-centered workflow and Codex's coding workspace together. Keep the project, conversation, files, and agent activity in reach while working. Project context, delegation, review, and approvals belong to T3ther so a project can use multiple providers.
+
+### Priorities (Josh, 2026-12-16)
+
+- Make what T3ther already has as good as it can be before opening new areas. Finish artifacts 1.3, the mobile web fixes, the Windows startup and update gate, and a usability and polish pass on existing features. Then start the workspace items in section 3.
+- Platform order: the Windows desktop app first, then a Linux port. macOS and iOS come later, with outside help; build no macOS or iOS packages now, but keep code cross-platform.
+- Mobile web on iPhone is a priority because it is the only way to use T3ther's own features on iOS. The native mobile app stays on hold.
+
+### Where T3ther stands
+
+- Project instructions, memory and knowledge, a coordinator thread, and Work mode form the project foundation. Agents can already publish HTML in chat, and the Library can list published HTML globally or by project. Clickable cards that open HTML beside the conversation (1.1) and Library links and versions (1.2) merged on 2026-12-16. Edit and export (1.3) is in progress.
+- Windows alpha 1 shipped as 0.1.13. The 0.1.16 alpha 2 candidate combines the Windows background service fix with removal of inherited Dev and Nightly badges and artwork. Fresh install, upgrade, and reboot with the service enabled remain the Windows release gate.
+- The website and README use the Convergent Clasp and placeholder app screenshots. Linux has an x64 AppImage build path, with T3ther package identity and clean-machine checks still ahead. [Website](https://jallison1193-crypto.github.io/T3ther/), [README](../../README.md), [desktop packaging script](../../scripts/build-desktop-artifact.ts).
+- Desktop and web already offer a dictation dictionary and cleanup settings. The quiet-speech fix at `8dc3fda23ad` is on a local branch and passed focused synthetic tests. Real microphone and phone checks, merge, and release are pending. OpenWhispr's local model catalogue was verified. Local transcription through the bridge still needs an end-to-end test.
+
+### Reliability in parallel
+
+- **Voice recovery.** Review and integrate the quiet-speech fix after replaying quiet and normal speech, silence, and background noise through buffered and live paths. Test the desktop mic and an iPhone using the Windows host. Keep a failed or empty recording available to retry or discard, and verify that retry preserves the draft and inserts the transcript once.
+- **Windows startup and updates.** Run fresh install, upgrade from the public build, and reboot with the Windows service enabled. Verify that the app reconnects to the correct service and keeps existing chats and settings. Show progress and clear results for Check for Updates. Exercise up to date, update available, downloaded, and failed checks.
+- **Coordinator quota and agent recovery.** Reports from a limited coordinator's threads pause and resume correctly (merged 2026-12-16); the limit banner is in progress. Show which provider and account is limited, when it resets if known, and whether the value is stale or unavailable. Expose the affected runs and let the user choose a different model or retry. Reconcile orphaned agents after interruption, restart, or reconnect. Verify that the coordinator can recover a child result or mark the child interrupted without duplicate launches or completion messages.
+- **Mobile web on iPhone.** Make the web app comfortable at phone width in Safari: layout, touch targets, safe areas, the keyboard over the composer, and artifacts opening full screen. Make it work when added to the home screen, with a full-bleed T3ther icon and app name. Verify over a remote connection from a real iPhone.
+- **Upstream sync.** Finish the pending sync and keep merges small. Run `vp run check:changed` and exercise project context, delegation, artifact rendering, dictation, and startup on the merged candidate.
+
+### 1. Artifacts beside the conversation
+
+1. **Clickable HTML cards first.** Reuse the chat renderer and existing artifact data. Keep inline HTML working in existing and new threads, and give each published artifact a clear way to open in a pane beside the conversation. On smaller screens and mobile, open the artifact in a full-screen view or a compatible authenticated link. Verify that opening, switching, and closing artifacts preserves the draft and scroll position, including on a remote connection.
+2. **Library, links, and versions.** Extend the existing Library with clear ways to find an artifact, reopen it beside chat, and jump to its source. Give each artifact a stable link and each saved version a link that reopens that exact version. Apply project and environment access checks to both. Test a direct link to an older unpinned artifact beyond the first page in a fresh session. It should open without clicking Load more. Verify that a saved version link still opens its original version after republishing and that a different project cannot read it.
+3. **Edit, preview, export, and review.** Let a user or authorized agent propose an edit, preview against the saved version, and save it as a new version. Allow export of the selected version and review comments tied to it. Show the user or agent, source thread, and version history, and let the coordinator assign a review across providers. Verify that comments survive reconnect, read-only access cannot mutate an artifact, and competing edits preserve both proposals for review.
+4. **Compare, restore, and pop out.** Compare two versions of an artifact side by side and restore an older one as a new version. On desktop, open an artifact in its own window for a second monitor, kept in sync with the pane. Verify that restoring never overwrites history and that closing the window returns the artifact to the pane.
+
+### 2. Dictation for project work
+
+1. **OpenWhispr locally first.** Transcribe the same clips with OpenWhispr and the current local engine and compare accuracy and response time. Verify that the local route works offline after setup and reports bridge or model failures without losing audio. Add optional cloud transcription only behind an explicit choice that shows the destination.
+2. **Profiles and editing.** Add project-default profiles with a per-recording override, spoken punctuation and formatting, reusable snippets, and corrections that the user can review and undo. Add voice edits to the existing draft and preserve recordings for recovery when transcription fails. Verify that a project switch applies the right defaults, ordinary phrases survive dictionary corrections, and undo restores the original draft.
+3. **Mobile parity.** Carry the chosen profile, dictionary, formatting, and retry controls to native mobile. Prove that the same project can use its intended dictation route and preferences from desktop and phone.
+
+### 3. A workspace that resumes where you left off
+
+- **Workspace tabs and resume.** Keep threads and artifacts open as tabs, remember the layout and active work per project, and make it easy to return to a running agent after restart. Let users arrange, resize, pin, and detach panels. Verify drafts, selected versions, and active runs survive reopen and reconnect.
+- **Office file previews.** Show Word documents, spreadsheets, and presentations read-only inside T3ther, next to the existing file previews. Verify large files stay responsive and that remote clients see the same preview.
+- **Rich documents, visual feedback, and branching.** Add rich document editing and comments on a selected passage or area of a visual. Give users a way to branch from a conversation or artifact version to try an idea. Verify the source stays reachable and a branch carries the intended project context and permissions.
+- **Search, capture, and activity.** Add universal search across accessible projects, threads, and artifacts, quick capture into a chosen project, and a project activity overview that surfaces work ready for review, actions waiting on the user, and failures. Verify results and status updates across two connected clients.
+- **Model comparisons and preferences.** Compare the same task across providers inside a project and show the model, effort, and available usage for each result. Let users keep project defaults and personal preferences that follow them across projects, such as writing style, formatting, and recurring corrections, and make project memory easier to review and correct. Verify that switching providers retains the project context and review trail, that preferences persist, and that unavailable usage is shown as unknown.
+
+### Later: voice mode (queued 2026-12-16, after the work above)
+
+A hands-free loop on top of dictation: the user speaks, T3ther sends the turn, reads the reply aloud, and listens again. It works with any provider and on mobile web. Use local speech (Windows voices, browser speech, or a local voice model) and no paid realtime API unless Josh chooses one. Speak a short summary instead of code, diffs, and paths, and let the user interrupt. Start only after dictation recovery and the current roadmap are done.
+
+### Branding and platform work
+
+- Apply the Convergent Clasp to the in-app header, desktop icon, and installer. Capture the branded app with sample projects in light and dark mode and replace the placeholder website and README images.
+- After the Windows gate passes, build and test the Linux x64 AppImage with distinct T3ther branding, app identifier, and data directory. On a clean desktop, verify install, launch, starting a thread, browser pairing, and the update path. Verify a Debian install before adding that download. Publish once its checks pass and the release has approval.
+- Later, with outside help: macOS packages, then a native mobile Projects workspace for activity, artifact review, and dictation. Keep the existing T3 Code mobile connection compatible.
+
 ## Ground rules
 
 - Upstream moves ~200 commits/day. Keep new logic in **new files**; touch hot files (`Orchestrator.ts`, `ClaudeAdapterV2.ts`, `CodexAdapterV2.ts`, `Sidebar.tsx`, `settings.ts`, `orchestrationV2.ts`) with 1-5 line hooks only.
@@ -9,7 +65,8 @@ Base: upstream `pingdotgg/t3code` @ `ecb295516f` (2026-11-17). Research by two G
 - No numbered DB migrations in the fork. Upstream owns the next ids, and a recorded fork name at an upstream id stops the server from starting. Use settings overrides, server settings, or an idempotent `CREATE ... IF NOT EXISTS` in the owning service (see `HtmlLibrary.ts`).
 - Hit every surface (repo `AGENTS.md`): web, desktop, mobile, MCP tools for agents, contracts, i18n, reverse states.
 - Check: `vp run check:changed` plus focused `vp test run <files>`. No repo-wide checks.
-- Models (Josh 2026-11-26): Claude Opus orchestrates and reviews; Gemini 4 Neon builds through `delegate_task` (antigravity, `gemini-4-neon`, `thought_level` high). When Claude's weekly limit runs out, Codex `gpt-6.2-astra` orchestrates and reviews, still with Neon builders. When Antigravity runs out too, Codex `gpt-6.2-sol` is the main builder and `gpt-6.1-terra` takes well-scoped tasks. Josh switches the orchestrator himself. The orchestrator reads every builder diff itself; for Gemini workers it applies the "Gemini-isms (fork)" checks in `AGENTS.md`.
+- Models (Josh 2026-12-15). Josh chooses the coordinator, which orchestrates work and reviews results. Subagents implement. Choose the best available model for each task across providers, including Claude. Use medium effort for most tasks, high for harder work, and xhigh only when needed. Xhigh is the ceiling.
+- Historical model rotation (Josh 2026-11-26). Claude Opus coordinated and reviewed, with Gemini 4 Neon (`gemini-4-neon`, high effort) building through Antigravity. Codex `gpt-6.2-astra` took over coordination at Claude's weekly limit. With Antigravity also limited, `gpt-6.2-sol` was the main builder and `gpt-6.1-terra` took well-scoped tasks. Josh switched coordinators, and coordinators reviewed builder diffs and applied the Gemini review checks in `AGENTS.md`.
 
 ## Milestone 1: Project Instructions (no DB migration)
 
@@ -201,7 +258,7 @@ Asked for 2026-11-18; do it when the fork goes public, and ask Josh before the r
 - README shots done 2026-12-04 (`.github/readme/t3ther-*.webp`, isolated home, Luna low, dark, 1440 wide): coordinator launching two threads, the Threads board, a Pomodoro plugin panel, a bot run held by the safety gate in Needs you. Local MCP error rows and real paths were hidden in the browser before capture. Skipped: a banner (no own icon art yet), the Work mode sidebar (its tabs show in every shot), the plugin GIF and the companion window (desktop only, not capturable headless). Taken out of the README 2026-12-05 until the UI redesign is decided (Josh); the files stay for later. Retake when the look changes (item 7).
 - Before the alpha release (found 2026-11-30; each needs Josh's call):
   - Done 2026-12-02: telemetry is off by default (`AnalyticsService.ts`); it runs only with `T3CODE_TELEMETRY_ENABLED=true`.
-  - Decided 2026-12-02: Josh keeps T3 Code's logo and look; the app is named T3ther.
+  - The app is named T3ther. The original alpha used the inherited look. The Convergent Clasp rollout is tracked in the current release roadmap.
   - Done 2026-12-02: the desktop app has its own name, app ID (`com.t3ther.app`), protocol and data folder (`~/.t3ther`), so it installs beside T3 Code. Its own icon is still open.
   - Done 2026-12-03 (`15e064de0b2`): in-app links no longer send fork users to T3 Code. Was: the boot error's "report a bug" (`bootError.ts`), startup recovery's releases link (`DesktopStartupRecovery.ts`), the Triage feature (files issues on `pingdotgg/t3code`), the download and privacy links (`branding.ts`, `legalLinks.ts`).
   - Done 2026-12-03 (`15e064de0b2`), except CI: CONTRIBUTING, SECURITY and issue templates point at the fork; upstream's issue and PR bots only run on `pingdotgg/t3code`. Fork CI stays off (Blacksmith runners and mirrors); `check:changed` runs locally. Issues and private vulnerability reporting turned on 2026-12-05 (Josh). Was: Issues are off; `CONTRIBUTING.md`, `SECURITY.md`, the issue templates and the PR template point at T3 Code's Discord, Discussions and security email; `ci.yml` needs Blacksmith runners; `issue-vouch`, `pr-vouch`, `pr-limits`, `pr-size` and `stale-needs-more-info` act on fork issues and PRs with no repository guard.
@@ -212,17 +269,19 @@ Asked for 2026-11-18; do it when the fork goes public, and ask Josh before the r
 
 Josh picked Direction B, "Tether Rail", on 2026-12-05, using **T3 Code's default theme colors**: no warm tint and no new color tokens. The mockups are in `C:\Users\jalli\dev\t3ther-redesign\2026-12-05\`; use them for layout only, never for their colors.
 
-The idea: a 52px icon rail on the far left picks a space (Projects, Code, Work, Bots, Library; Inbox until 2026-12-08), and the drawer beside it shows only that space. It replaces the All / Code / Work / Bots tab strip. The rail drives the existing `sidebarModeFilter`, so thread data, routes and both sidebars (classic and projects-first) stay as they are.
+The 52px icon rail opens Projects, Bots, Library, Plugins, and Scheduled. The Code and Work toggle in the sidebar drives the existing `sidebarModeFilter`.
 
 Rules for every slice: new fork files instead of growing upstream's `Sidebar.tsx`; existing tokens from `apps/web/src/index.css`; no looping animations; web and desktop (macOS traffic lights, Windows controls); narrow web screens show the rail inside the sidebar sheet; translated copy; command palette entries and keybindings for every space.
 
-1. Rail shell: the rail in `AppSidebarLayout`, wired to the mode filter, replacing the tab strip. Settings, plugins and usage icons move to the rail foot. Collapsing the sidebar keeps the rail visible. Done 2026-12-05. Same day, Josh had T3 Code's blue blueprint artwork turned off by default; dev builds show a small "Dev" label, and the artwork stays a choice in Settings > Appearance.
-2. Inbox: a drawer with every thread and bot run that needs you, across projects. Code and Work drawers get a one-line "N waiting on you" link to it. The Needs you setting keeps working. Done 2026-12-05. Replaced 2026-12-08 (Josh): the Inbox stayed empty because full-access threads rarely block, so it is gone. A Projects space now comes first in the rail: a `/projects` page with one card per project (last activity, working and waiting counts) that opens the project home. Code, Work and Bots icons show a dot when a thread there waits on you; the Waiting on you setting turns the dots off. Saved `space.inbox` keybindings decode as `space.projects`.
+1. Rail shell: the rail in `AppSidebarLayout`, wired to the mode filter, replacing the tab strip. Settings, plugins and usage icons move to the rail foot. Collapsing the sidebar keeps the rail visible. Done 2026-12-05. The blueprint artwork became optional that day. Removing the inherited artwork and version badges is tracked in the current release roadmap.
+2. Inbox: a drawer with every thread and bot run that needs you, across projects. Code and Work drawers get a one-line "N waiting on you" link to it. The Needs you setting keeps working. Done 2026-12-05. Replaced 2026-12-08 (Josh): the Inbox stayed empty because full-access threads rarely block, so it is gone. A Projects space now comes first in the rail: a `/projects` page with one card per project (last activity, working and waiting counts) that opens the project home. The Code and Work toggle and Bots rail icon show a dot when a thread there waits on you. The Waiting on you setting turns the dots off. Saved `space.inbox` keybindings decode as `space.projects`.
 3. Bots drawer: bot cards with status, the next run and daily run and token meters. Done 2026-12-05.
 4. Library space: opens the global Library; the drawer lists pinned and recent items. Done 2026-12-05.
 5. Tethered pane: the thread beside the coordinator gets a "Tethered to coordinator" bar showing notify-on-finish and a way to detach it. Done 2026-12-05.
 6. Inset canvas: the main pane as a rounded inset over the shell, using existing surface tokens.
-7. README screenshots retaken.
+7. Retake the README and website screenshots after the in-app clasp rollout.
+
+On 2026-12-09, Code and Work moved to a toggle at the top of the sidebar. The rail gained Plugins and Scheduled, which open the existing Settings pages. The thread sidebar now lists Pinned, Folders, and Recents. Pinned project rows open the coordinator and expand to show their threads. Rows default to one line, and the Projects page has a Pinned section.
 
 Later, only if Josh wants it: the bot inspector panel on the right.
 

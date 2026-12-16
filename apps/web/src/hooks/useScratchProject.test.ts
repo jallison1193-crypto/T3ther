@@ -39,4 +39,12 @@ describe("scratchEnvironmentId", () => {
     expect(actions(local, "/local/scratch").scratchEnvironmentId(remote)).toBe(local);
     expect(actions(local, "/local/scratch").scratchEnvironmentId(null)).toBe(local);
   });
+
+  it("uses the current machine for general starts and leaves a machine without scratch to the caller's fallback", () => {
+    expect(actions(local, "/local/scratch").generalScratchEnvironmentId(remote)).toBe(remote);
+    expect(actions(local, "/local/scratch").generalScratchEnvironmentId(null)).toBe(local);
+    const noRemoteScratch = actions(local, "/local/scratch", null);
+    expect(noRemoteScratch.generalScratchEnvironmentId(remote)).toBeNull();
+    expect(noRemoteScratch.startGeneralScratchThread(remote)).toBe(false);
+  });
 });

@@ -599,6 +599,7 @@ export function layerWithRegistry<Error>(
             Layer.mergeAll(
               layerContinuationRequests,
               layerThreadManagementProvided,
+              layerProviderSessionManagerProvided,
               IdAllocator.layer,
             ),
           ),

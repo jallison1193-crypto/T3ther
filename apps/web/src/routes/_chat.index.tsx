@@ -1,5 +1,6 @@
 import { workspaceAreaProps } from "../lib/workspaceFocus";
 import { RefreshIcon } from "~/components/ui/refresh-icon";
+import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import { selectProjectGroupingSettings } from "@t3tools/client-runtime/state/project-grouping";
 import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { T, useGT } from "gt-react";
@@ -15,6 +16,7 @@ import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "../components/
 import { SidebarInset } from "../components/ui/sidebar";
 import { WorkspacePageHeader } from "../components/WorkspacePageHeader";
 import { useNewThreadHandler } from "../hooks/useHandleNewThread";
+import { useScratchProject } from "../hooks/useScratchProject";
 import {
   getClientSettings,
   persistClientSettingsPatch,
@@ -68,6 +70,7 @@ function IndexDraftLanding() {
   );
   const bootstrapped = useAllEnvironmentShellsBootstrapped();
   const handleNewThread = useNewThreadHandler();
+  const { generalScratchEnvironmentId, openScratchProject } = useScratchProject();
   const router = useRouter();
   // Read at effect time; this page can stay mounted while the router is already navigating away.
   const isStillOnIndex = useEffectEvent(() => router.state.location.pathname === "/");
@@ -83,6 +86,7 @@ function IndexDraftLanding() {
         threads,
         projectGroupingSettings,
         primaryEnvironmentId,
+        scratchEnvironmentId: generalScratchEnvironmentId(primaryEnvironmentId),
         getScratchWorkspaceRoot: (environmentId) =>
           serverConfigs.get(environmentId)?.scratchWorkspaceRoot,
       })
@@ -131,14 +135,31 @@ function IndexDraftLanding() {
     navigatedWorkProjectKeyRef.current = null;
 
     // Starting a draft after the user has left would replace the page they picked.
-    if (landingTarget.kind !== "draft-thread" || startedAttemptRef.current === attempt) {
+    if (!bootstrapped || startedAttemptRef.current === attempt || landingTarget.kind === "empty") {
       return;
     }
-    if (readProject(landingTarget.projectRef) === null) {
+    if (landingTarget.kind === "draft-thread" && readProject(landingTarget.projectRef) === null) {
       return;
     }
     startedAttemptRef.current = attempt;
-    void handleNewThread(landingTarget.projectRef, { replace: true })
+    const startDraft = async () => {
+      if (landingTarget.kind === "scratch-thread") {
+        const project = await openScratchProject(landingTarget.environmentId);
+        if (router.latestLocation.pathname !== "/" || getClientSettings().appMode === "work")
+          return;
+        if (project === null) {
+          setStartState((state) => ({ ...state, failed: true }));
+          return;
+        }
+        return handleNewThread(scopeProjectRef(project.environmentId, project.id), {
+          replace: true,
+        });
+      }
+      if (landingTarget.kind === "draft-thread") {
+        return handleNewThread(landingTarget.projectRef, { replace: true });
+      }
+    };
+    void startDraft()
       .then((opened) => {
         if (opened === null) {
           setStartState((state) => ({ ...state, retryRequest: state.retryRequest + 1 }));
@@ -154,6 +175,7 @@ function IndexDraftLanding() {
     clientSettingsHydrated,
     handleNewThread,
     landingTarget,
+    openScratchProject,
     router,
   ]);
 
@@ -163,9 +185,10 @@ function IndexDraftLanding() {
   if (landingTarget.kind === "project-home") {
     return null;
   }
-  if (landingTarget.kind === "draft-thread") {
+  if (landingTarget.kind === "draft-thread" || landingTarget.kind === "scratch-thread") {
     return startState.failed ? (
       <DraftStartError
+        hasProject={landingTarget.kind === "draft-thread"}
         onRetry={() => {
           setStartState((state) => ({
             failed: false,
@@ -179,7 +202,13 @@ function IndexDraftLanding() {
   return bootstrapped ? <NoProjectsHero /> : null;
 }
 
-function DraftStartError({ onRetry }: { readonly onRetry: () => void }) {
+function DraftStartError({
+  hasProject,
+  onRetry,
+}: {
+  readonly hasProject: boolean;
+  readonly onRetry: () => void;
+}) {
   const gt = useGT();
   const contentArea = workspaceAreaProps("home", 1, gt({ context: "the home screen" })`Home`);
   return (
@@ -194,9 +223,11 @@ function DraftStartError({ onRetry }: { readonly onRetry: () => void }) {
           <EmptyTitle>
             <T>Couldn’t start a new thread</T>
           </EmptyTitle>
-          <EmptyDescription>
-            <T>The project is still available. Try opening the draft again.</T>
-          </EmptyDescription>
+          {hasProject ? (
+            <EmptyDescription>
+              <T>The project is still available. Try opening the draft again.</T>
+            </EmptyDescription>
+          ) : null}
           <div className="mt-5 flex justify-center">
             <Button size="sm" onClick={onRetry}>
               <RefreshIcon size="md" />

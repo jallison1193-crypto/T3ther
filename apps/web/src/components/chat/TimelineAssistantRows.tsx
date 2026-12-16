@@ -18,6 +18,7 @@ import { captureAssistantMessageOpening } from "~/lib/assistantTextSelection";
 import { responseContextRecord } from "~/lib/composerContextRecords";
 import { Button } from "../ui/button";
 import { ProposedPlanCard } from "./ProposedPlanCard";
+import { HtmlRenderCard } from "./HtmlRenderCard";
 import { HtmlRenderFrame } from "./HtmlRenderFrame";
 import { McpAppFrame } from "./McpAppFrame";
 import { ThreadSuggestionsCard } from "./ThreadSuggestionsCard";
@@ -433,6 +434,18 @@ export function HtmlRenderTimelineRow({
 
   if (ctx.renderHtmlRender) {
     return <div className="min-w-0 px-1">{ctx.renderHtmlRender(row)}</div>;
+  }
+  // Without a thread there is no side panel to open the page in, so it stays inline.
+  if (ctx.threadRef) {
+    return (
+      <HtmlRenderCard
+        environmentId={ctx.activeThreadEnvironmentId}
+        htmlRender={row.htmlRender}
+        threadRef={ctx.threadRef}
+        onOpen={ctx.onFileOpen}
+        onFullscreenChange={onFullscreenChange}
+      />
+    );
   }
   return (
     <div className="html-preview-lane min-w-0 px-1">

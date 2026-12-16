@@ -96,6 +96,8 @@ import { parseComposerContextHref } from "@t3tools/shared/composerContextReferen
 import { parseThreadLinkHref } from "@t3tools/shared/threadLinks";
 import { AssistantCitationEmbed } from "./chat/AssistantCitationChip";
 import { MarkdownThreadLink } from "./chat/MarkdownThreadLink";
+import { MarkdownInternalLibraryLink } from "./chat/MarkdownInternalLibraryLink";
+import { resolveMarkdownLibraryLink } from "./chat/markdownLibraryLink";
 import { artifactTemplateFromHastProperties } from "@t3tools/shared/codexArtifactTemplates";
 import {
   decodeMarkdownLinkEscapes,
@@ -1417,6 +1419,16 @@ const CHAT_MARKDOWN_COMPONENTS = {
         />
       ) : (
         <span>{label ?? gt`Thread`}</span>
+      );
+    }
+    const libraryHref = resolveMarkdownLibraryLink(href, {
+      currentOrigin: window.location.origin,
+    });
+    if (libraryHref !== null) {
+      return (
+        <MarkdownInternalLibraryLink {...props} routeHref={libraryHref}>
+          {children}
+        </MarkdownInternalLibraryLink>
       );
     }
     const contextReference = href ? parseComposerContextHref(href) : null;

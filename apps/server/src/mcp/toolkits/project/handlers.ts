@@ -1,5 +1,6 @@
 import {
   CommandId,
+  isBotProject,
   linkOriginIsFenced,
   MessageId,
   type ModelSelection,
@@ -304,8 +305,9 @@ const launchesThread = McpToolAccess.startsThreads(
         Effect.flatMap((settings) => settings.getSettings),
         Effect.mapError(unavailable),
       );
-      const projectCoordinatorThreadId =
-        rawServerSettings.projectSettingsOverrides[projectId]?.coordinatorThreadId;
+      const projectCoordinatorThreadId = isBotProject(rawServerSettings, projectId)
+        ? undefined
+        : rawServerSettings.projectSettingsOverrides[projectId]?.coordinatorThreadId;
       if (
         input.notifyOnFinish === true &&
         caller === undefined &&
@@ -564,18 +566,43 @@ const launchesThread = McpToolAccess.startsThreads(
       const thread = result.projection.thread;
       const run = result.projection.runs.find((run) => run.userMessageId === messageId);
       const completionWake = yield* Effect.serviceOption(CompletionWake.CompletionWakeService);
+      if (Option.isSome(completionWake) && input.notifyOnFinish === false && !replaying) {
+        yield* completionWake.value.optOutCoordinatorTether(thread.id, projectCoordinatorThreadId);
+      }
       if (Option.isSome(completionWake) && input.notifyOnFinish !== false) {
-        if (projectCoordinatorThreadId !== undefined && thread.delegatedFrom === undefined) {
+        // A coordinator launching into another project hears about every run itself, a quota
+        // stop included: it is the one waiting on the work, not that project's coordinator.
+        const callerCoordinatesOwnProject =
+          caller !== undefined &&
+          caller.projectId !== thread.projectId &&
+          !isBotProject(rawServerSettings, caller.projectId) &&
+          rawServerSettings.projectSettingsOverrides[caller.projectId]?.coordinatorThreadId ===
+            caller.id;
+        if (
+          projectCoordinatorThreadId !== undefined &&
+          thread.delegatedFrom == null &&
+          !callerCoordinatesOwnProject
+        ) {
           yield* completionWake.value.registerCoordinatorTether({
             childThreadId: thread.id,
             projectId: thread.projectId,
             label: thread.title,
           });
         }
+        if (callerCoordinatesOwnProject && thread.delegatedFrom == null) {
+          yield* completionWake.value.registerCoordinatorTether({
+            childThreadId: thread.id,
+            projectId: thread.projectId,
+            label: thread.title,
+            notifyThreadId: caller.id,
+            notifyProjectId: caller.projectId,
+          });
+        }
         if (
           input.notifyOnFinish === true &&
           caller !== undefined &&
-          caller.id !== projectCoordinatorThreadId
+          caller.id !== projectCoordinatorThreadId &&
+          !(callerCoordinatesOwnProject && thread.delegatedFrom == null)
         ) {
           yield* completionWake.value.registerWake({
             childThreadId: thread.id,

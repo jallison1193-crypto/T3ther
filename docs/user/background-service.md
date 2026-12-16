@@ -1,6 +1,16 @@
-# Running T3 Code in the background
+# Running T3ther in the background
 
-Run T3 Code as a background user service on Linux, macOS, or Windows so your host stays reachable without keeping a terminal open.
+Run T3ther as a background user service on Linux, macOS, or Windows so your host stays reachable without keeping a terminal open.
+
+## Opening T3ther on Windows
+
+Desktop and the background service can use the same T3ther data folder. Only one server opens it at a time. If a compatible service is already running, desktop connects to it. Quitting desktop leaves that service running. If desktop starts first, the service waits for desktop to quit. The service keeps its own version and network settings when you update desktop.
+
+If an older desktop reports that the home is unavailable, keep the service running while jobs finish. Install a desktop build with service attachment support and reopen it. You do not need to remove the service, change the data folder, or pair your devices again.
+
+If desktop still cannot verify the owner, check the service version and data folder before taking action. In Task Scheduler, check the task's **Actions** tab. Only the task whose `--base-dir` matches your T3ther folder belongs to that installation. Leave tasks for other folders alone. Never delete the lock files or database.
+
+For temporary desktop-only access on an older build, wait for all work to finish, disable the matching task, and restart Windows when convenient. Open T3ther and leave it running for remote access and scheduled jobs. To restore background operation after upgrading, quit desktop when idle, enable and run that same task, then reopen desktop. Leave a task disabled if you intentionally turned off background operation.
 
 ## Manage the service
 

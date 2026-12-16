@@ -1,7 +1,6 @@
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import { EMPTY_ENVIRONMENT_THREAD_STATE } from "@t3tools/client-runtime/state/threads";
-import type { EnvironmentThreadState } from "@t3tools/client-runtime/state/threads";
 import {
   DEFAULT_SERVER_SETTINGS,
   EnvironmentId,
@@ -10,6 +9,7 @@ import {
   RunId,
   ThreadId,
   type OrchestrationV2RunStatus,
+  type ScopedThreadRef,
   type ServerSettings,
 } from "@t3tools/contracts";
 import * as Option from "effect/Option";
@@ -31,8 +31,20 @@ const childId = ThreadId.make("thread:child");
 const runId = RunId.make("run:1");
 
 const mocks = vi.hoisted(() => ({
-  shell: vi.fn<() => Pick<EnvironmentThreadShell, "projectId" | "latestRun" | "runtime"> | null>(),
-  detail: vi.fn<() => EnvironmentThreadState>(),
+  shell:
+    vi.fn<
+      (
+        ref: ScopedThreadRef,
+      ) => Pick<EnvironmentThreadShell, "projectId" | "latestRun" | "runtime"> | null
+    >(),
+  detail: vi.fn<
+    (threadId: ThreadId) => {
+      readonly data: Option.Option<{
+        readonly thread: { readonly projectId: ProjectId };
+        readonly runs: ReadonlyArray<unknown>;
+      }>;
+    }
+  >(),
   connectedIds: vi.fn<() => ReadonlyArray<EnvironmentId>>(),
   settingsAtom: vi.fn<() => Atom.Atom<ServerSettings>>(),
   permissionAtom: vi.fn<() => Atom.Atom<boolean>>(),
@@ -54,11 +66,12 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("~/state/entities", () => ({
-  useQuietThreadShell: () => mocks.shell(),
+  useQuietThreadShell: (ref: ScopedThreadRef) => mocks.shell(ref),
 }));
 
 vi.mock("~/state/threads", () => ({
-  useEnvironmentThread: () => mocks.detail(),
+  useEnvironmentThread: (_environmentId: EnvironmentId, threadId: ThreadId) =>
+    mocks.detail(threadId),
 }));
 
 vi.mock("~/state/environments", () => ({
@@ -267,5 +280,133 @@ describe("TetherBar", () => {
     await expect
       .element(nonCoordScreen.getByRole("region", { name: "Coordinator tether" }))
       .not.toBeInTheDocument();
+  });
+
+  it("says when the thread reports to another coordinator and lets this one take it over", async () => {
+    setup({ runStatus: "completed" });
+    let status: { tethered: boolean; reportsToThreadId?: ThreadId } = {
+      tethered: false,
+      reportsToThreadId: outsiderId,
+    };
+    mocks.read.mockImplementation(async () => ({ _tag: "Success", value: status }));
+    mocks.command.mockImplementation(async () => {
+      status = { tethered: true };
+      return { _tag: "Success", value: status };
+    });
+
+    await using screen = await render(
+      <TetherBar parentRef={scopeThreadRef(envId, coordinatorId)} threadId={childId} />,
+    );
+    const bar = screen.getByRole("region", { name: "Coordinator tether" });
+    await expect.element(bar.getByText("Reports to another coordinator")).toBeVisible();
+
+    await userEvent.click(bar.getByRole("button", { name: "Tether to coordinator" }));
+    await expect
+      .element(bar.getByText("Tethered to coordinator · reports every run"))
+      .toBeVisible();
+  });
+
+  it("lets another project's coordinator detach the thread it launched", async () => {
+    setup({ runStatus: "running" });
+    const homeProjectId = ProjectId.make("project:home");
+    mocks.shell.mockImplementation((ref) =>
+      ref.threadId === coordinatorId
+        ? { ...makeShell("completed"), projectId: homeProjectId }
+        : makeShell("running"),
+    );
+    mocks.settingsAtom.mockReturnValue(
+      Atom.make({
+        ...DEFAULT_SERVER_SETTINGS,
+        projectSettingsOverrides: { [homeProjectId]: { coordinatorThreadId: coordinatorId } },
+      }),
+    );
+    let status: { tethered: boolean; reportsToThreadId?: ThreadId } = {
+      tethered: true,
+      reportsToThreadId: coordinatorId,
+    };
+    mocks.read.mockImplementation(async () => ({ _tag: "Success", value: status }));
+    mocks.command.mockImplementation(async () => {
+      status = { tethered: false };
+      return { _tag: "Success", value: status };
+    });
+
+    await using screen = await render(
+      <TetherBar parentRef={scopeThreadRef(envId, coordinatorId)} threadId={childId} />,
+    );
+    const bar = screen.getByRole("region", { name: "Coordinator tether" });
+    await userEvent.click(bar.getByRole("button", { name: "Detach" }));
+
+    // It can't tether a thread it doesn't coordinate, so there is nothing left to offer.
+    await expect
+      .element(screen.getByRole("region", { name: "Coordinator tether" }))
+      .not.toBeInTheDocument();
+  });
+
+  it("offers another project's coordinator nothing for a one-time notification", async () => {
+    setup({ runStatus: "running" });
+    const homeProjectId = ProjectId.make("project:home");
+    mocks.shell.mockImplementation((ref) =>
+      ref.threadId === coordinatorId
+        ? { ...makeShell("completed"), projectId: homeProjectId }
+        : makeShell("running"),
+    );
+    mocks.settingsAtom.mockReturnValue(
+      Atom.make({
+        ...DEFAULT_SERVER_SETTINGS,
+        projectSettingsOverrides: { [homeProjectId]: { coordinatorThreadId: coordinatorId } },
+      }),
+    );
+    // Starts as a held tether so the status is known to have loaded before it changes.
+    let status: { tethered: boolean; reportsToThreadId?: ThreadId } = {
+      tethered: true,
+      reportsToThreadId: coordinatorId,
+    };
+    mocks.read.mockImplementation(async () => ({ _tag: "Success", value: status }));
+
+    const parentRef = scopeThreadRef(envId, coordinatorId);
+    await using screen = await render(<TetherBar parentRef={parentRef} threadId={childId} />);
+    const region = screen.getByRole("region", { name: "Coordinator tether" });
+    await expect.element(region).toBeVisible();
+
+    status = { tethered: true };
+    mocks.shell.mockImplementation((ref) =>
+      ref.threadId === coordinatorId
+        ? { ...makeShell("completed"), projectId: homeProjectId }
+        : makeShell("completed"),
+    );
+    await screen.rerender(<TetherBar parentRef={parentRef} threadId={childId} />);
+
+    await expect.element(region).not.toBeInTheDocument();
+  });
+
+  it("finds the launching project in the thread detail when its shell is missing", async () => {
+    setup({ runStatus: "running" });
+    const homeProjectId = ProjectId.make("project:home");
+    mocks.shell.mockImplementation((ref) =>
+      ref.threadId === coordinatorId ? null : makeShell("running"),
+    );
+    mocks.detail.mockImplementation((threadId) =>
+      threadId === coordinatorId
+        ? {
+            data: Option.some({ thread: { projectId: homeProjectId }, runs: [] }),
+          }
+        : EMPTY_ENVIRONMENT_THREAD_STATE,
+    );
+    mocks.settingsAtom.mockReturnValue(
+      Atom.make({
+        ...DEFAULT_SERVER_SETTINGS,
+        projectSettingsOverrides: { [homeProjectId]: { coordinatorThreadId: coordinatorId } },
+      }),
+    );
+    mocks.read.mockResolvedValue({
+      _tag: "Success",
+      value: { tethered: true, reportsToThreadId: coordinatorId },
+    });
+
+    await using screen = await render(
+      <TetherBar parentRef={scopeThreadRef(envId, coordinatorId)} threadId={childId} />,
+    );
+    const bar = screen.getByRole("region", { name: "Coordinator tether" });
+    await expect.element(bar.getByRole("button", { name: "Detach" })).toBeVisible();
   });
 });

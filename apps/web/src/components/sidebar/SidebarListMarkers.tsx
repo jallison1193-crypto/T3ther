@@ -1,7 +1,8 @@
 import { CollapsibleSectionHeader } from "../ui/collapsible-section-header";
+import { useDndContext } from "@dnd-kit/core";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { type ReactNode, useLayoutEffect } from "react";
+import { type ComponentProps, type ReactNode, useLayoutEffect } from "react";
 import { cn } from "~/lib/utils";
 import {
   animateSidebarLayoutChanges,
@@ -80,14 +81,27 @@ export function SidebarDragBoundary(props: {
   label: string;
   visible: boolean;
   isDropTarget: boolean;
+  reserveSpace?: boolean;
 }) {
   return (
     <SortableSidebarMarker
       marker={props.marker}
       data-testid={`sidebar-${props.marker}`}
-      className={cn("pointer-events-none relative mx-0.5 -mb-px", props.visible ? "h-6" : "h-0")}
+      className={cn(
+        "pointer-events-none relative",
+        (!props.reserveSpace || !props.visible) && "mx-0.5 -mb-px h-0",
+      )}
     >
-      {props.visible ? (
+      {props.visible && props.reserveSpace ? (
+        <div
+          className={cn(
+            "px-(--sidebar-row-content-inset) pt-2 pb-1 text-xs font-medium",
+            props.isDropTarget ? "text-primary" : "text-sidebar-muted-foreground",
+          )}
+        >
+          {props.label}
+        </div>
+      ) : props.visible ? (
         <div className="sidebar-drag-boundary-label absolute inset-x-2 top-1 flex h-4 items-center gap-2">
           <span
             className={cn(
@@ -143,5 +157,27 @@ export function SidebarSectionHeader(props: {
         {props.label}
       </CollapsibleSectionHeader>
     </SortableSidebarMarker>
+  );
+}
+
+/**
+ * A list item that is not sortable, so the sorting strategy cannot move it. `shift` moves it one row
+ * down (1) or up (-1), in step with the sortable rows around it. A transform keeps measured rects valid.
+ */
+export function SidebarDragShift({
+  shift,
+  style,
+  ...props
+}: ComponentProps<"li"> & { readonly shift: -1 | 0 | 1 }) {
+  const { activeNodeRect } = useDndContext();
+  return (
+    <li
+      {...props}
+      style={
+        shift !== 0 && activeNodeRect
+          ? { ...style, transform: `translateY(${shift * (activeNodeRect.height + 1)}px)` }
+          : style
+      }
+    />
   );
 }

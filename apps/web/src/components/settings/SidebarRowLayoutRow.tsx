@@ -785,7 +785,7 @@ function PreviewSidebar(props: { layout: SidebarRowLayout }) {
                 variant="card"
                 layout={layout}
                 variantAction="settle"
-                settlementSupported
+                settlementSupported={false}
                 snoozeSupported
                 pinningSupported
                 multiplePullRequestsSupported={multiplePullRequestsSupported}

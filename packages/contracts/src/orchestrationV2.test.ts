@@ -652,6 +652,11 @@ describe("HTML library contracts", () => {
 
   it("decodes older result entries without pinned fields and accepts pinned filter input", () => {
     expect(decodeInput({ pinned: true })).toEqual({ pinned: true });
+    expect(decodeInput({ latest: { artifactId: "page-1" } })).toEqual({
+      latest: { artifactId: "page-1" },
+    });
+    expect(() => decodeInput({ latest: { artifactId: "" } })).toThrow();
+    expect(() => decodeInput({ latest: { artifactId: "a".repeat(257) } })).toThrow();
     expect(
       decodeResult({
         entries: [

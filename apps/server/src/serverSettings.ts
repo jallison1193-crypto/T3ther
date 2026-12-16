@@ -287,6 +287,41 @@ export function applyProviderInstanceMutation(
   return { ...settings, providerInstances, projectSettingsOverrides };
 }
 
+/**
+ * Fork: Archive is the "done" action, so automatic settling and settled-worktree cleanup are off
+ * whatever is stored, globally and per project. Their settings are hidden, so nothing else could turn
+ * them off. Stored values stay on disk and come back if this is removed.
+ */
+function withoutAutoSettle(settings: ServerSettings): ServerSettings {
+  const withoutSettledCleanup = <T extends ServerSettings["worktreeCleanup"] | undefined>(
+    cleanup: T,
+  ) =>
+    cleanup?.mode === "custom"
+      ? { ...cleanup, rules: { ...cleanup.rules, worktreeSettledAfterDays: null } }
+      : cleanup;
+  const projectSettingsOverrides = { ...settings.projectSettingsOverrides };
+  for (const [projectId, entry] of Object.entries(settings.projectSettingsOverrides)) {
+    const {
+      sidebarAutoSettleOnMerge: _onMerge,
+      sidebarAutoSettleAfterDays: _afterDays,
+      sidebarAutoSettleKeepPullRequests: _keepPullRequests,
+      ...rest
+    } = entry;
+    projectSettingsOverrides[ProjectId.make(projectId)] =
+      rest.worktreeCleanup === undefined
+        ? rest
+        : { ...rest, worktreeCleanup: withoutSettledCleanup(rest.worktreeCleanup) };
+  }
+  return {
+    ...settings,
+    sidebarAutoSettleOnMerge: false,
+    sidebarAutoSettleAfterDays: null,
+    worktreeCleanup: withoutSettledCleanup(settings.worktreeCleanup),
+    storageCleanup: { ...settings.storageCleanup, worktreeSettledAfterDays: null },
+    projectSettingsOverrides,
+  };
+}
+
 /** `settings` with one server in a project's overrides set, or removed with `null`; the rest is kept. */
 function setProjectMcpServer(
   settings: ServerSettings,
@@ -1192,7 +1227,7 @@ const make = Effect.gen(function* () {
   // Locks are laid over every settings value that leaves this service, never persisted.
   const toEffective = (settings: ServerSettings) =>
     resolveTextGenerationProvider(
-      managedProviders.applyLimits(managed.applyLocks(settings)),
+      managedProviders.applyLimits(managed.applyLocks(withoutAutoSettle(settings))),
       managedProviders.isDriverAllowed,
     );
   const writeSemaphore = yield* Semaphore.make(1);

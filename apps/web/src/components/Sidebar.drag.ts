@@ -1,5 +1,5 @@
 import { closestCenter, type CollisionDetection, type Modifier } from "@dnd-kit/core";
-import type { SortingStrategy } from "@dnd-kit/sortable";
+import { verticalListSortingStrategy, type SortingStrategy } from "@dnd-kit/sortable";
 import {
   resolveSidebarDropTarget,
   sidebarListItemId,
@@ -70,6 +70,24 @@ function groupDragOver(
   }
   return crossed.findLast(valid) ?? heading.key;
 }
+
+/**
+ * Rows slide one row height, whatever sits between them. The stock strategy adds the gap to the
+ * next sortable row, which spans the Folders and Recents heading when a Recents row is dragged
+ * over a pinned one. Index 0 is always the Pinned heading; pinned projects sit under it outside
+ * the sortable list, so moving it would cover them.
+ */
+export const sidebarRowsSortingStrategy: SortingStrategy = (args) => {
+  const { activeNodeRect, activeIndex, index } = args;
+  if (index === 0) return stationary;
+  const shifted = verticalListSortingStrategy(args);
+  if (shifted === null || shifted.y === 0 || index === activeIndex || !activeNodeRect) {
+    return shifted;
+  }
+  const rowGap = 1;
+  const distance = activeNodeRect.height + rowGap;
+  return { ...shifted, y: shifted.y > 0 ? distance : -distance };
+};
 
 export function restrictBelowSidebarLabel(
   { transform, containerNodeRect, draggingNodeRect }: Parameters<Modifier>[0],

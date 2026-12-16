@@ -48,12 +48,7 @@ import { openThreadHandoffDialog, readCanMoveThreads } from "../state/threadHand
 import { threadEnvironment } from "../state/threads";
 import { threadTriagePermitted, useOrchestrationCommand } from "../state/use-orchestration-command";
 import { readEnvironmentScope } from "../state/session";
-import {
-  readEnvironmentServerConfigLoaded,
-  readEnvironmentSupportsAutoSettleOptOut,
-  readThreadShell,
-  useProjects,
-} from "../state/entities";
+import { readEnvironmentServerConfigLoaded, readThreadShell, useProjects } from "../state/entities";
 import { usePrimaryEnvironmentId } from "../state/environments";
 import { readLocalApi } from "../localApi";
 import { configuredHostedAppUrl } from "../hostedPairing";
@@ -153,7 +148,7 @@ export function useThreadActionMenu(input: {
     markThreadUnread,
     turnThreadIntoProject,
   } = useThreadActions();
-  const { makeCoordinatorThread, removeCoordinatorThread } = useCoordinatorThreadActions(pinThread);
+  const { makeCoordinatorThread, removeCoordinatorThread } = useCoordinatorThreadActions();
   const setThreadGroups = useSetThreadGroups();
   const regenerateThreadTitle = useOrchestrationCommand(threadEnvironment.regenerateTitle, {
     reportFailure: false,
@@ -189,8 +184,8 @@ export function useThreadActionMenu(input: {
     const configLoaded = readEnvironmentServerConfigLoaded(threadRef.environmentId);
     const coordinator = readCoordinatorMenuState(thread);
     const supports = {
-      settlement: configLoaded,
-      autoSettleOptOut: readEnvironmentSupportsAutoSettleOptOut(threadRef.environmentId),
+      settlement: false,
+      autoSettleOptOut: false,
       snooze: configLoaded,
       pinning: configLoaded,
       titleRegeneration: configLoaded,
@@ -339,7 +334,7 @@ export function useThreadActionMenu(input: {
           return;
         }
         case "make-coordinator":
-          await makeCoordinatorThread(threadRef, thread.projectId, thread.pinnedAt != null);
+          await makeCoordinatorThread(threadRef, thread.projectId);
           return;
         case "remove-coordinator":
           await removeCoordinatorThread(threadRef, thread.projectId);

@@ -29,6 +29,10 @@ export type ChatIndexLandingTarget =
       readonly projectRef: ScopedProjectRef;
     }
   | {
+      readonly kind: "scratch-thread";
+      readonly environmentId: EnvironmentId;
+    }
+  | {
       readonly kind: "empty";
     };
 
@@ -39,8 +43,11 @@ export function isEligibleWorkModeLandingProject(
   return project.archivedAt == null && !isScratchProject(project, scratchWorkspaceRoot);
 }
 
-export function shouldNavigateBootstrapThreadOnIndex(appMode: AppMode): boolean {
-  return appMode !== "work";
+export function shouldNavigateBootstrapThreadOnIndex(
+  appMode: AppMode,
+  scratchWorkspaceRoot: string | null | undefined,
+): boolean {
+  return appMode !== "work" && scratchWorkspaceRoot == null;
 }
 
 export function resolveChatIndexLandingTarget<TThread extends ChatIndexLandingThread>(input: {
@@ -49,9 +56,13 @@ export function resolveChatIndexLandingTarget<TThread extends ChatIndexLandingTh
   readonly threads: ReadonlyArray<TThread>;
   readonly projectGroupingSettings: ProjectGroupingSettings;
   readonly primaryEnvironmentId: EnvironmentId | null;
+  readonly scratchEnvironmentId?: EnvironmentId | null;
   readonly getScratchWorkspaceRoot?: (environmentId: EnvironmentId) => string | null | undefined;
 }): ChatIndexLandingTarget {
   if (input.appMode !== "work") {
+    if (input.scratchEnvironmentId != null) {
+      return { kind: "scratch-thread", environmentId: input.scratchEnvironmentId };
+    }
     const mostRecentProject =
       sortScopedProjectsForSidebar(
         input.projects.filter((project) => project.archivedAt == null),

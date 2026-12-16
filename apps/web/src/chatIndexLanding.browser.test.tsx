@@ -56,6 +56,7 @@ const testState = {
         options?: { readonly replace?: boolean },
       ) => Promise<{ draftId: DraftId; threadId: ThreadId } | null>
     >(),
+  openScratchProject: vi.fn<(environmentId: EnvironmentId) => Promise<Project | null>>(),
 };
 
 vi.mock(import("./localApi"), async (original) => ({
@@ -100,7 +101,11 @@ vi.mock(import("./state/entities"), async (original) => ({
 vi.mock(import("./state/environments"), async (original) => ({
   ...(await original()),
   useEnvironments: () => ({
-    environments: testState.environments as never,
+    environments: testState.environments.map((environment) => ({
+      ...environment,
+      connection: { phase: "connected" },
+      serverConfig: testState.serverConfigs.get(environment.environmentId),
+    })) as never,
     isReady: testState.environmentsReady,
     networkStatus: "online" as const,
     presentationById: new Map(),
@@ -113,6 +118,16 @@ vi.mock(import("./hooks/useHandleNewThread"), async (original) => ({
   ...(await original()),
   useNewThreadHandler: () => testState.handleNewThread,
 }));
+
+vi.mock(import("./hooks/useScratchProject"), async (original) => {
+  const actual = await original();
+  return {
+    ...actual,
+    useScratchProject() {
+      return { ...actual.useScratchProject(), openScratchProject: testState.openScratchProject };
+    },
+  };
+});
 
 vi.mock(import("./components/NoProjectsHero"), () => ({
   NoProjectsHero: () => <main data-testid="no-projects-hero">No projects hero</main>,
@@ -204,6 +219,7 @@ function setup(overrides: Partial<typeof testState> = {}) {
     draftId: DraftId.make("draft-1"),
     threadId: ThreadId.make("thread-draft-1"),
   }));
+  testState.openScratchProject = vi.fn().mockResolvedValue(null);
   Object.assign(testState, overrides);
 }
 
@@ -431,6 +447,32 @@ describe("chat index Work mode landing and routing", () => {
     await expect.element(codeScreen.getByTestId("threads-sidebar")).toBeVisible();
     expect(getClientSettings().sidebarLayout).toBe("threads");
     expect(getClientSettings().sidebarModeFilter).toBe("work");
+  });
+
+  it("opens the Code scratch draft before considering existing projects", async () => {
+    const existing = makeProject();
+    const scratch = makeProject({
+      id: ProjectId.make("scratch"),
+      workspaceRoot: "/scratch",
+      isScratch: true,
+    });
+    setup({
+      projects: [existing],
+      threads: [makeThread(existing, "2026-03-10T00:00:00.000Z")],
+      serverConfigs: new Map([[ENV_LOCAL, { scratchWorkspaceRoot: scratch.workspaceRoot }]]),
+      openScratchProject: vi.fn().mockResolvedValue(scratch),
+    });
+    __setClientSettingsForTests({ ...DEFAULT_CLIENT_SETTINGS, appMode: "code" });
+
+    const router = createLandingTestRouter("/");
+    await using _screen = await render(<RouterProvider router={router} />, { router: false });
+    await vi.waitFor(() =>
+      expect(testState.handleNewThread).toHaveBeenCalledExactlyOnceWith(
+        { environmentId: ENV_LOCAL, projectId: scratch.id },
+        { replace: true },
+      ),
+    );
+    expect(testState.openScratchProject).toHaveBeenCalledExactlyOnceWith(ENV_LOCAL);
   });
 
   it("shows Projects sidebar and NoProjectsHero when Work mode has no eligible project, and allows manual sidebar switch", async () => {

@@ -2,8 +2,8 @@ import {
   buildCoordinatorPatch,
   coordinatorThreadIdOf,
 } from "@t3tools/client-runtime/coordinator-thread";
+import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import {
-  type AtomCommandResult,
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
@@ -21,6 +21,8 @@ import { stackedThreadToast, toastManager } from "../components/ui/toast";
 import { m } from "../i18n/messages";
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import { readEnvironment } from "../state/environments";
+import { readProject } from "../state/entities";
+import { useProjectGroupUpdate } from "./useProjectGroupUpdate";
 import { serverEnvironment } from "../state/server";
 import { readEnvironmentScope } from "../state/session";
 import { useAtomCommand } from "../state/use-atom-command";
@@ -50,16 +52,29 @@ export function readCoordinatorMenuState(thread: {
   return { supported, isCoordinator };
 }
 
-export function useCoordinatorThreadActions(
-  pinThread: (threadRef: ScopedThreadRef) => Promise<AtomCommandResult<unknown, unknown>>,
-) {
+export function usePinCoordinatorProject() {
+  const { updateProjectGroup, canOrganizeProjectGroup } = useProjectGroupUpdate();
+  return async (environmentId: EnvironmentId, projectId: ProjectId) => {
+    const project = readProject(scopeProjectRef(environmentId, projectId));
+    if (project === null || project.pinnedAt != null) return;
+    const members = [{ id: projectId, environmentId, environmentLabel: null }];
+    if (
+      !canOrganizeProjectGroup(members) ||
+      !readEnvironmentScope(environmentId, AuthOrchestrationOperateScope)
+    )
+      return;
+    await updateProjectGroup(members, { pinned: true }, m(msg("Failed to pin project")));
+  };
+}
+
+export function useCoordinatorThreadActions() {
+  const pinCoordinatorProject = usePinCoordinatorProject();
   const updateSettings = useAtomCommand(serverEnvironment.updateSettings, { reportFailure: false });
 
   const updateCoordinator = async (
     threadRef: ScopedThreadRef,
     projectId: ProjectId | null | undefined,
     targetThreadId: ThreadId | null,
-    options?: { readonly isPinned?: boolean },
   ) => {
     if (!projectId) return;
     const settings = readEnvironment(threadRef.environmentId)?.serverConfig?.settings;
@@ -81,24 +96,14 @@ export function useCoordinatorThreadActions(
       }
       return;
     }
-    if (
-      targetThreadId !== null &&
-      options?.isPinned !== true &&
-      readEnvironmentScope(threadRef.environmentId, AuthOrchestrationOperateScope)
-    ) {
-      const pinResult = await pinThread(threadRef);
-      if (pinResult._tag === "Failure" && !isAtomCommandInterrupted(pinResult)) {
-        failureToast("Failed to pin thread", squashAtomCommandFailure(pinResult));
-      }
+    if (targetThreadId !== null) {
+      await pinCoordinatorProject(threadRef.environmentId, projectId);
     }
   };
 
   return {
-    makeCoordinatorThread: (
-      threadRef: ScopedThreadRef,
-      projectId: ProjectId | null | undefined,
-      isPinned: boolean,
-    ) => updateCoordinator(threadRef, projectId, threadRef.threadId, { isPinned }),
+    makeCoordinatorThread: (threadRef: ScopedThreadRef, projectId: ProjectId | null | undefined) =>
+      updateCoordinator(threadRef, projectId, threadRef.threadId),
     removeCoordinatorThread: (
       threadRef: ScopedThreadRef,
       projectId: ProjectId | null | undefined,

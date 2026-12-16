@@ -252,7 +252,8 @@ function sectionAtSidebarSlot(items: readonly SidebarListItem[], index: number):
   for (let i = 0; i < index && i < items.length; i += 1) {
     const item = items[i]!;
     if (item.kind !== "marker") continue;
-    if (item.marker === "pinned-divider") section = "active";
+    if (item.marker === "pinned-divider" || item.marker === "active-placeholder")
+      section = "active";
     else if (item.marker === "working-header") section = "working";
     else if (item.marker === "snoozed-header") section = "snoozed";
     else if (item.marker === "settled-header") section = "settled";
@@ -290,6 +291,7 @@ export function resolveSidebarDropTarget(
   items: readonly SidebarListItem[],
   activeKey: string,
   overId: string,
+  layout: "shelves" | "recents" = "shelves",
 ): SidebarDropTarget | null {
   const activeIndex = items.findIndex((item) => sidebarListItemId(item) === activeKey);
   const overIndex = items.findIndex((item) => sidebarListItemId(item) === overId);
@@ -312,6 +314,9 @@ export function resolveSidebarDropTarget(
         at -= 1;
       }
     }
+  } else if (over.kind === "marker" && over.marker === "active-placeholder" && !down) {
+    // The placeholder opens the section below it, so a row dropped on it from below lands after it.
+    at += 1;
   } else if (over.kind === "group" && !down && overIndex !== activeIndex) {
     // The heading of a collapsed group has no member row to drop between.
     const next = items[overIndex + 1];
@@ -319,6 +324,13 @@ export function resolveSidebarDropTarget(
   }
   const moved = [...rest.slice(0, at), ...block, ...rest.slice(at)];
   const section = sectionAtSidebarSlot(moved, at);
+  if (
+    layout === "recents" &&
+    active.kind === "thread" &&
+    active.section === "settled" &&
+    section === "active"
+  )
+    return null;
   if (section === "working" || section === "snoozed") return null;
   if (active.kind === "group" && (section !== active.section || section === "settled")) return null;
   const pinnedOrder: string[] = [];
@@ -329,7 +341,8 @@ export function resolveSidebarDropTarget(
   let currentSection: SidebarSection = "pinned";
   for (const item of moved) {
     if (item.kind === "marker") {
-      if (item.marker === "pinned-divider") currentSection = "active";
+      if (item.marker === "pinned-divider" || item.marker === "active-placeholder")
+        currentSection = "active";
       else if (
         item.marker === "working-header" ||
         item.marker === "snoozed-header" ||
@@ -553,6 +566,7 @@ export function planSidebarThreadDrop(input: {
   readonly reorderableKeys: ReadonlySet<string>;
   readonly activeOrder: readonly string[];
   readonly activeKeysById: ReadonlyMap<string, string | null | undefined>;
+  readonly activeTimeOrdered?: boolean;
 }): SidebarThreadDropPlan {
   const {
     activeKey,
@@ -631,6 +645,17 @@ export function planSidebarThreadDrop(input: {
   };
   switch (target.section) {
     case "active": {
+      if (input.activeTimeOrdered) {
+        if (activeSection === "active") return { kind: "none" };
+        return {
+          kind: "move-active",
+          order: activeOrder,
+          assignments: [],
+          unpin: activePinned,
+          unsettle: activeSettled,
+          unsnooze: activeSection === "snoozed",
+        };
+      }
       const order = target.activeOrder;
       if (
         activeSection === "active" &&
@@ -1327,10 +1352,7 @@ export function resolveThreadStatusPill(input: {
 }
 
 export function getFallbackThreadIdAfterDelete<
-  T extends Pick<
-    Thread,
-    "id" | "projectId" | "createdAt" | "updatedAt" | "settledOverride" | "lineage"
-  > &
+  T extends Pick<Thread, "id" | "projectId" | "createdAt" | "updatedAt" | "lineage"> &
     ThreadSortInput &
     ThreadSnoozeShell &
     Pick<Thread, "environmentId">,
@@ -1356,7 +1378,6 @@ export function getFallbackThreadIdAfterDelete<
           thread.projectId === deletedThread.projectId &&
           thread.id !== deletedThreadId &&
           !deletedThreadIds?.has(thread.id) &&
-          thread.settledOverride !== "settled" &&
           !effectiveSnoozed(thread, { now }) &&
           !isShownUnderParent(
             { environmentId: thread.environmentId, threadId: thread.id },

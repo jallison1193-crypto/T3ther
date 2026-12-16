@@ -6,7 +6,7 @@ import {
   type ProjectThreadBoardColumn,
 } from "@t3tools/client-runtime/project-thread-board";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
-import { msg, T, useMessages, Var } from "gt-react";
+import { msg, part, plural, T, useMessages, Var } from "gt-react";
 import { FolderIcon, ListTodoIcon } from "lucide-react";
 import { Fragment } from "react";
 
@@ -37,17 +37,21 @@ const COLUMN_PRESENTATION: Record<
 const DIGEST_GROUP_PRESENTATION = [
   {
     key: "needsYou",
-    countLabel: msg("{count, plural, one {{count} needs you} other {{count} need you}}"),
+    countLabel: (count: number) =>
+      msg`${plural(
+        { count },
+        { one: part`${{ count }} needs you`, other: part`${{ count }} need you` },
+      )}`,
     dotClass: "bg-amber-500 dark:bg-amber-300/90",
   },
   {
     key: "failed",
-    countLabel: msg("{count, plural, one {{count} failed} other {{count} failed}}"),
+    countLabel: (count: number) => msg`${{ count }} failed`,
     dotClass: "bg-red-500 dark:bg-red-300/90",
   },
   {
     key: "finished",
-    countLabel: msg("{count, plural, one {{count} finished} other {{count} finished}}"),
+    countLabel: (count: number) => msg`${{ count }} finished`,
     dotClass: "bg-emerald-500 dark:bg-emerald-300/90",
   },
 ] as const;
@@ -113,7 +117,7 @@ function ProjectThreadBoardContent({
               {index > 0 ? <span aria-hidden>·</span> : null}
               <span className="flex items-center gap-1.5 tabular-nums">
                 <span aria-hidden className={cn("size-2 rounded-full", dotClass)} />
-                {m(countLabel, { count: digest[key].length })}
+                {m(countLabel(digest[key].length))}
               </span>
             </Fragment>
           ))}

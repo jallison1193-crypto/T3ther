@@ -297,7 +297,7 @@ function ThreadFolderDialog({ request }: { request: ThreadFolderDialogRequest })
                 </div>
               ) : (
                 <p className="text-sm text-muted-foreground">
-                  <T>Create a thread folder in the Projects sidebar first.</T>
+                  <T>Create a thread folder in the sidebar first.</T>
                 </p>
               )
             ) : null}

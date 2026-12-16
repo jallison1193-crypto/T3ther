@@ -37,6 +37,7 @@ const DEFAULT_PAGE_SIZE = 25;
 const DEFAULT_READ_LIMIT = 20;
 const MAX_READ_BATCHES = 10;
 const PINNED_LOOKUP_BATCH_SIZE = 500;
+const LATEST_CANDIDATE_LIMIT = 500;
 
 export class HtmlLibraryEntryNotFoundError extends Schema.TaggedError<HtmlLibraryEntryNotFoundError>()(
   "HtmlLibraryEntryNotFoundError",
@@ -137,6 +138,10 @@ export class HtmlLibrary extends Context.Service<
     readonly list: (
       input: OrchestrationV2ListHtmlLibraryInput,
     ) => Effect.Effect<OrchestrationV2ListHtmlLibraryResult, SqlError | ServerSettingsError>;
+    /** The project an artifact belongs to, or undefined when no version of it survives. */
+    readonly originProject: (
+      artifactId: string,
+    ) => Effect.Effect<ProjectId | undefined, SqlError | ServerSettingsError>;
     readonly read: (input: {
       readonly projectId?: ProjectId | undefined;
       readonly pinned?: boolean | undefined;
@@ -186,15 +191,90 @@ const make = Effect.gen(function* () {
     LEFT JOIN orchestration_v2_projection_runs AS run ON run.run_id = item.run_id
   `;
 
+  const selectExactCandidate = Effect.fn("HtmlLibrary.selectExactCandidate")(function* (
+    threadId: ThreadId,
+    itemId: TurnItemId,
+    projectIds?: ReadonlyArray<ProjectId>,
+  ) {
+    const rows = yield* sql<Candidate>`
+      ${selectCandidates(projectIds)}
+      WHERE item.turn_item_id = ${itemId}
+        AND item.thread_id = ${threadId}
+        AND item.type = 'dynamic_tool' AND item.status = 'completed' AND item.inline_work_output = 1
+      LIMIT 1
+    `.pipe(NodeSqliteClient.readOnly);
+    return rows[0];
+  });
+
+  // A page belongs to the project of its oldest surviving version, so no view filters here:
+  // every view must agree on it, and an id copied into another project cannot take the page over.
+  const selectArtifactVersions = Effect.fn("HtmlLibrary.selectArtifactVersions")(function* (
+    artifactId: string,
+    overrides: Readonly<Record<string, HtmlLibraryEntryOverride>>,
+  ) {
+    // A substring scan narrows the rows without paging; the match itself is checked on the
+    // decoded reference. `instr` takes the id as a bound value, so no wildcard needs escaping.
+    const rows = yield* sql<Candidate>`
+      ${selectCandidates(undefined)}
+      WHERE item.type = 'dynamic_tool' AND item.status = 'completed' AND item.inline_work_output = 1
+        AND instr(item.payload_json, ${artifactId}) > 0
+      ORDER BY item.updated_at DESC, item.turn_item_id DESC
+      LIMIT ${LATEST_CANDIDATE_LIMIT}
+    `.pipe(NodeSqliteClient.readOnly);
+    const seen = new Set<string>();
+    const versions = rows.flatMap((row) => {
+      const entry = toLibraryEntry(row, "all", seen, overrides);
+      return entry !== null && (entry.artifactId ?? entry.attachmentId) === artifactId
+        ? [entry]
+        : [];
+    });
+    const origin = versions.at(-1)?.projectId;
+    return versions.filter((entry) => entry.projectId === origin);
+  });
+
+  const originProject = Effect.fn("HtmlLibrary.originProject")(function* (artifactId: string) {
+    const { htmlLibraryEntries } = yield* serverSettings.getSettings;
+    const versions = yield* selectArtifactVersions(artifactId, htmlLibraryEntries);
+    return versions[0]?.projectId;
+  });
+
   const list = Effect.fn("HtmlLibrary.list")(function* ({
     projectIds,
     mode = "all",
     limit = DEFAULT_PAGE_SIZE,
     cursor,
     pinned,
+    exact,
+    latest,
   }: OrchestrationV2ListHtmlLibraryInput) {
     if (projectIds?.length === 0) return { entries: [], nextCursor: null };
     const { htmlLibraryEntries } = yield* serverSettings.getSettings;
+
+    if (exact !== undefined) {
+      const row = yield* selectExactCandidate(exact.threadId, exact.itemId, projectIds);
+      const entry =
+        row === undefined ? null : toLibraryEntry(row, mode, new Set(), htmlLibraryEntries);
+      if (
+        entry === null ||
+        entry.attachmentId !== exact.attachmentId ||
+        (pinned && !entry.pinned)
+      ) {
+        return { entries: [], nextCursor: null };
+      }
+      return { entries: [entry], nextCursor: null };
+    }
+
+    if (latest !== undefined) {
+      const versions = yield* selectArtifactVersions(latest.artifactId, htmlLibraryEntries);
+      const newest = versions.find(
+        (entry) => mode === "all" || mode === "bots" || entry.mode === mode,
+      );
+      const hidden =
+        newest === undefined ||
+        (pinned && !newest.pinned) ||
+        (projectIds !== undefined && !projectIds.includes(newest.projectId));
+      return { entries: hidden ? [] : [newest], nextCursor: null };
+    }
 
     if (pinned) {
       const itemIds = [
@@ -315,14 +395,7 @@ const make = Effect.gen(function* () {
     }
     return yield* updateSemaphore.withPermits(1)(
       Effect.gen(function* () {
-        const rows = yield* sql<Candidate>`
-          ${selectCandidates(undefined)}
-          WHERE item.turn_item_id = ${input.itemId}
-            AND item.thread_id = ${input.threadId}
-            AND item.type = 'dynamic_tool' AND item.status = 'completed' AND item.inline_work_output = 1
-          LIMIT 1
-        `.pipe(NodeSqliteClient.readOnly);
-        const row = rows[0];
+        const row = yield* selectExactCandidate(input.threadId, input.itemId);
         const { htmlLibraryEntries } = yield* serverSettings.getSettings;
         const current =
           row === undefined ? null : toLibraryEntry(row, "all", new Set(), htmlLibraryEntries);
@@ -357,7 +430,7 @@ const make = Effect.gen(function* () {
     );
   });
 
-  return HtmlLibrary.of({ list, read, updateEntry });
+  return HtmlLibrary.of({ list, originProject, read, updateEntry });
 });
 
 export const layer = Layer.effect(HtmlLibrary, make);

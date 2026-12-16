@@ -5,7 +5,7 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
-import type { ScopedThreadRef, ThreadId } from "@t3tools/contracts";
+import type { ScopedThreadRef, ThreadId, ThreadTetherStatus } from "@t3tools/contracts";
 import * as Option from "effect/Option";
 import { T, useGT } from "gt-react";
 import { useEffect, useRef, useState } from "react";
@@ -39,6 +39,13 @@ export function TetherBar({
   const projectId = shell?.projectId ?? detailProjection?.thread.projectId ?? null;
   const settings = useAtomValue(serverEnvironment.settingsValueAtom(environmentId));
   const isCoordinator = coordinatorThreadIdOf(settings, projectId) === notifyThreadId;
+  // A coordinator of another project is only shown a tether it actually holds.
+  const parentShell = useQuietThreadShell(parentRef);
+  const parentDetail = useEnvironmentThread(environmentId, notifyThreadId);
+  const parentProjectId =
+    parentShell?.projectId ?? Option.getOrNull(parentDetail.data)?.thread.projectId ?? null;
+  const isLaunchingCoordinator =
+    coordinatorThreadIdOf(settings, parentProjectId) === notifyThreadId;
   const connectedIds = useConnectedEnvironmentIds();
   const canSetTether = useAtomValue(threadTetherSet.permissionAtom(environmentId));
   const readTether = useAtomQueryRunner(threadTetherRead, {
@@ -47,13 +54,13 @@ export function TetherBar({
     reportDefect: false,
   });
   const setTether = useAtomCommand(threadTetherSet, { reportFailure: false });
-  const [tethered, setTethered] = useState<boolean | null>(null);
+  const [status, setStatus] = useState<ThreadTetherStatus | null>(null);
   const [mutating, setMutating] = useState(false);
   const activeRequest = useRef<AbortController | null>(null);
   const mounted = useRef(true);
 
   const connected = connectedIds.includes(environmentId);
-  const eligible = isCoordinator && notifyThreadId !== threadId;
+  const eligible = (isCoordinator || isLaunchingCoordinator) && notifyThreadId !== threadId;
   const runSnapshot = deriveTetherRunSnapshot({
     runs: detailProjection?.runs ?? null,
     shell,
@@ -84,7 +91,7 @@ export function TetherBar({
     );
     if (controller.signal.aborted || !mounted.current) return;
     if (result._tag === "Success") {
-      setTethered(result.value.tethered);
+      setStatus(result.value);
     }
   });
 
@@ -127,11 +134,12 @@ export function TetherBar({
       await refresh();
       return;
     }
-    setTethered(result.value.tethered);
+    setStatus(result.value);
     await refresh();
   });
 
-  if (!eligible || tethered === null) return null;
+  const holdsTether = status?.tethered === true && status.reportsToThreadId === notifyThreadId;
+  if (!eligible || status === null || (!isCoordinator && !holdsTether)) return null;
 
   return (
     <div
@@ -139,7 +147,7 @@ export function TetherBar({
       aria-label={gt`Coordinator tether`}
       className="flex min-h-8 shrink-0 items-center justify-between gap-2 border-b border-border px-3 py-1 text-xs"
     >
-      {tethered ? (
+      {status.tethered ? (
         <>
           <span className="inline-flex min-w-0 items-center gap-1.5 rounded-full border border-border bg-muted/50 px-2 py-0.5 text-2xs text-foreground">
             <span className="truncate">
@@ -160,7 +168,11 @@ export function TetherBar({
       ) : (
         <>
           <span className="min-w-0 truncate text-2xs text-muted-foreground">
-            <T>Not tethered</T>
+            {status.reportsToThreadId === undefined ? (
+              <T>Not tethered</T>
+            ) : (
+              <T>Reports to another coordinator</T>
+            )}
           </span>
           {canSetTether ? (
             <Button

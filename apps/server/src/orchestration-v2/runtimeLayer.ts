@@ -367,6 +367,7 @@ const layerProviderContinuationWorkerProvided = ProviderContinuationService.laye
     Layer.mergeAll(
       ProviderContinuationRequests.layer,
       layerThreadManagementProvided,
+      layerProviderSessionManagerProvided,
       IdAllocator.layer,
     ),
   ),

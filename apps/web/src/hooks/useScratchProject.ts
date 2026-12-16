@@ -20,6 +20,8 @@ import {
   useEnvironments,
   usePrimaryEnvironmentId,
 } from "~/state/environments";
+import { environmentPresentations } from "~/state/presentation";
+import { primaryEnvironmentIdAtom } from "~/state/primaryEnvironment";
 import { projectEnvironment } from "~/state/projects";
 import { type NewThreadHandler, useNewThreadHandler } from "./useHandleNewThread";
 
@@ -62,6 +64,13 @@ export function createScratchProjectActions(input: {
     return offering.length === 1 ? (offering[0]?.environmentId ?? null) : null;
   };
 
+  const generalScratchEnvironmentId = (environmentId: EnvironmentId | null) =>
+    environmentId === null
+      ? scratchEnvironmentId(null)
+      : scratchWorkspaceRootFor(environmentId) === null
+        ? null
+        : environmentId;
+
   const openScratchProject = async (
     environmentId: EnvironmentId,
     failureTitle = m(msg("Could not start without a project")),
@@ -91,7 +100,42 @@ export function createScratchProjectActions(input: {
     }
   };
 
-  return { scratchWorkspaceRootFor, scratchEnvironmentId, openScratchProject, startScratchThread };
+  const startGeneralScratchThread = (environmentId: EnvironmentId | null) => {
+    const target = generalScratchEnvironmentId(environmentId);
+    if (target === null) return false;
+    void startScratchThread(target);
+    return true;
+  };
+
+  return {
+    scratchWorkspaceRootFor,
+    scratchEnvironmentId,
+    generalScratchEnvironmentId,
+    openScratchProject,
+    startScratchThread,
+    startGeneralScratchThread,
+  };
+}
+
+export function createLiveScratchProjectActions(
+  registry: AtomRegistry.AtomRegistry,
+  handleNewThread: NewThreadHandler,
+) {
+  return createScratchProjectActions({
+    environments: () =>
+      [...registry.get(environmentPresentations.presentationsAtom)].map(
+        ([environmentId, presentation]) => ({ ...presentation, environmentId }),
+      ),
+    primaryEnvironmentId: () => registry.get(primaryEnvironmentIdAtom),
+    registry,
+    handleNewThread,
+  });
+}
+
+export function useStartGeneralScratchThread() {
+  const registry = useContext(RegistryContext);
+  const handleNewThread = useNewThreadHandler();
+  return createLiveScratchProjectActions(registry, handleNewThread).startGeneralScratchThread;
 }
 
 export function useScratchProject() {

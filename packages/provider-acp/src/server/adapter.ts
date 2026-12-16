@@ -483,6 +483,13 @@ export interface AcpAdapterV2Flavor {
     sessionId: string,
     turnStart?: AcpPromptOutcomeCheck,
   ) => Effect.Effect<AcpPromptOutcomeCheck>;
+  /**
+   * A provider wake has no prompt to check. After one drains, a failure the agent hit while
+   * woken, such as a usage limit, fails the turn instead of letting it end `completed`.
+   */
+  readonly watchWakeOutcome?: (
+    sessionId: string,
+  ) => Effect.Effect<AcpPromptOutcomeFailure | undefined>;
   readonly requiresSignIn?: (cause: unknown) => boolean;
   /**
    * Runs before attachment paths, T3 instructions and native slash-command detection,
@@ -11019,6 +11026,28 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
           yield* Deferred.succeed(context.completed, undefined).pipe(Effect.ignore);
         });
 
+        /** Fails the woken turn if the agent hit a failure while awake, and says whether it did. */
+        const failTurnOnWakeFailure = Effect.fnUntraced(function* (
+          context: ActiveAcpTurn,
+          isCurrent: () => boolean,
+        ) {
+          if (flavor.watchWakeOutcome === undefined) return false;
+          const wakeFailure = yield* flavor.watchWakeOutcome(context.nativeThreadId);
+          if (wakeFailure === undefined) return false;
+          yield* runtimeCallbackPermit.withPermit(
+            Effect.gen(function* () {
+              if (!isCurrent()) return;
+              yield* requireRuntimeRestart;
+              yield* terminalizeOpenForegroundTools(context, "failed");
+              yield* finalizeTurn(context, "failed", wakeFailure.failure, {
+                childTurnsContinue: hasSurvivingBackgroundWork(context),
+                threadDisposition: wakeFailure.threadDisposition,
+              });
+            }),
+          );
+          return true;
+        });
+
         scheduleDeferredFinalize = Effect.fn("scheduleDeferredFinalize")(function* (context) {
           if (!defersFinalizeForBackgroundWork) return;
           if (!context.promptSettled || context.finalized || context.interrupted) return;
@@ -11047,6 +11076,14 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
               return;
             }
             const status = context.promptSettledStatus ?? "completed";
+            // The agent can record the failure after the wake drain already checked for it.
+            if (
+              status === "completed" &&
+              acpIsProviderContinuationMessage(context.input.message) &&
+              (yield* failTurnOnWakeFailure(context, stillCurrent))
+            )
+              return;
+            if (!stillCurrent()) return;
             yield* finalizeTurn(context, status);
           }).pipe(Effect.forkIn(sessionScope), Effect.asVoid);
           yield* options.testHooks?.onDeferredFinalizeScheduled?.(debounce) ?? Effect.void;
@@ -11075,7 +11112,17 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
                   context.tools.values().some(isRunningCommand) &&
                   !hasDeferredBackgroundWork(context, isRunningCommand)
                 ) {
-                  yield* finalizeTurn(context, context.promptSettledStatus ?? "completed");
+                  const status = context.promptSettledStatus ?? "completed";
+                  if (
+                    status === "completed" &&
+                    acpIsProviderContinuationMessage(context.input.message) &&
+                    (yield* failTurnOnWakeFailure(
+                      context,
+                      () => !context.finalized && !context.interrupted,
+                    ))
+                  )
+                    return;
+                  yield* finalizeTurn(context, status);
                   return;
                 }
                 // Something else still holds the turn; count silence again once it clears.
@@ -12106,6 +12153,14 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
                 ),
                 Effect.map((drained) => drained.length),
               );
+              if (
+                drainedWakeCount > 0 &&
+                (yield* failTurnOnWakeFailure(
+                  context,
+                  () => !context.finalized && !context.interrupted,
+                ))
+              )
+                return;
               // A root woken after foreground idle ends on its next idle report.
               if (drainedWakeCount > 0 && rootForegroundWork !== undefined) {
                 yield* runtimeCallbackPermit.withPermit(

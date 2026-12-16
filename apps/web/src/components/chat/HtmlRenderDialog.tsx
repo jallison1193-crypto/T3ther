@@ -6,7 +6,7 @@ import {
 } from "@t3tools/shared/htmlRender";
 import { T, useGT } from "gt-react";
 import { MinusIcon, PlusIcon, XIcon } from "lucide-react";
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 
 import { observeResize } from "~/lib/observeResize";
 
@@ -20,6 +20,7 @@ export function HtmlRenderDialog(props: {
   readonly threadRef?: ScopedThreadRef | undefined;
   readonly onClose: () => void;
   readonly onAskForChanges?: (() => void) | undefined;
+  readonly notice?: ReactNode;
 }) {
   const gt = useGT();
   const { title } = props.htmlRender;
@@ -74,6 +75,14 @@ export function HtmlRenderDialog(props: {
               </div>
             </div>
           </div>
+          {props.notice ? (
+            <div
+              role="status"
+              className="mt-2 flex min-w-0 items-center justify-center gap-2 text-xs text-white/80"
+            >
+              {props.notice}
+            </div>
+          ) : null}
           <div className="mt-2 flex min-w-0 items-center justify-center gap-3 text-xs text-white/80">
             <span className="truncate">{title}</span>
             <div className="flex shrink-0 items-center gap-1">
