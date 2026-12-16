@@ -1,33 +1,19 @@
-import { parseLibraryOpenKey } from "../htmlLibrary/htmlLibraryPages";
+import { canonicalLibraryPath, parseLibraryOpenKey } from "../htmlLibrary/htmlLibraryPages";
 
-const PROJECT_LIBRARY = /^\/projects\/([^/]+)\/library\/?$/;
 const ABSOLUTE_HTTP = /^https?:\/\/[^/?#\\]*([^?#]*)(\?[^#]*)?/i;
-const AMBIGUOUS_PATH = /%2f|%5c|%2e|\\|[\u0000-\u001f\u007f]|(^|\/)\.{1,2}(\/|$)/i;
+const CONTROL_OR_BACKSLASH = /\\|[\u0000-\u001f\u007f]/;
 
 export interface MarkdownLibraryLinkTrust {
   readonly currentOrigin: string;
 }
 
 function libraryHrefFromRoute(path: string, query: string): string | null {
-  if (AMBIGUOUS_PATH.test(path)) return null;
+  if (CONTROL_OR_BACKSLASH.test(path)) return null;
+  const prefix = canonicalLibraryPath(path);
+  if (prefix === null) return null;
   const params = new URLSearchParams(query);
   const opens = params.getAll("open");
   if (opens.length !== 1 || parseLibraryOpenKey(opens[0]!).kind === "invalid") return null;
-  const project = PROJECT_LIBRARY.exec(path);
-  let prefix: string;
-  if (path === "/library" || path === "/library/") {
-    prefix = "/library";
-  } else if (project) {
-    let key: string;
-    try {
-      key = decodeURIComponent(project[1]!);
-    } catch {
-      return null;
-    }
-    prefix = `/projects/${encodeURIComponent(key)}/library`;
-  } else {
-    return null;
-  }
   return `${prefix}?${new URLSearchParams({ open: opens[0]! }).toString()}`;
 }
 

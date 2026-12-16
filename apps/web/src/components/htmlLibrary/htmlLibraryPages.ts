@@ -152,8 +152,27 @@ export function libraryEntryMatchesTarget(entry: HtmlLibraryEntry, target: Libra
   );
 }
 
-const LIBRARY_ROUTE = /^\/(?:library|projects\/[^/?#\\]+\/library)$/;
-const AMBIGUOUS_SEGMENT = /%2f|%5c|%2e|[\u0000-\u001f\u007f]/i;
+const PROJECT_LIBRARY_PATH = /^\/projects\/([^/?#\\]+)\/library\/?$/;
+const CONTROL_CHARS = /[\u0000-\u001f\u007f]/;
+
+/**
+ * The Library page a path names, rebuilt so only its project key varies. Project keys are
+ * usually repository or folder paths, so the router encodes their slashes as %2F; that is
+ * allowed inside the one segment, while dot segments and control characters are not.
+ */
+export function canonicalLibraryPath(pathname: string): string | null {
+  if (pathname === "/library" || pathname === "/library/") return "/library";
+  const match = PROJECT_LIBRARY_PATH.exec(pathname);
+  if (match === null) return null;
+  let key: string;
+  try {
+    key = decodeURIComponent(match[1]!);
+  } catch {
+    return null;
+  }
+  if (key === "." || key === ".." || CONTROL_CHARS.test(key)) return null;
+  return `/projects/${encodeURIComponent(key)}/library`;
+}
 
 function escapeMarkdownLabel(text: string): string {
   const flat = text.replace(/\s+/g, " ").trim();
@@ -172,8 +191,15 @@ export function libraryEntryLink(input: {
   readonly currentOrigin: string;
   readonly desktop: boolean;
 }): string | null {
-  if (!LIBRARY_ROUTE.test(input.pathname) || AMBIGUOUS_SEGMENT.test(input.pathname)) return null;
-  const relative = libraryUrlWithOpen(input.pathname, "", "", libraryDirectOpenKey(input.entry))
+  // The router may hand back the project key decoded, slashes included.
+  const routed = /^\/projects\/(.+)\/library\/?$/.exec(input.pathname);
+  const pathname = canonicalLibraryPath(
+    routed && routed[1]!.includes("/")
+      ? `/projects/${encodeURIComponent(routed[1]!)}/library`
+      : input.pathname,
+  );
+  if (pathname === null) return null;
+  const relative = libraryUrlWithOpen(pathname, "", "", libraryDirectOpenKey(input.entry))
     .replace(/\(/g, "%28")
     .replace(/\)/g, "%29");
   if (input.desktop) {

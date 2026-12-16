@@ -21,6 +21,12 @@ describe("resolveMarkdownLibraryLink", () => {
     expect(
       resolveMarkdownLibraryLink(`/library?open=${encodeURIComponent(legacy)}`, web),
     ).not.toBeNull();
+    expect(
+      resolveMarkdownLibraryLink(`/projects/github.com%2Facme%2Fapp/library?${open}`, desktop),
+    ).toBe(`/projects/github.com%2Facme%2Fapp/library?${open}`);
+    expect(
+      resolveMarkdownLibraryLink(`http://localhost:3773/projects/a%2fb/library?${open}`, web),
+    ).toBe(`/projects/a%2Fb/library?${open}`);
   });
 
   it("does not trust other origins, hosted apps, credentials or custom schemes", () => {
@@ -54,8 +60,6 @@ describe("resolveMarkdownLibraryLink", () => {
       `/projects/a/b/library?${open}`,
       `/projects//library?${open}`,
       `/projects/%E0%A4%A/library?${open}`,
-      `/projects/a%2Fb/library?${open}`,
-      `/projects/a%5Cb/library?${open}`,
       `/projects/%2e%2e/library?${open}`,
       `/projects/../library?${open}`,
       `/projects/./library?${open}`,
@@ -63,7 +67,6 @@ describe("resolveMarkdownLibraryLink", () => {
       `/./library?${open}`,
       `/projects/a\\b/library?${open}`,
       `http://localhost:3773/x/../library?${open}`,
-      `http://localhost:3773/projects/a%2fb/library?${open}`,
       "",
     ]) {
       expect(resolveMarkdownLibraryLink(href, web), href).toBeNull();

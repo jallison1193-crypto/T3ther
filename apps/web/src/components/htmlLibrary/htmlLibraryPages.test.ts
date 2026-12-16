@@ -307,13 +307,38 @@ it("copies a safe app-relative Markdown link on desktop, never the hosted app", 
   }
 });
 
+it("copies links for project keys that contain slashes, as the router encodes them", () => {
+  const entry = { ...linkEntry, title: "Plan" };
+  for (const pathname of [
+    "/projects/github.com%2Facme%2Fapp/library",
+    "/projects/github.com/acme/app/library",
+  ]) {
+    const link = libraryEntryLink({
+      pathname,
+      entry,
+      currentOrigin: "t3code://app",
+      desktop: true,
+    });
+    expect(link).toMatch(/^\[Plan\]\(\/projects\/github\.com%2Facme%2Fapp\/library\?open=/);
+    const web = libraryEntryLink({
+      pathname,
+      entry,
+      currentOrigin: "https://app.example",
+      desktop: false,
+    });
+    expect(web).toMatch(
+      /^https:\/\/app\.example\/projects\/github\.com%2Facme%2Fapp\/library\?open=/,
+    );
+  }
+});
+
 it("refuses to build a link for a route that is not a Library page", () => {
   const entry = { ...linkEntry, title: "Plan" };
   for (const pathname of [
     "/settings",
     "/library/../settings",
-    "/projects/a/b/library",
-    "/projects/a%2Fb/library",
+    "/projects/../library",
+    "/projects/%2e%2e/library",
     "//evil.test/library",
     "/library?x=1",
   ]) {
