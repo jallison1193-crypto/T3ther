@@ -2133,6 +2133,29 @@ it.effect(
         }).pipe(Effect.provide(withWake));
       }
 
+      // 6. Even when the target project has its own coordinator, the launching coordinator gets the reports
+      {
+        const homeProject = ProjectId.make("project:coordinator-home");
+        const { toolkit, withWake } = yield* runScenario({
+          coordinatorThreadId: otherCallerId,
+          callerCoordinatesProject: homeProject,
+          callerThread: makeShell(coordinatorId, "Coordinator", modelSelection, homeProject),
+        });
+        yield* Effect.gen(function* () {
+          const wake = yield* CompletionWake.CompletionWakeService;
+          const launch = (yield* toolkit
+            .handle("t3_thread_launch", { projectId, title: "Cross Project With Coordinator" })
+            .pipe(Stream.unwrap, Stream.runCollect)).at(-1)?.result;
+          const childId = launchedThreadId(launch);
+          expect(
+            yield* wake.isWakePending({ childThreadId: childId, notifyThreadId: coordinatorId }),
+          ).toBe(true);
+          expect(
+            yield* wake.isWakePending({ childThreadId: childId, notifyThreadId: otherCallerId }),
+          ).toBe(false);
+        }).pipe(Effect.provide(withWake));
+      }
+
       // 4. External MCP client (no caller thread) into a coordinator project tethers by default; without a coordinator, notifyOnFinish:true still requires a calling thread
       {
         const { toolkit, withWake } = yield* runScenario({

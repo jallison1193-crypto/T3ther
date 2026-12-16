@@ -560,22 +560,25 @@ export const layer = McpToolAccess.toLayer(ProjectToolkit, {
           );
         }
         if (Option.isSome(completionWake) && input.notifyOnFinish !== false) {
-          if (projectCoordinatorThreadId !== undefined && thread.delegatedFrom == null) {
+          // A coordinator launching into another project hears about every run itself, a quota
+          // stop included: it is the one waiting on the work, not that project's coordinator.
+          const callerCoordinatesOwnProject =
+            caller !== undefined &&
+            caller.projectId !== thread.projectId &&
+            !isBotProject(rawServerSettings, caller.projectId) &&
+            rawServerSettings.projectSettingsOverrides[caller.projectId]?.coordinatorThreadId ===
+              caller.id;
+          if (
+            projectCoordinatorThreadId !== undefined &&
+            thread.delegatedFrom == null &&
+            !callerCoordinatesOwnProject
+          ) {
             yield* completionWake.value.registerCoordinatorTether({
               childThreadId: thread.id,
               projectId: thread.projectId,
               label: thread.title,
             });
           }
-          // A coordinator launching into a project without one still hears about every run,
-          // a quota stop included, so the work is not left waiting unseen.
-          const callerCoordinatesOwnProject =
-            projectCoordinatorThreadId === undefined &&
-            caller !== undefined &&
-            caller.projectId !== thread.projectId &&
-            !isBotProject(rawServerSettings, caller.projectId) &&
-            rawServerSettings.projectSettingsOverrides[caller.projectId]?.coordinatorThreadId ===
-              caller.id;
           if (callerCoordinatesOwnProject && thread.delegatedFrom == null) {
             yield* completionWake.value.registerCoordinatorTether({
               childThreadId: thread.id,
