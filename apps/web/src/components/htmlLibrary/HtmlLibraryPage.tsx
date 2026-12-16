@@ -105,7 +105,6 @@ import {
   loadLatestLibraryEntry,
   loadLibraryPages,
   loadPinnedLibraryEntries,
-  newerLoadedVersion,
   parseLibraryArtifactKey,
   parseLibraryOpenKey,
   startLibrary,
@@ -826,12 +825,8 @@ function LibraryResults({
                 : null;
   // A version opened by its link or its row; an artifact link already shows the newest.
   const versionEntry = openEntry ?? (latestEntry === null ? selected : null);
-  const loadedNewer =
-    versionEntry === null
-      ? null
-      : newerLoadedVersion([...pinnedEntries, ...pages.entries], versionEntry);
-  const watchedArtifactKey =
-    versionEntry === null || loadedNewer !== null ? null : libraryArtifactKey(versionEntry);
+  // Always the server's answer, never a loaded row: it is what Open latest will open.
+  const watchedArtifactKey = versionEntry === null ? null : libraryArtifactKey(versionEntry);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- an open version asks the server whether the page has a newer one, and the request is cancelled when the preview is closed or changed
   useEffect(() => {
     if (watchedArtifactKey === null) return;
@@ -848,14 +843,13 @@ function LibraryResults({
   }, [watchedArtifactKey, resolveLatest]);
 
   const newerEntry =
-    loadedNewer ??
-    (versionEntry !== null &&
+    versionEntry !== null &&
     newer !== null &&
     newer.key === watchedArtifactKey &&
     newer.result.status === "found" &&
     isNewerVersion(newer.result.entry, versionEntry)
       ? newer.result.entry
-      : null);
+      : null;
   const closeSelected = () => {
     setSelected(null);
     setDirect(null);

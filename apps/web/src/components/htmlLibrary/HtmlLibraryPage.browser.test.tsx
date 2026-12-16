@@ -878,6 +878,35 @@ it("copies a link to the latest version beside the version link", async () => {
   expect(copied.hash).toBe("");
 });
 
+it("trusts the server over a loaded newer row that Open latest could not reach", async () => {
+  using _settings = setup();
+  mocks.read.mockImplementation(async ({ environmentId, input }) => {
+    // The newer row is listed, but the page belongs to another project, so latest finds nothing.
+    const entries = input.latest ? [] : input.pinned ? [] : [newerEntry, linkedEntry];
+    return {
+      _tag: "Success",
+      value: { entries: environmentId === remote ? entries : [], nextCursor: null },
+    };
+  });
+  mocks.asset.mockReturnValue({
+    _tag: "Success",
+    url: "https://build-machine.test/page.html",
+    expiresAt: Number.MAX_SAFE_INTEGER,
+  });
+  const latestCalls = () => mocks.read.mock.calls.filter(([target]) => target.input.latest);
+  await using screen = await render(
+    <SidebarProvider>
+      <HtmlLibraryPage />
+    </SidebarProvider>,
+    { router: "/library" },
+  );
+  await userEvent.click(screen.getByRole("button", { name: /Older report/ }));
+  const older = page.getByRole("dialog", { name: "Expanded Older report preview" });
+  await expect.element(older).toBeVisible();
+  await vi.waitFor(() => expect(latestCalls()).toHaveLength(1));
+  expect(page.getByText("A newer version exists.").elements()).toHaveLength(0);
+});
+
 it("shows the newer-version note on an older version opened from its row", async () => {
   using _settings = setup();
   let listed: (typeof linkedEntry)[] = [newerEntry, linkedEntry];
@@ -908,13 +937,12 @@ it("shows the newer-version note on an older version opened from its row", async
     );
     await userEvent.click(screen.getByRole("button", { name: /Older report/ }));
     await expect.element(older.getByText("A newer version exists.")).toBeVisible();
-    // The list already holds the newer version, so the server is not asked.
-    expect(latestCalls()).toHaveLength(0);
+    expect(latestCalls()).toHaveLength(1);
     await userEvent.click(older.getByRole("button", { name: "Close" }));
     await userEvent.click(screen.getByRole("button", { name: /Newer report/ }));
     const newest = page.getByRole("dialog", { name: "Expanded Newer report preview" });
     await expect.element(newest).toBeVisible();
-    await vi.waitFor(() => expect(latestCalls()).toHaveLength(1));
+    await vi.waitFor(() => expect(latestCalls()).toHaveLength(2));
     expect(page.getByText("A newer version exists.").elements()).toHaveLength(0);
   }
 
