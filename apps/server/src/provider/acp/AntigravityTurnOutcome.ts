@@ -17,6 +17,8 @@ import { antigravityManagedPath, antigravityProfileRoot } from "./AntigravityPro
 const ERROR_STEP_TYPE = 17;
 // CORTEX_STEP_TYPE_PLANNER_RESPONSE: the model answered within this turn.
 const PLANNER_RESPONSE_STEP_TYPE = 15;
+// The "[Message]" step the agent writes when a background task wakes it.
+const WAKE_MESSAGE_STEP_TYPE = 101;
 // CORTEX_STEP_STATUS_DONE.
 const DONE_STEP_STATUS = 3;
 // The harness error text leads the payload; a Go stack trace follows it.
@@ -407,4 +409,49 @@ export const watchAntigravityPromptOutcome = Effect.fn("AntigravityTurnOutcome.w
     startIndex,
   });
   return check;
+});
+
+/**
+ * A wake the agent starts itself has no prompt to check, so a quota error it hits ends in
+ * the log right after the wake message. Only that tail counts, never an older error.
+ */
+export const readAntigravityWakeFailure = Effect.fn("AntigravityTurnOutcome.wake")(function* (
+  profileDirectory: string,
+  sessionId: string,
+) {
+  if (!NATIVE_SESSION_ID.test(sessionId)) return undefined;
+  const segments = [...conversationSegments, `${sessionId}.db`];
+  const file = yield* Effect.tryPromise({
+    try: async () => {
+      const root = await antigravityProfileRoot(profileDirectory);
+      if (root === undefined) return undefined;
+      if ((await antigravityManagedPath(root, conversationSegments, "directory")) === undefined) {
+        return undefined;
+      }
+      return (await antigravityManagedPath(root, segments, "file"))?.path;
+    },
+    catch: sessionLogError,
+  }).pipe(Effect.orElseSucceed(() => undefined));
+  if (file === undefined) return undefined;
+  const tail = yield* readSteps(file, (database) =>
+    database
+      .prepare(
+        `SELECT step_type AS type, substr(step_payload, 1, ?) AS payload
+         FROM steps ORDER BY idx DESC LIMIT 2`,
+      )
+      .all(MAX_ERROR_PAYLOAD_BYTES),
+  ).pipe(Effect.orElseSucceed(() => undefined));
+  const [last, before] = tail ?? [];
+  if (last?.type !== ERROR_STEP_TYPE || before?.type !== WAKE_MESSAGE_STEP_TYPE) return undefined;
+  const failure = turnFailure(
+    "end_turn",
+    {
+      type: ERROR_STEP_TYPE,
+      status: null,
+      payload: last.payload instanceof Uint8Array ? last.payload : null,
+      reachedModel: false,
+    },
+    yield* DateTime.now,
+  );
+  return failure?.failure.class === "usage_limit" ? failure : undefined;
 });

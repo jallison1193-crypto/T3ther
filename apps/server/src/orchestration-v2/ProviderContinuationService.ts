@@ -4,6 +4,7 @@ import {
   type OrchestrationV2ThreadProjection,
   type ThreadId,
 } from "@t3tools/contracts";
+import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
@@ -153,6 +154,25 @@ export const layer = Layer.effectDiscard(
               delegatedCompletionRetryKey(request, request.delegatedCompletion),
             );
           }
+          if (request.clearIfCurrent !== undefined) {
+            yield* request.clearIfCurrent();
+          } else if (request.dispatchIfCurrent !== undefined) {
+            yield* request.dispatchIfCurrent(Effect.void);
+          }
+          return;
+        }
+        // A run that ended on a provider usage limit waits for its reset or the user; a wake would only hit the same limit.
+        const recovery = projection.thread.limitRecovery;
+        if (
+          request.delegatedCompletion === undefined &&
+          recovery != null &&
+          Date.parse(recovery.resetAt) > (yield* Clock.currentTimeMillis) &&
+          projection.runs.findLast((run) => run.status !== "queued")?.id === recovery.runId
+        ) {
+          yield* Effect.logInfo("orchestration-v2.provider-continuation.usage-limited", {
+            threadId: request.threadId,
+            providerThreadId: request.providerThreadId,
+          });
           if (request.clearIfCurrent !== undefined) {
             yield* request.clearIfCurrent();
           } else if (request.dispatchIfCurrent !== undefined) {

@@ -567,10 +567,28 @@ export const layer = McpToolAccess.toLayer(ProjectToolkit, {
               label: thread.title,
             });
           }
+          // A coordinator launching into a project without one still hears about every run,
+          // a quota stop included, so the work is not left waiting unseen.
+          const callerCoordinatesOwnProject =
+            projectCoordinatorThreadId === undefined &&
+            caller !== undefined &&
+            caller.projectId !== thread.projectId &&
+            !isBotProject(rawServerSettings, caller.projectId) &&
+            rawServerSettings.projectSettingsOverrides[caller.projectId]?.coordinatorThreadId ===
+              caller.id;
+          if (callerCoordinatesOwnProject && thread.delegatedFrom == null) {
+            yield* completionWake.value.registerCoordinatorTether({
+              childThreadId: thread.id,
+              projectId: thread.projectId,
+              label: thread.title,
+              notifyThreadId: caller.id,
+            });
+          }
           if (
             input.notifyOnFinish === true &&
             caller !== undefined &&
-            caller.id !== projectCoordinatorThreadId
+            caller.id !== projectCoordinatorThreadId &&
+            !(callerCoordinatesOwnProject && thread.delegatedFrom == null)
           ) {
             yield* completionWake.value.registerWake({
               childThreadId: thread.id,

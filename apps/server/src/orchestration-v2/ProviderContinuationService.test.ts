@@ -12,6 +12,7 @@ import {
   type OrchestrationV2Notification,
 } from "@t3tools/contracts";
 import * as Clock from "effect/Clock";
+import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
@@ -549,6 +550,35 @@ describe("ProviderContinuationService", () => {
         Effect.provide(
           layerTest({ dispatched, getThreadRecords: () => Effect.succeed(projection) }),
         ),
+        Effect.scoped,
+      );
+    });
+  });
+
+  it.effect("holds a background wake while the thread waits on a provider usage limit", () => {
+    return Effect.gen(function* () {
+      const dispatched = yield* Queue.unbounded<unknown>();
+      const limitedRunId = RunId.make("run-provider-continuation-limited");
+      const cleared = yield* Ref.make(false);
+      const resetAt = DateTime.formatIso(DateTime.addDuration(yield* DateTime.now, "1 hour"));
+      const limited = {
+        thread: {
+          archivedAt: null,
+          deletedAt: null,
+          limitRecovery: { runId: limitedRunId, resetAt, autoResume: true, snooze: true },
+        },
+        runs: [{ id: limitedRunId, ordinal: 1, status: "failed" }],
+        messages: [],
+      } as unknown as OrchestrationV2ThreadProjection;
+      yield* Effect.gen(function* () {
+        const requests = yield* ProviderContinuationRequests.ProviderContinuationRequests;
+        yield* requests.offer({ ...request(), clearIfCurrent: () => Ref.set(cleared, true) });
+        yield* Effect.yieldNow;
+        yield* Effect.yieldNow;
+        assert.isTrue(Option.isNone(yield* Queue.poll(dispatched)));
+        assert.isTrue(yield* Ref.get(cleared));
+      }).pipe(
+        Effect.provide(layerTest({ dispatched, getThreadRecords: () => Effect.succeed(limited) })),
         Effect.scoped,
       );
     });

@@ -474,6 +474,13 @@ export interface AcpAdapterV2Flavor {
     sessionId: string,
     turnStart?: AcpPromptOutcomeCheck,
   ) => Effect.Effect<AcpPromptOutcomeCheck>;
+  /**
+   * A provider wake has no prompt to check. After one drains, a failure the agent hit while
+   * woken, such as a usage limit, fails the turn instead of letting it end `completed`.
+   */
+  readonly watchWakeOutcome?: (
+    sessionId: string,
+  ) => Effect.Effect<AcpPromptOutcomeFailure | undefined>;
   readonly requiresSignIn?: (cause: unknown) => boolean;
   /**
    * Runs before attachment paths, T3 instructions and native slash-command detection,
@@ -11608,6 +11615,24 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
                 ),
                 Effect.map((drained) => drained.length),
               );
+              const wakeFailure =
+                drainedWakeCount === 0 || flavor.watchWakeOutcome === undefined
+                  ? undefined
+                  : yield* flavor.watchWakeOutcome(requestedSessionId);
+              if (wakeFailure !== undefined) {
+                yield* runtimeCallbackPermit.withPermit(
+                  Effect.gen(function* () {
+                    if (context.finalized || context.interrupted) return;
+                    yield* requireRuntimeRestart;
+                    yield* terminalizeOpenForegroundTools(context, "failed");
+                    yield* finalizeTurn(context, "failed", wakeFailure.failure, {
+                      childTurnsContinue: hasSurvivingBackgroundWork(context),
+                      threadDisposition: wakeFailure.threadDisposition,
+                    });
+                  }),
+                );
+                return;
+              }
               // A root woken after foreground idle ends on its next idle report.
               if (drainedWakeCount > 0 && rootForegroundWork !== undefined) {
                 yield* runtimeCallbackPermit.withPermit(

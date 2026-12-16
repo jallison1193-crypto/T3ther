@@ -19,6 +19,7 @@ import {
   type OrchestrationV2Run,
   type OrchestrationV2RunStatus,
   type OrchestrationV2ThreadProjection,
+  type OrchestrationV2TurnItem,
 } from "@t3tools/contracts";
 import { assert, describe, it } from "@effect/vitest";
 import * as DateTime from "effect/DateTime";
@@ -163,6 +164,7 @@ type ThreadRecordEntry = {
   readonly thread: OrchestrationV2AppThread;
   readonly runs: ReadonlyArray<OrchestrationV2Run>;
   readonly messages?: ReadonlyArray<OrchestrationV2ConversationMessage>;
+  readonly turnItems?: ReadonlyArray<OrchestrationV2TurnItem>;
 };
 
 type SentMessage = Parameters<ThreadManagementService["Service"]["sendToThread"]>[0];
@@ -234,7 +236,7 @@ function makeHarness(options?: {
               runtimeRequests: [],
               messages: found.messages ?? [],
               plans: [],
-              turnItems: [],
+              turnItems: found.turnItems ?? [],
               checkpointScopes: [],
               checkpoints: [],
               contextHandoffs: [],
@@ -307,6 +309,73 @@ function makeHarness(options?: {
 }
 
 describe("CompletionWakeService", () => {
+  it.effect("reports every run of a thread another project's coordinator launched", () =>
+    Effect.gen(function* () {
+      const coordinatorId = ThreadId.make("thread:launching-coordinator");
+      const workerId = ThreadId.make("thread:cross-project-worker");
+      const otherProject = ProjectId.make("project:coordinator-home");
+      const resetAt = "2026-11-23T03:17:13.000Z";
+      const failedRun = makeRun(RunId.make("run:limited"), workerId, "failed", 1, {
+        providerInstanceId: ProviderInstanceId.make("antigravity"),
+      });
+      const limitItem = {
+        type: "error",
+        id: "item:limited",
+        runId: failedRun.id,
+        nodeId: null,
+        status: "failed",
+        ordinal: 1,
+        updatedAt: NOW,
+        failure: {
+          class: "usage_limit",
+          message: "You have reached your Antigravity quota for this period.",
+          code: "QUOTA_EXHAUSTED",
+          retryable: true,
+          resetAt,
+        },
+      } as unknown as OrchestrationV2TurnItem;
+      const harness = yield* makeHarness({ coordinatorByProject: {} });
+      harness.records.set(coordinatorId, {
+        thread: makeThread(coordinatorId, { projectId: otherProject }),
+        runs: [],
+      });
+      harness.records.set(workerId, {
+        thread: makeThread(workerId, { snoozedUntil: DateTime.makeUnsafe(resetAt) }),
+        runs: [failedRun],
+        turnItems: [limitItem],
+      });
+
+      const link = { childThreadId: workerId, notifyThreadId: coordinatorId };
+
+      yield* Effect.gen(function* () {
+        const wake = yield* CompletionWakeService.CompletionWakeService;
+        yield* wake.registerCoordinatorTether({
+          childThreadId: workerId,
+          projectId: PROJECT_ID,
+          notifyThreadId: coordinatorId,
+        });
+        yield* wake.handle(makeRunUpdatedEvent(workerId, failedRun, 1));
+        yield* wake.isWakePending(link);
+        assert.lengthOf(harness.sent, 1);
+        assert.strictEqual(harness.sent[0]?.threadId, coordinatorId);
+        const text = harness.sent[0]?.text ?? "";
+        assert.include(text, "antigravity");
+        assert.include(text, resetAt);
+        assert.include(text, 'status "failed"');
+
+        const second = makeRun(RunId.make("run:second"), workerId, "completed", 2);
+        harness.records.set(workerId, {
+          thread: makeThread(workerId, { snoozedUntil: DateTime.makeUnsafe(resetAt) }),
+          runs: [failedRun, second],
+          turnItems: [limitItem],
+        });
+        yield* wake.handle(makeRunUpdatedEvent(workerId, second, 2));
+        yield* wake.isWakePending(link);
+        assert.lengthOf(harness.sent, 2, "a tether keeps reporting after the first run");
+      }).pipe(Effect.provide(harness.layer));
+    }),
+  );
+
   it.effect("reports each run while a follow-up is queued", () =>
     Effect.gen(function* () {
       const coordinatorId = ThreadId.make("thread:coordinator");

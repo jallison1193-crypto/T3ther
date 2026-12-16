@@ -74,6 +74,8 @@ const clientLaunchHarness = (input: {
   readonly overrideModel?: ModelSelection;
   readonly overrideScripts?: readonly ProjectScript[];
   readonly coordinatorThreadId?: ThreadId;
+  /** The caller coordinates this other project, which is not the launch target. */
+  readonly callerCoordinatesProject?: ProjectId;
   readonly launched: Array<ThreadLaunch.ThreadLaunchInput>;
   readonly workspaceRoot?: string;
   readonly checkWorktreeBase?: ThreadLaunch.ThreadLaunchService["Service"]["checkWorktreeBase"];
@@ -108,11 +110,20 @@ const clientLaunchHarness = (input: {
       ...(input.defaultThreadEnvMode === undefined
         ? {}
         : { defaultThreadEnvMode: input.defaultThreadEnvMode }),
-      ...(input.overrideModel === undefined && input.coordinatorThreadId === undefined
+      ...(input.overrideModel === undefined &&
+      input.coordinatorThreadId === undefined &&
+      input.callerCoordinatesProject === undefined
         ? {}
         : {
             ...(input.overrideModel === undefined ? {} : { projectSettingsFolded: true }),
             projectSettingsOverrides: {
+              ...(input.callerCoordinatesProject === undefined || input.callerThread === undefined
+                ? {}
+                : {
+                    [input.callerCoordinatesProject]: {
+                      coordinatorThreadId: input.callerThread.id,
+                    },
+                  }),
               [projectId]: {
                 ...(input.overrideModel === undefined
                   ? {}
@@ -1798,6 +1809,7 @@ it.effect(
 
       const runScenario = Effect.fn("test.launchTetherScenario")(function* (options: {
         readonly coordinatorThreadId?: ThreadId;
+        readonly callerCoordinatesProject?: ProjectId;
         readonly callerThread?: OrchestrationV2ThreadShell;
       }) {
         const launched: Array<ThreadLaunch.ThreadLaunchInput> = [];
@@ -1810,6 +1822,9 @@ it.effect(
             ? {}
             : { coordinatorThreadId: options.coordinatorThreadId }),
           ...(options.callerThread === undefined ? {} : { callerThread: options.callerThread }),
+          ...(options.callerCoordinatesProject === undefined
+            ? {}
+            : { callerCoordinatesProject: options.callerCoordinatesProject }),
         });
 
         const wakeDeps = Layer.mergeAll(
@@ -2081,6 +2096,40 @@ it.effect(
             { threadId: coordinatorId, senderThreadId: childId },
             { threadId: otherCallerId, senderThreadId: childId },
           ]);
+        }).pipe(Effect.provide(withWake));
+      }
+
+      // 5. A coordinator launching into another project with no coordinator is told about every run
+      {
+        const homeProject = ProjectId.make("project:coordinator-home");
+        const { toolkit, withWake } = yield* runScenario({
+          callerCoordinatesProject: homeProject,
+          callerThread: makeShell(coordinatorId, "Coordinator", modelSelection, homeProject),
+        });
+        yield* Effect.gen(function* () {
+          const wake = yield* CompletionWake.CompletionWakeService;
+          const defaultLaunch = (yield* toolkit
+            .handle("t3_thread_launch", { projectId, title: "Cross Project" })
+            .pipe(Stream.unwrap, Stream.runCollect)).at(-1)?.result;
+          const optOutLaunch = (yield* toolkit
+            .handle("t3_thread_launch", {
+              projectId,
+              title: "Cross Project Opt Out",
+              notifyOnFinish: false,
+            })
+            .pipe(Stream.unwrap, Stream.runCollect)).at(-1)?.result;
+          expect(
+            yield* wake.isWakePending({
+              childThreadId: launchedThreadId(defaultLaunch),
+              notifyThreadId: coordinatorId,
+            }),
+          ).toBe(true);
+          expect(
+            yield* wake.isWakePending({
+              childThreadId: launchedThreadId(optOutLaunch),
+              notifyThreadId: coordinatorId,
+            }),
+          ).toBe(false);
         }).pipe(Effect.provide(withWake));
       }
 

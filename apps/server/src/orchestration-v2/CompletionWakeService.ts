@@ -17,6 +17,7 @@ import {
   type ThreadTetherStatus,
 } from "@t3tools/contracts";
 import * as KeyedLock from "@t3tools/shared/KeyedLock";
+import { latestRootProviderFailure } from "@t3tools/shared/orchestrationV2ThreadError";
 import { formatThreadLink } from "@t3tools/shared/threadLinks";
 import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";
@@ -54,6 +55,8 @@ interface RegisterCoordinatorTetherInput {
   readonly childThreadId: ThreadId;
   readonly projectId?: ProjectId | undefined;
   readonly label?: string | undefined;
+  /** Reports here instead of the child's project coordinator, for a thread launched into another project. */
+  readonly notifyThreadId?: ThreadId | undefined;
   readonly deliverIfTerminal?: boolean | undefined;
   readonly reattach?: boolean | undefined;
 }
@@ -73,6 +76,7 @@ const CoordinatorTether = Schema.Struct({
   childThreadId: ThreadId,
   projectId: Schema.optional(ProjectId),
   label: Schema.optional(Schema.String),
+  notifyThreadId: Schema.optional(ThreadId),
   deliveredRunIds: Schema.optional(Schema.Array(RunId)),
 });
 type CoordinatorTether = typeof CoordinatorTether.Type;
@@ -193,6 +197,7 @@ const formatWakeText = (input: {
   readonly childTitle?: string | undefined;
   readonly outcome: OrchestrationV2RunStatus;
   readonly startedBy?: string | undefined;
+  readonly limitNote?: string | undefined;
 }) => {
   const labelText = input.childTitle?.trim() || input.label?.trim() || "";
   const subject =
@@ -206,10 +211,11 @@ const formatWakeText = (input: {
         : `Thread ${input.childThreadId}`;
   const summary = `${subject} finished with status "${input.outcome}".`;
   const inspect = `Inspect its result with t3_thread_read (threadId: "${input.childThreadId}") if needed.`;
+  const limit = input.limitNote === undefined ? "" : `\n${input.limitNote}`;
   if (input.startedBy === undefined) {
-    return `${summary} ${inspect}`;
+    return `${summary}${limit} ${inspect}`;
   }
-  return `${summary}\nStarted by: ${input.startedBy}.\n${inspect}`;
+  return `${summary}${limit}\nStarted by: ${input.startedBy}.\n${inspect}`;
 };
 
 const make = Effect.gen(function* () {
@@ -377,6 +383,7 @@ const make = Effect.gen(function* () {
     readonly outcome: OrchestrationV2RunStatus;
     readonly runId: RunId;
     readonly startedBy?: string | undefined;
+    readonly limitNote?: string | undefined;
     readonly coordinator?: boolean | undefined;
   }) {
     const suffix = `${input.childThreadId}:${input.notifyThreadId}:${input.runId}`;
@@ -398,6 +405,7 @@ const make = Effect.gen(function* () {
           childTitle: input.childTitle,
           outcome: input.outcome,
           startedBy: input.startedBy,
+          limitNote: input.limitNote,
         }),
         attachments: [],
         mode: "queue",
@@ -419,6 +427,25 @@ const make = Effect.gen(function* () {
           }).pipe(Effect.as(false)),
         ),
       );
+  });
+
+  // A coordinator that sees only "failed" cannot tell a spent quota from a real failure.
+  const describeUsageLimit = Effect.fnUntraced(function* (
+    childThread: OrchestrationV2AppThread | null,
+    run: OrchestrationV2Run,
+  ) {
+    if (run.status !== "failed") return undefined;
+    const records = yield* threads
+      .getThreadRecords(run.threadId, ["turnItems"], {
+        turnItemTypes: ["error"],
+        turnItemRunIds: [run.id],
+      })
+      .pipe(Effect.catchCause(() => Effect.undefined));
+    const failure = latestRootProviderFailure(run, records?.turnItems ?? []);
+    if (failure?.class !== "usage_limit") return undefined;
+    const reset = failure.resetAt == null ? "reset time unknown" : `resets at ${failure.resetAt}`;
+    const branch = childThread?.branch == null ? "" : ` Branch: ${childThread.branch}.`;
+    return `Usage limit: provider ${run.providerInstanceId} is out of quota (${reset}).${branch}`;
   });
 
   // Untraced per-event delivery helper inside handle/registerWake spans.
@@ -461,6 +488,10 @@ const make = Effect.gen(function* () {
         run: input.run,
         childMessages: input.childMessages,
       }),
+      limitNote:
+        input.run === undefined
+          ? undefined
+          : yield* describeUsageLimit(input.childThread, input.run),
     });
   });
 
@@ -478,10 +509,12 @@ const make = Effect.gen(function* () {
     const projectId = input.childThread?.projectId ?? input.tether.projectId;
     const settings = yield* serverSettings.getSettings.pipe(Effect.option);
     if (Option.isNone(settings)) return false;
+    const explicitNotify = input.tether.notifyThreadId;
     const coordinatorId =
-      projectId === undefined
+      explicitNotify ??
+      (projectId === undefined
         ? undefined
-        : settings.value.projectSettingsOverrides[projectId]?.coordinatorThreadId;
+        : settings.value.projectSettingsOverrides[projectId]?.coordinatorThreadId);
     if (coordinatorId === input.tether.childThreadId) {
       return coordinatorTethers.delete(input.tether.childThreadId);
     }
@@ -505,7 +538,9 @@ const make = Effect.gen(function* () {
     if (
       notify === undefined ||
       notify.thread.deletedAt !== null ||
-      (projectId !== undefined && notify.thread.projectId !== projectId)
+      (explicitNotify === undefined &&
+        projectId !== undefined &&
+        notify.thread.projectId !== projectId)
     ) {
       return recordRun();
     }
@@ -532,6 +567,7 @@ const make = Effect.gen(function* () {
         childMessages,
         coordinatorThreadId: coordinatorId,
       }),
+      limitNote: yield* describeUsageLimit(input.childThread, input.run),
     });
     if (!sent) return false;
 
@@ -637,11 +673,13 @@ const make = Effect.gen(function* () {
           -MAX_DELIVERED_RUNS_PER_TETHER,
         );
     const label = input.label ?? existing?.label;
+    const notifyThreadId = input.notifyThreadId ?? existing?.notifyThreadId;
     const tether: CoordinatorTether = {
       kind: "coordinator",
       childThreadId: input.childThreadId,
       ...(projectId === undefined ? {} : { projectId }),
       ...(label === undefined ? {} : { label }),
+      ...(notifyThreadId === undefined ? {} : { notifyThreadId }),
       ...(deliveredRunIds.length === 0 ? {} : { deliveredRunIds }),
     };
     if (input.reattach) coordinatorUntethers.delete(input.childThreadId);
@@ -718,6 +756,9 @@ const make = Effect.gen(function* () {
         if (tether === undefined || input.childThreadId === input.notifyThreadId) {
           return false;
         }
+        if (tether.notifyThreadId !== undefined) {
+          return tether.notifyThreadId === input.notifyThreadId;
+        }
         const child = yield* threads
           .getThreadRecords(input.childThreadId, [])
           .pipe(Effect.catchCause(() => Effect.undefined));
@@ -744,7 +785,12 @@ const make = Effect.gen(function* () {
           changed = true;
         }
         const tether = coordinatorTethers.get(input.childThreadId);
-        if (tether !== undefined) {
+        if (tether?.notifyThreadId !== undefined) {
+          if (tether.notifyThreadId === input.notifyThreadId) {
+            coordinatorTethers.delete(input.childThreadId);
+            changed = true;
+          }
+        } else if (tether !== undefined) {
           const child = yield* threads
             .getThreadRecords(input.childThreadId, [])
             .pipe(Effect.catchCause(() => Effect.undefined));
