@@ -362,6 +362,7 @@ describe("CompletionWakeService", () => {
         assert.include(text, "antigravity");
         assert.include(text, resetAt);
         assert.include(text, 'status "failed"');
+        assert.match(text, /\nInspect its result/);
 
         const second = makeRun(RunId.make("run:second"), workerId, "completed", 2);
         harness.records.set(workerId, {
@@ -372,6 +373,154 @@ describe("CompletionWakeService", () => {
         yield* wake.handle(makeRunUpdatedEvent(workerId, second, 2));
         yield* wake.isWakePending(link);
         assert.lengthOf(harness.sent, 2, "a tether keeps reporting after the first run");
+      }).pipe(Effect.provide(harness.layer));
+    }),
+  );
+
+  const seedCrossProject = Effect.fn(function* () {
+    const launcher = ThreadId.make("thread:launching-coordinator");
+    const replacement = ThreadId.make("thread:next-launching-coordinator");
+    const targetCoordinator = ThreadId.make("thread:target-coordinator");
+    const worker = ThreadId.make("thread:cross-project-worker");
+    const home = ProjectId.make("project:coordinator-home");
+    const harness = yield* makeHarness({
+      coordinatorByProject: { [home]: launcher, [PROJECT_ID]: targetCoordinator },
+    });
+    for (const id of [launcher, replacement]) {
+      harness.records.set(id, { thread: makeThread(id, { projectId: home }), runs: [] });
+    }
+    harness.records.set(targetCoordinator, { thread: makeThread(targetCoordinator), runs: [] });
+    harness.records.set(worker, { thread: makeThread(worker), runs: [] });
+    const register = Effect.gen(function* () {
+      const wake = yield* CompletionWakeService.CompletionWakeService;
+      yield* wake.registerCoordinatorTether({
+        childThreadId: worker,
+        projectId: PROJECT_ID,
+        notifyThreadId: launcher,
+        notifyProjectId: home,
+      });
+    });
+    /** Finishes a new run of the worker and waits for any report about it. */
+    const finishRun = Effect.fn(function* (ordinal: number) {
+      const wake = yield* CompletionWakeService.CompletionWakeService;
+      const run = makeRun(RunId.make(`run:cross-${ordinal}`), worker, "completed", ordinal);
+      const entry = harness.records.get(worker)!;
+      harness.records.set(worker, { ...entry, runs: [...entry.runs, run] });
+      yield* wake.handle(makeRunUpdatedEvent(worker, run, ordinal));
+      yield* wake.isWakePending({ childThreadId: worker, notifyThreadId: launcher });
+    });
+    return { harness, launcher, replacement, targetCoordinator, worker, home, register, finishRun };
+  });
+
+  it.effect("lets the launching coordinator see and detach a cross-project tether", () =>
+    Effect.gen(function* () {
+      const { harness, launcher, targetCoordinator, worker, register, finishRun } =
+        yield* seedCrossProject();
+
+      yield* Effect.gen(function* () {
+        const wake = yield* CompletionWakeService.CompletionWakeService;
+        yield* register;
+        assert.deepStrictEqual(
+          yield* wake.getTetherStatus({ childThreadId: worker, notifyThreadId: targetCoordinator }),
+          { tethered: false, reportsToThreadId: launcher },
+        );
+        assert.deepStrictEqual(
+          yield* wake.setCoordinatorWake({
+            childThreadId: worker,
+            notifyThreadId: launcher,
+            tethered: false,
+          }),
+          { tethered: false },
+        );
+        yield* finishRun(1);
+        assert.lengthOf(harness.sent, 0);
+      }).pipe(Effect.provide(harness.layer));
+    }),
+  );
+
+  it.effect("lets the thread's own coordinator take over a cross-project tether", () =>
+    Effect.gen(function* () {
+      const { harness, targetCoordinator, worker, register, finishRun } = yield* seedCrossProject();
+
+      yield* Effect.gen(function* () {
+        const wake = yield* CompletionWakeService.CompletionWakeService;
+        yield* register;
+        assert.deepStrictEqual(
+          yield* wake.setCoordinatorWake({
+            childThreadId: worker,
+            notifyThreadId: targetCoordinator,
+            tethered: true,
+          }),
+          { tethered: true },
+        );
+        yield* finishRun(1);
+        assert.deepStrictEqual(
+          harness.sent.map((sent) => sent.threadId),
+          [targetCoordinator],
+        );
+      }).pipe(Effect.provide(harness.layer));
+    }),
+  );
+
+  it.effect("follows the launching project's current coordinator", () =>
+    Effect.gen(function* () {
+      const { harness, launcher, replacement, home, register, finishRun } =
+        yield* seedCrossProject();
+
+      yield* Effect.gen(function* () {
+        const wake = yield* CompletionWakeService.CompletionWakeService;
+        yield* register;
+        delete harness.coordinatorByProject[home];
+        // With no coordinator, the launching thread itself still hears back.
+        yield* finishRun(1);
+        harness.coordinatorByProject[home] = replacement;
+        yield* finishRun(2);
+        harness.records.set(launcher, {
+          thread: makeThread(launcher, { projectId: home, deletedAt: NOW }),
+          runs: [],
+        });
+        yield* wake.handle(makeThreadDeletedEvent(launcher, 3));
+        yield* finishRun(3);
+        assert.deepStrictEqual(
+          harness.sent.map((sent) => sent.threadId),
+          [launcher, replacement, replacement],
+        );
+      }).pipe(Effect.provide(harness.layer));
+    }),
+  );
+
+  it.effect("drops a cross-project tether once the thread it reports to is deleted", () =>
+    Effect.gen(function* () {
+      const { harness, launcher, worker, home, register } = yield* seedCrossProject();
+
+      yield* Effect.gen(function* () {
+        const wake = yield* CompletionWakeService.CompletionWakeService;
+        yield* register;
+        delete harness.coordinatorByProject[home];
+        yield* wake.handle(makeThreadDeletedEvent(launcher, 1));
+        // Were the tether still stored, a replacement coordinator would see it.
+        harness.coordinatorByProject[home] = launcher;
+        assert.isFalse(
+          yield* wake.isWakePending({ childThreadId: worker, notifyThreadId: launcher }),
+        );
+      }).pipe(Effect.provide(harness.layer));
+    }),
+  );
+
+  it.effect("reports no pending wake for a deleted cross-project thread", () =>
+    Effect.gen(function* () {
+      const { harness, launcher, worker, register } = yield* seedCrossProject();
+
+      yield* Effect.gen(function* () {
+        const wake = yield* CompletionWakeService.CompletionWakeService;
+        yield* register;
+        const link = { childThreadId: worker, notifyThreadId: launcher };
+        assert.isTrue(yield* wake.isWakePending(link));
+        harness.records.set(worker, {
+          thread: makeThread(worker, { deletedAt: NOW }),
+          runs: [],
+        });
+        assert.isFalse(yield* wake.isWakePending(link));
       }).pipe(Effect.provide(harness.layer));
     }),
   );

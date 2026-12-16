@@ -36,6 +36,7 @@ const parentRunId = RunId.make("run-provider-continuation-parent");
 const delegatedMessageId = MessageId.make("message-provider-continuation-delegated");
 const projection = {
   thread: { archivedAt: null, deletedAt: null },
+  runs: [],
   messages: [],
 } as unknown as OrchestrationV2ThreadProjection;
 
@@ -583,6 +584,76 @@ describe("ProviderContinuationService", () => {
       );
     });
   });
+
+  // Default settings never arm limitRecovery, so the failed run itself has to hold the wake.
+  const limitedRun = RunId.make("run-provider-continuation-unarmed");
+  const limitedProjection = (resetAt: string | null) =>
+    ({
+      thread: { archivedAt: null, deletedAt: null, limitRecovery: null },
+      runs: [{ id: limitedRun, threadId, ordinal: 1, status: "failed", rootNodeId: "root" }],
+      turnItems: [
+        {
+          type: "error",
+          status: "failed",
+          runId: limitedRun,
+          nodeId: "root",
+          failure: { class: "usage_limit", message: "Out of quota.", resetAt },
+          ordinal: 1,
+          updatedAt: DateTime.makeUnsafe(0),
+        },
+      ],
+      messages: [],
+    }) as unknown as OrchestrationV2ThreadProjection;
+
+  it.effect.each([
+    ["before its reset", "1970-01-01T01:00:00.000Z"],
+    ["with no known reset", null],
+  ] as const)("holds a background wake %s with no limit recovery armed", ([, resetAt]) =>
+    Effect.gen(function* () {
+      const dispatched = yield* Queue.unbounded<unknown>();
+      const cleared = yield* Deferred.make<void>();
+      yield* Effect.gen(function* () {
+        const requests = yield* ProviderContinuationRequests.ProviderContinuationRequests;
+        yield* requests.offer({
+          ...request(),
+          clearIfCurrent: () => Deferred.succeed(cleared, undefined),
+        });
+        yield* Effect.yieldNow;
+        yield* Effect.yieldNow;
+        assert.isTrue(Option.isNone(yield* Queue.poll(dispatched)));
+        yield* Deferred.await(cleared);
+      }).pipe(
+        Effect.provide(
+          layerTest({
+            dispatched,
+            getThreadRecords: () => Effect.succeed(limitedProjection(resetAt)),
+          }),
+        ),
+        Effect.scoped,
+      );
+    }),
+  );
+
+  it.effect("delivers a background wake once the usage limit has reset", () =>
+    Effect.gen(function* () {
+      const dispatched = yield* Queue.unbounded<unknown>();
+      yield* TestClock.adjust("2 hours");
+      yield* Effect.gen(function* () {
+        const requests = yield* ProviderContinuationRequests.ProviderContinuationRequests;
+        yield* requests.offer(request());
+        const command = (yield* Queue.take(dispatched)) as { readonly type: string };
+        assert.equal(command.type, "message.dispatch");
+      }).pipe(
+        Effect.provide(
+          layerTest({
+            dispatched,
+            getThreadRecords: () => Effect.succeed(limitedProjection("1970-01-01T01:00:00.000Z")),
+          }),
+        ),
+        Effect.scoped,
+      );
+    }),
+  );
 
   it.effect("drops a request invalidated while projection is blocked", () => {
     return Effect.gen(function* () {

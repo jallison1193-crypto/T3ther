@@ -16,6 +16,8 @@ export type ThreadTetherSetInput = typeof ThreadTetherSetInput.Type;
 
 export const ThreadTetherStatus = Schema.Struct({
   tethered: Schema.Boolean,
+  /** Set when not tethered to the asked thread because another one receives the reports. */
+  reportsToThreadId: Schema.optional(ThreadId),
 });
 export type ThreadTetherStatus = typeof ThreadTetherStatus.Type;
 

@@ -14,6 +14,10 @@ import * as Stream from "effect/Stream";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import * as ProviderContinuationRequests from "@t3tools/provider-core/server/ProviderContinuationRequests";
 import * as KeyedLock from "@t3tools/shared/KeyedLock";
+import {
+  latestExecutedRun,
+  latestRootProviderFailure,
+} from "@t3tools/shared/orchestrationV2ThreadError";
 import type * as Orchestrator from "./Orchestrator.ts";
 import * as ThreadManagementService from "./ThreadManagementService.ts";
 import { isUndeliveredMailboxSteer } from "./NotificationMailbox.ts";
@@ -132,6 +136,26 @@ export const layer = Layer.effectDiscard(
       },
     );
 
+    // Read from the failed run itself: limitRecovery is only armed with auto-resume or snooze on, and up to a sweep late.
+    const isWaitingOnUsageLimit = Effect.fn("ProviderContinuationService.isWaitingOnUsageLimit")(
+      function* (projection: Pick<OrchestrationV2ThreadProjection, "thread" | "runs">) {
+        const run = latestExecutedRun(projection.runs);
+        if (run?.status !== "failed") return false;
+        const now = yield* Clock.currentTimeMillis;
+        const recovery = projection.thread.limitRecovery;
+        if (recovery?.runId === run.id && Date.parse(recovery.resetAt) > now) return true;
+        const { turnItems } = yield* threads.getThreadRecords(run.threadId, ["turnItems"], {
+          turnItemTypes: ["error"],
+          turnItemRunIds: [run.id],
+        });
+        const failure = latestRootProviderFailure(run, turnItems);
+        return (
+          failure?.class === "usage_limit" &&
+          (failure.resetAt == null || Date.parse(failure.resetAt) > now)
+        );
+      },
+    );
+
     const dispatchContinuation = Effect.fn("ProviderContinuationService.dispatchContinuation")(
       function* (request: ProviderContinuationRequests.ProviderContinuationRequest) {
         const projection = yield* threads.getThreadRecords(
@@ -162,12 +186,9 @@ export const layer = Layer.effectDiscard(
           return;
         }
         // A run that ended on a provider usage limit waits for its reset or the user; a wake would only hit the same limit.
-        const recovery = projection.thread.limitRecovery;
         if (
           request.delegatedCompletion === undefined &&
-          recovery != null &&
-          Date.parse(recovery.resetAt) > (yield* Clock.currentTimeMillis) &&
-          projection.runs.findLast((run) => run.status !== "queued")?.id === recovery.runId
+          (yield* isWaitingOnUsageLimit(projection))
         ) {
           yield* Effect.logInfo("orchestration-v2.provider-continuation.usage-limited", {
             threadId: request.threadId,

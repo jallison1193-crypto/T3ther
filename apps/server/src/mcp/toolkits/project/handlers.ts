@@ -585,6 +585,7 @@ export const layer = McpToolAccess.toLayer(ProjectToolkit, {
               projectId: thread.projectId,
               label: thread.title,
               notifyThreadId: caller.id,
+              notifyProjectId: caller.projectId,
             });
           }
           if (
