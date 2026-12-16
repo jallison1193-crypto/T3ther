@@ -54,6 +54,7 @@ export const RPC_REQUIRED_SCOPES = {
   [ORCHESTRATION_V2_WS_METHODS.searchThreads]: AuthOrchestrationReadScope,
   [ORCHESTRATION_V2_WS_METHODS.listHtmlLibrary]: AuthOrchestrationReadScope,
   [ORCHESTRATION_V2_WS_METHODS.getHtmlLibraryHistory]: AuthOrchestrationReadScope,
+  [ORCHESTRATION_V2_WS_METHODS.subscribeHtmlLibraryHistory]: AuthOrchestrationReadScope,
   [ORCHESTRATION_V2_WS_METHODS.subscribeHtmlLibraryReview]: AuthOrchestrationReadScope,
   [ORCHESTRATION_V2_WS_METHODS.listLibraryFiles]: AuthOrchestrationReadScope,
   [ORCHESTRATION_V2_WS_METHODS.searchThread]: AuthOrchestrationReadScope,

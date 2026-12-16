@@ -1,4 +1,4 @@
-import { useAtomRefresh, useAtomValue } from "@effect/atom-react";
+import { useAtomValue } from "@effect/atom-react";
 import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import {
@@ -36,7 +36,7 @@ import {
   PinIcon,
   PinOffIcon,
 } from "lucide-react";
-import { useEffect, useEffectEvent, useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 
 import { resolveAssetUrl } from "~/assets/assetUrls";
 import { useLongLivedAssetUrl } from "~/assets/longLivedAssetUrls";
@@ -179,7 +179,6 @@ function LibraryPreview({
   const { environmentId, threadId, itemId } = initialEntry;
   const historyAtom = htmlLibraryHistory({ environmentId, input: { threadId, itemId } });
   const history = useAtomValue(historyAtom);
-  const refreshHistory = useAtomRefresh(historyAtom);
   const versions =
     history._tag === "Success"
       ? history.value.entries.map((version) => ({ ...version, environmentId }))
@@ -196,16 +195,6 @@ function LibraryPreview({
   const src = asset._tag === "Success" ? asset.url : undefined;
   const popout = useHtmlPagePopout(entry.title, src);
   const latestWhilePoppedOut = useRef<HtmlLibraryEntry | undefined>(undefined);
-  const refreshPoppedOutHistory = useEffectEvent(() => {
-    if (!history.waiting) refreshHistory();
-  });
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Library writes are outside the thread event stream, so watch history while the detached preview is open
-  useEffect(() => {
-    if (!connected || !popout.poppedOut) return;
-    refreshPoppedOutHistory();
-    const timer = window.setInterval(() => refreshPoppedOutHistory(), 5000);
-    return () => window.clearInterval(timer);
-  }, [connected, popout.poppedOut]);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a newly published version comes from the remote history query
   useEffect(() => {
     if (!popout.poppedOut) {
@@ -297,10 +286,7 @@ function LibraryPreview({
               size="sm"
               variant="overlay"
               aria-expanded={reviewOpen}
-              onClick={() => {
-                if (!reviewOpen && !history.waiting) refreshHistory();
-                setReviewOpen((open) => !open);
-              }}
+              onClick={() => setReviewOpen((open) => !open)}
             >
               <T>Review</T>
             </Button>

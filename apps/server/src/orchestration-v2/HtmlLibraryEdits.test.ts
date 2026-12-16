@@ -4,6 +4,7 @@ import { assert, describe, it } from "@effect/vitest";
 import {
   AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
+  EventId,
   ORCHESTRATION_V2_WS_METHODS,
   ProviderInstanceId,
   ThreadId,
@@ -11,6 +12,7 @@ import {
   WsRpcGroup,
 } from "@t3tools/contracts";
 import type { HtmlRenderReference } from "@t3tools/shared/htmlRender";
+import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
@@ -23,8 +25,11 @@ import * as TestClock from "effect/testing/TestClock";
 import { createAttachmentId } from "../attachmentStore.ts";
 import * as RpcAuthorization from "../auth/RpcAuthorization.ts";
 import * as ServerConfig from "../config.ts";
+import * as OrchestrationEventStore from "../persistence/OrchestrationEventStore.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as ServerSettings from "../serverSettings.ts";
+import * as EventSink from "./EventSink.ts";
+import * as EventStore from "./EventStore.ts";
 import * as HtmlLibrary from "./HtmlLibrary.ts";
 import * as HtmlLibraryEdits from "./HtmlLibraryEdits.ts";
 import * as ProjectionMaintenance from "./ProjectionMaintenance.ts";
@@ -35,8 +40,11 @@ const at = "2026-11-21T13:00:00.000Z";
 
 const layerTest = HtmlLibraryEdits.layer.pipe(
   Layer.provideMerge(HtmlLibrary.layer),
+  Layer.provideMerge(EventSink.layer),
+  Layer.provide(EventStore.layerFromOrchestrationEventStore),
   Layer.provideMerge(ProjectionStore.layer),
   Layer.provideMerge(ProjectionMaintenance.layer),
+  Layer.provide(OrchestrationEventStore.layer),
   Layer.provideMerge(Layer.merge(SqlitePersistence.layerMemory, ServerSettings.layerTest())),
   Layer.provideMerge(ServerConfig.layerTest(process.cwd(), { prefix: "t3-html-edits-" })),
   Layer.provideMerge(Layer.merge(NodeServices.layer, NodeCrypto.layer)),
@@ -200,6 +208,70 @@ describe("saving an edited library page", () => {
       assert.strictEqual(yield* readPage(first.attachmentId), earlierHtml);
       assert.strictEqual(yield* readPage(second.attachmentId), laterHtml);
     }).pipe(Effect.provide(layerTest)),
+  );
+
+  it.effect("notifies open history for saved, restored and republished versions", () =>
+    Effect.gen(function* () {
+      const reference = yield* setup();
+      const edits = yield* HtmlLibraryEdits.HtmlLibraryEdits;
+      const library = yield* HtmlLibrary.HtmlLibrary;
+      const sink = yield* EventSink.EventSinkV2;
+      const pull = yield* Stream.toPull(library.subscribeHistory(base));
+      assert.deepEqual(yield* pull, [null]);
+
+      const saved = (yield* edits.save({ ...base, html: "<p>Edited</p>" })).entry;
+      assert.deepEqual(yield* pull, [null]);
+      assert.strictEqual((yield* library.history(base)).entries[0]?.itemId, saved.itemId);
+
+      yield* addThread("republisher");
+      const threadId = ThreadId.make("republisher");
+      const itemId = TurnItemId.make("republished");
+      const now = DateTime.makeUnsafe("2026-11-23T00:00:00.000Z");
+      yield* sink.write({
+        events: [
+          {
+            id: EventId.make("republished"),
+            type: "turn-item.updated",
+            threadId,
+            occurredAt: now,
+            payload: {
+              id: itemId,
+              threadId,
+              runId: null,
+              nodeId: null,
+              providerThreadId: null,
+              providerTurnId: null,
+              nativeItemRef: null,
+              parentItemId: null,
+              ordinal: 1,
+              status: "completed",
+              title: "Report",
+              startedAt: now,
+              completedAt: now,
+              updatedAt: now,
+              type: "dynamic_tool",
+              toolName: "html_render",
+              input: {},
+              output: {
+                htmlRender: { ...published(threadId), artifactId: reference.attachmentId },
+              },
+            },
+          },
+        ],
+      });
+      assert.deepEqual(yield* pull, [null]);
+      assert.strictEqual((yield* library.history(base)).entries[0]?.itemId, itemId);
+
+      yield* TestClock.setTime(Date.parse("2026-11-24T00:00:00.000Z"));
+      const restored = (yield* edits.save({ ...saved, restore: true })).entry;
+      assert.deepEqual(yield* pull, [null]);
+      const reconnect = yield* Stream.toPull(library.subscribeHistory(base));
+      assert.deepEqual(yield* reconnect, [null]);
+      assert.deepEqual(
+        (yield* library.history(base)).entries.map((entry) => entry.itemId),
+        [restored.itemId, itemId, saved.itemId, base.itemId],
+      );
+    }).pipe(Effect.scoped, Effect.provide(layerTest)),
   );
 
   it.effect("lets the saved version be pinned, renamed and found among pins", () =>

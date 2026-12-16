@@ -17,6 +17,7 @@ import * as TestClock from "effect/testing/TestClock";
 import { createAttachmentId } from "../../../attachmentStore.ts";
 import * as HtmlLibrary from "../../../orchestration-v2/HtmlLibrary.ts";
 import * as ThreadManagement from "../../../orchestration-v2/ThreadManagementService.ts";
+import * as OrchestrationEventStore from "../../../persistence/OrchestrationEventStore.ts";
 import * as SqlitePersistence from "../../../persistence/Sqlite.ts";
 import * as ServerSettings from "../../../serverSettings.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
@@ -121,7 +122,10 @@ const makeHarness = Effect.fn("LibraryToolkitTest.makeHarness")(function* () {
       getThreadShell: (id) => Effect.succeed(shells.get(id) ?? null),
     }),
   );
-  const layerDependencies = HtmlLibrary.layer.pipe(Layer.provideMerge(baseServices));
+  const layerDependencies = HtmlLibrary.layer.pipe(
+    Layer.provide(OrchestrationEventStore.layer),
+    Layer.provideMerge(baseServices),
+  );
   const context = yield* Layer.build(layerDependencies);
   yield* seedLibrary().pipe(Effect.provide(context));
   const toolkit = yield* LibraryToolkit.pipe(
@@ -269,11 +273,14 @@ describe("library MCP toolkit handlers", () => {
         });
 
         // Rename preserves pinned state; unpin preserves renamed title.
+        const version = { threadId: THREAD_A, itemId: ITEM_1 };
+        const library = yield* HtmlLibrary.HtmlLibrary.pipe(Effect.provide(context));
+        const pull = yield* Stream.toPull(library.subscribeHistory(version));
+        expect(yield* pull).toEqual([null]);
         expect(
           yield* call("t3_library_update", {
             action: "rename",
-            threadId: THREAD_A,
-            itemId: ITEM_1,
+            ...version,
             title: "  Q4 Revenue  ",
           }),
         ).toMatchObject({
@@ -284,6 +291,8 @@ describe("library MCP toolkit handlers", () => {
             pinnedAt: "2026-11-22T01:00:00.000Z",
           },
         });
+        expect(yield* pull).toEqual([null]);
+        expect((yield* library.history(version)).entries[0]?.title).toBe("Q4 Revenue");
 
         expect(
           yield* call("t3_library_update", {
@@ -294,6 +303,7 @@ describe("library MCP toolkit handlers", () => {
         ).toMatchObject({
           page: { itemId: ITEM_1, title: "Q4 Revenue", pinned: false },
         });
+        expect(yield* pull).toEqual([null]);
         expect(yield* call("t3_library_read", { pinned: true })).toMatchObject({
           pages: [{ itemId: ITEM_3 }],
           hasMore: false,

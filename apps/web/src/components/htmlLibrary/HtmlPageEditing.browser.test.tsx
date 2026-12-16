@@ -13,6 +13,7 @@ import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
 import "~/index.css";
+import { AppAtomRegistryProvider, appAtomRegistry } from "~/rpc/atomRegistry";
 import { act, render, stubGlobal } from "../../../test/render";
 import { SidebarProvider } from "../ui/sidebar";
 import { HtmlLibraryPage } from "./HtmlLibraryPage";
@@ -35,8 +36,7 @@ vi.mock("~/state/use-atom-query-runner", () => ({
 vi.mock("~/state/orchestration", async (importOriginal) => ({
   ...(await importOriginal<typeof import("~/state/orchestration")>()),
   saveHtmlLibraryVersion: { permissionAtom: () => Atom.make(mocks.canSave) },
-  htmlLibraryHistory: () =>
-    Atom.make(AsyncResult.success({ entries: mocks.history(), nextCursor: null })),
+  htmlLibraryHistory: mocks.history,
   htmlLibraryReview: ({ input }: { input: HtmlLibraryVersionRef }) =>
     Atom.make(
       AsyncResult.success({
@@ -118,6 +118,14 @@ const edited: HtmlLibraryEntry = {
   editedByUser: true,
 };
 
+const restored: HtmlLibraryEntry = {
+  ...edited,
+  attachmentId: "restored",
+  itemId: TurnItemId.make("restored"),
+  updatedAt: "2026-11-21T00:00:00.000Z",
+  restoredFromVersion: 1,
+};
+
 const pageUrl = (body: string) =>
   URL.createObjectURL(new Blob([injectHtmlRenderBootstrap(body)], { type: "text/html" }));
 
@@ -126,7 +134,12 @@ function setup(options: { readonly canSave?: boolean } = {}) {
   mocks.read.mockReset();
   mocks.asset.mockReset();
   mocks.save.mockReset();
-  mocks.history.mockReset().mockReturnValue([edited, original]);
+  const history = (entries: ReadonlyArray<HtmlLibraryEntry>) =>
+    AsyncResult.success({ entries, nextCursor: null });
+  const historyAtom = Atom.make(history([edited, original]));
+  const publishHistory = (entries: ReadonlyArray<HtmlLibraryEntry>) =>
+    appAtomRegistry.set(historyAtom, history(entries));
+  mocks.history.mockReset().mockReturnValue(historyAtom);
   const urls = {
     first: pageUrl("<p>first version</p>"),
     second: pageUrl("<p>second version</p>"),
@@ -149,17 +162,9 @@ function setup(options: { readonly canSave?: boolean } = {}) {
     });
   });
   mocks.save.mockImplementation(async ({ input }) => {
-    const entry = input.restore
-      ? {
-          ...edited,
-          attachmentId: "restored",
-          itemId: TurnItemId.make("restored"),
-          updatedAt: "2026-11-21T00:00:00.000Z",
-          restoredFromVersion: 1,
-        }
-      : edited;
+    const entry = input.restore ? restored : edited;
     entries = input.restore ? [entry, edited, original] : [entry, original];
-    mocks.history.mockReturnValue(entries);
+    publishHistory(entries);
     return AsyncResult.success({ entry });
   });
 
@@ -171,6 +176,7 @@ function setup(options: { readonly canSave?: boolean } = {}) {
   });
   return {
     downloads,
+    publishHistory,
     urls,
     [Symbol.dispose]: () => {
       click.mockRestore();
@@ -181,9 +187,11 @@ function setup(options: { readonly canSave?: boolean } = {}) {
 
 const renderLibrary = () =>
   render(
-    <SidebarProvider>
-      <HtmlLibraryPage />
-    </SidebarProvider>,
+    <AppAtomRegistryProvider>
+      <SidebarProvider>
+        <HtmlLibraryPage />
+      </SidebarProvider>
+    </AppAtomRegistryProvider>,
   );
 
 const preview = () => page.getByRole("dialog", { name: "Expanded Quarterly chart preview" });
@@ -330,7 +338,7 @@ it("restores an older version from history and opens the saved copy", async () =
   });
 });
 
-it("updates a detached preview on version selection and returns it on native close", async () => {
+it("updates a detached preview when live history changes and returns it on native close", async () => {
   using fixture = setup();
   const update = vi.fn(async (_request: DesktopArtifactWindowRequest) => undefined);
   const listeners = new Set<(id: string) => void>();
@@ -344,6 +352,7 @@ it("updates a detached preview on version selection and returns it on native clo
     },
   });
   await using screen = await renderLibrary();
+  using interval = vi.spyOn(window, "setInterval");
 
   await screen.getByRole("button", { name: /Quarterly chart/ }).click();
   await preview().getByRole("button", { name: "Pop out" }).click();
@@ -359,9 +368,18 @@ it("updates a detached preview on version selection and returns it on native clo
       id: opened?.id,
       src: expect.stringContaining(fixture.urls.second),
     });
+  await act(() => fixture.publishHistory([restored, edited, original]));
+  await expect
+    .poll(() => update.mock.calls.at(-1)?.[0])
+    .toMatchObject({
+      action: "update",
+      id: opened?.id,
+      src: expect.stringContaining(fixture.urls.restored),
+    });
+  expect(interval.mock.calls.some(([, delay]) => delay === 5000)).toBe(false);
   await act(() => {
     for (const listener of listeners) listener(opened!.id);
   });
   await expect.element(preview().getByTitle("Quarterly chart")).toBeVisible();
-  expect(shownUrl()?.split("#")[0]).toBe(fixture.urls.second);
+  expect(shownUrl()?.split("#")[0]).toBe(fixture.urls.restored);
 });
