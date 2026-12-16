@@ -301,6 +301,8 @@ export interface DesktopUpdateState {
   trackMismatch?: { readonly buildChannel: DesktopUpdateChannel };
   /** The check failed because the update feed has no published release yet. */
   noPublishedRelease?: true;
+  /** The check failed because this machine could not reach the update server. */
+  checkUnreachable?: true;
 }
 
 export interface DesktopUpdateReleaseNote {
@@ -347,6 +349,7 @@ export const DesktopUpdateStateSchema = Schema.Struct({
   channelBlockedByPolicy: Schema.optionalKey(Schema.Literal(true)),
   trackMismatch: Schema.optionalKey(Schema.Struct({ buildChannel: DesktopUpdateChannelSchema })),
   noPublishedRelease: Schema.optionalKey(Schema.Literal(true)),
+  checkUnreachable: Schema.optionalKey(Schema.Literal(true)),
 });
 
 export const DesktopCliCommandStateSchema = Schema.Struct({

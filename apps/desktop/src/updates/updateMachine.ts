@@ -15,6 +15,7 @@ function nextStatusAfterDownloadFailure(
 function withoutCheckFlags({
   trackMismatch: _trackMismatch,
   noPublishedRelease: _noPublishedRelease,
+  checkUnreachable: _checkUnreachable,
   ...state
 }: DesktopUpdateState): DesktopUpdateState {
   return state;
@@ -73,6 +74,7 @@ export function reduceDesktopUpdateStateOnCheckFailure(
   checkedAt: string,
   trackMismatch?: DesktopUpdateState["trackMismatch"],
   noPublishedRelease?: boolean,
+  checkUnreachable?: boolean,
 ): DesktopUpdateState {
   if (state.downloadedVersion !== null) {
     return {
@@ -96,6 +98,7 @@ export function reduceDesktopUpdateStateOnCheckFailure(
     canRetry: true,
     ...(trackMismatch === undefined ? {} : { trackMismatch }),
     ...(noPublishedRelease === true ? { noPublishedRelease: true as const } : {}),
+    ...(checkUnreachable === true ? { checkUnreachable: true as const } : {}),
   };
 }
 

@@ -34,6 +34,7 @@ import { createModelSelection, pickModelSelection } from "@t3tools/shared/model"
 import { resolvePastedPath } from "@t3tools/shared/path";
 import * as Equal from "effect/Equal";
 import * as Schema from "effect/Schema";
+import { useClientSettings } from "../../hooks/useSettings";
 import { APP_VERSION, HOSTED_APP_CHANNEL, HOSTED_APP_CHANNEL_LABEL } from "../../branding";
 import { AboutVersionTitle } from "./AboutVersionTitle";
 import { CliCommandSettingsRow } from "./CliCommandSettingsRow";
@@ -41,12 +42,10 @@ import { CompanionWindowSettings } from "./CompanionWindowSettings";
 import { MobileAppSettingsRow } from "./MobileAppSettingsRow";
 import {
   canCheckForUpdate,
-  getDesktopUpdateActionError,
   getDesktopUpdateButtonTooltip,
-  getDesktopUpdateCheckFailure,
-  getDesktopUpdateDisabledReason,
   getDesktopUpdateInstallConfirmationMessage,
-  installDesktopUpdate,
+  getDesktopUpdateVersionButtonLabel,
+  getDesktopUpdateVersionStatus,
   isDesktopUpdateButtonDisabled,
   resolveDesktopUpdateButtonAction,
 } from "../../components/desktopUpdate.logic";
@@ -130,7 +129,9 @@ import { environmentIdsKey } from "~/state/environmentAtomList";
 import { environmentSessionStatesAtom } from "~/state/session";
 import { useCheckProviderUpdates } from "../ProviderUpdatesAction";
 import { canUpdateServer } from "../ServerUpdateAction";
-import { downloadLocalUpdate } from "../sidebar/SidebarUpdatePill";
+import { downloadLocalUpdate, installLocalUpdate } from "../sidebar/SidebarUpdatePill";
+import { checkForDesktopUpdate } from "../desktopUpdate.toast";
+import { formatShortTimestamp } from "../../timestampFormat";
 import { useUpdateEverythingRun } from "../sidebar/updateEverythingRun";
 import { awaitsTrackSwitch, channelSwitchLabel } from "../sidebar/updateEverything.logic";
 import { isHostedByThisApp } from "../sidebar/useUpdateEverything";
@@ -175,6 +176,7 @@ function AboutVersionSection() {
   const gt = useGT();
   const messages = useMessages();
   const updateState = useDesktopUpdateState();
+  const timestampFormat = useClientSettings((settings) => settings.timestampFormat);
   const [switchChannel, setSwitchChannel] = useState<DesktopUpdateChannel | null>(null);
   const [isUpdateActionPending, setIsUpdateActionPending] = useState(false);
   const { environments } = useEnvironments();
@@ -258,64 +260,13 @@ function AboutVersionSection() {
         setIsUpdateActionPending(false);
         return;
       }
-      void installDesktopUpdate(bridge)
-        .then((result) => {
-          const actionError = getDesktopUpdateActionError(result);
-          if (!actionError) return;
-          toastManager.add(
-            stackedThreadToast({
-              type: "error",
-              title: gt`Could not install update`,
-              description: actionError,
-            }),
-          );
-        })
-        .catch((error: unknown) => {
-          toastManager.add(
-            stackedThreadToast({
-              type: "error",
-              title: gt`Could not install update`,
-              description:
-                error instanceof Error
-                  ? (thrownErrorMessage(error, resolveMessage) ?? error.message)
-                  : gt`Install failed.`,
-            }),
-          );
-        })
-        .finally(() => setIsUpdateActionPending(false));
+      void installLocalUpdate(bridge).finally(() => setIsUpdateActionPending(false));
       return;
     }
 
     if (typeof bridge.checkForUpdate !== "function") return;
     void checkProviderUpdates();
-    void bridge
-      .checkForUpdate()
-      .then((result) => {
-        if (!result.checked) {
-          toastManager.add(
-            stackedThreadToast({
-              type: "error",
-              title: gt`Could not check for updates`,
-              description:
-                updatesDenial ??
-                result.state.message ??
-                gt`Automatic updates are not available in this build.`,
-            }),
-          );
-        }
-      })
-      .catch((error: unknown) => {
-        toastManager.add(
-          stackedThreadToast({
-            type: "error",
-            title: gt`Could not check for updates`,
-            description:
-              error instanceof Error
-                ? (thrownErrorMessage(error, resolveMessage) ?? error.message)
-                : gt`Update check failed.`,
-          }),
-        );
-      });
+    void checkForDesktopUpdate(bridge, { updatesDenial });
   };
 
   const action = updateState ? resolveDesktopUpdateButtonAction(updateState) : "none";
@@ -325,31 +276,38 @@ function AboutVersionSection() {
       ? !canCheckForUpdate(updateState)
       : isDesktopUpdateButtonDisabled(updateState);
 
-  const actionLabel: Record<string, string> = { download: gt`Download`, install: gt`Install` };
-  const statusLabel: Record<string, string> = {
-    checking: gt`Checking…`,
-    downloading: gt`Downloading…`,
-    // Off its track, "up to date" only means no switch is pending; Review moves it.
-    ...(appOffTrack ? {} : { "up-to-date": gt`Up to Date` }),
-  };
-  const buttonLabel =
-    actionLabel[action] ?? statusLabel[updateState?.status ?? ""] ?? gt`Check for Updates`;
-  const checkFailure =
-    action === "none" ? getDesktopUpdateCheckFailure(updateState, messages) : null;
-  const description =
-    action === "download" || action === "install" ? (
-      gt`Update available.`
-    ) : checkFailure ? (
-      <span>
-        {checkFailure.summary}
-        {checkFailure.detail ? (
-          <span className="block text-muted-foreground/70">{checkFailure.detail}</span>
-        ) : null}
-      </span>
-    ) : (
-      (getDesktopUpdateDisabledReason(updateState, updatesDenial, messages) ??
-      gt`Current version of the application.`)
-    );
+  const buttonLabel = getDesktopUpdateVersionButtonLabel(updateState, { appOffTrack }, messages);
+  const status = getDesktopUpdateVersionStatus(
+    updateState,
+    {
+      managedDenial: updatesDenial,
+      formatCheckedAt: (checkedAt) => formatShortTimestamp(checkedAt, timestampFormat),
+    },
+    messages,
+  );
+  const description = (
+    <span aria-live="polite">
+      {status.summary}
+      {status.detail ? (
+        <span className="block text-muted-foreground/70">{status.detail}</span>
+      ) : null}
+      {status.progress === null ? null : (
+        <span
+          role="progressbar"
+          aria-label={gt`Update download`}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={status.progress}
+          className="mt-1.5 block h-1 w-40 overflow-hidden rounded-full bg-muted"
+        >
+          <span
+            className="block h-full rounded-full bg-primary"
+            style={{ width: `${status.progress}%` }}
+          />
+        </span>
+      )}
+    </span>
+  );
 
   return (
     <>
