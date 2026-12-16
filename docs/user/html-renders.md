@@ -1,10 +1,10 @@
 # Visual replies and MCP apps
 
-Agents can render self-contained HTML visuals (charts, diagrams, tables, image collages, mockups) and interactive MCP Apps inline in a thread on web, desktop, and mobile.
+Agents can render self-contained HTML visuals (charts, diagrams, tables, image collages, mockups) and interactive MCP Apps in a thread on web, desktop, and mobile.
 
 ## Visual replies (HTML renders)
 
-Ask an agent for a visual (e.g. "show this as a chart" or "make a collage of these screenshots"). The rendered page appears above the agent's reply, adapts to your light/dark theme, and runs sandboxed away from your T3 Code session.
+Ask an agent for a visual (e.g. "show this as a chart" or "make a collage of these screenshots"). In standard web and desktop chats, it appears as a card above the agent's reply. Select its title to open it in the right-hand file panel, or use the chevron to expand an inline preview, which can be opened full screen. Native mobile continues to show the visual inline. The page adapts to your light/dark theme and runs sandboxed away from your T3 Code session.
 
 - **Local images**: Embedded when published so they stay intact even if the original files move or are deleted.
 - **Preview browser**: Before publishing, agents verify their visual with T3 Code's bundled headless Chromium (~120 MB one-time download, shared with [remote browser tabs](./remote-access.md#browser-host-setup)).

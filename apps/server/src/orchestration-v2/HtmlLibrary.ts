@@ -186,15 +186,45 @@ const make = Effect.gen(function* () {
     LEFT JOIN orchestration_v2_projection_runs AS run ON run.run_id = item.run_id
   `;
 
+  const selectExactCandidate = Effect.fn("HtmlLibrary.selectExactCandidate")(function* (
+    threadId: ThreadId,
+    itemId: TurnItemId,
+    projectIds?: ReadonlyArray<ProjectId>,
+  ) {
+    const rows = yield* sql<Candidate>`
+      ${selectCandidates(projectIds)}
+      WHERE item.turn_item_id = ${itemId}
+        AND item.thread_id = ${threadId}
+        AND item.type = 'dynamic_tool' AND item.status = 'completed' AND item.inline_work_output = 1
+      LIMIT 1
+    `.pipe(NodeSqliteClient.readOnly);
+    return rows[0];
+  });
+
   const list = Effect.fn("HtmlLibrary.list")(function* ({
     projectIds,
     mode = "all",
     limit = DEFAULT_PAGE_SIZE,
     cursor,
     pinned,
+    exact,
   }: OrchestrationV2ListHtmlLibraryInput) {
     if (projectIds?.length === 0) return { entries: [], nextCursor: null };
     const { htmlLibraryEntries } = yield* serverSettings.getSettings;
+
+    if (exact !== undefined) {
+      const row = yield* selectExactCandidate(exact.threadId, exact.itemId, projectIds);
+      const entry =
+        row === undefined ? null : toLibraryEntry(row, mode, new Set(), htmlLibraryEntries);
+      if (
+        entry === null ||
+        entry.attachmentId !== exact.attachmentId ||
+        (pinned && !entry.pinned)
+      ) {
+        return { entries: [], nextCursor: null };
+      }
+      return { entries: [entry], nextCursor: null };
+    }
 
     if (pinned) {
       const itemIds = [
@@ -315,14 +345,7 @@ const make = Effect.gen(function* () {
     }
     return yield* updateSemaphore.withPermits(1)(
       Effect.gen(function* () {
-        const rows = yield* sql<Candidate>`
-          ${selectCandidates(undefined)}
-          WHERE item.turn_item_id = ${input.itemId}
-            AND item.thread_id = ${input.threadId}
-            AND item.type = 'dynamic_tool' AND item.status = 'completed' AND item.inline_work_output = 1
-          LIMIT 1
-        `.pipe(NodeSqliteClient.readOnly);
-        const row = rows[0];
+        const row = yield* selectExactCandidate(input.threadId, input.itemId);
         const { htmlLibraryEntries } = yield* serverSettings.getSettings;
         const current =
           row === undefined ? null : toLibraryEntry(row, "all", new Set(), htmlLibraryEntries);

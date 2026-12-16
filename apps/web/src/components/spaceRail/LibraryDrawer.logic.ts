@@ -1,4 +1,5 @@
 import {
+  libraryDirectOpenKey,
   libraryEntryKey,
   libraryUrlWithOpen,
   type HtmlLibraryEntry,
@@ -39,7 +40,7 @@ export function libraryDrawerRowSubtitle(
 
 export function libraryDrawerEntryHref(
   location: { readonly pathname: string; readonly searchStr: string },
-  entry: Pick<HtmlLibraryEntry, "environmentId" | "attachmentId">,
+  entry: Pick<HtmlLibraryEntry, "environmentId" | "attachmentId" | "threadId" | "itemId">,
 ): string {
   const params = new URLSearchParams(location.pathname === "/library" ? location.searchStr : "");
   if (location.pathname === "/library") {
@@ -57,6 +58,6 @@ export function libraryDrawerEntryHref(
     "/library",
     query.length > 0 ? `?${query}` : "",
     "",
-    libraryEntryKey(entry),
+    libraryDirectOpenKey(entry),
   );
 }

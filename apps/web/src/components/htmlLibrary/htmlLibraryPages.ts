@@ -1,12 +1,16 @@
-import type {
+import {
   EnvironmentId,
-  HtmlLibraryEntryOverride,
-  OrchestrationV2ListHtmlLibraryInput,
-  OrchestrationV2ListHtmlLibraryResult,
-  ProjectId,
-  ServerSettings,
-  SidebarModeFilter,
+  ThreadId,
+  TurnItemId,
+  type HtmlLibraryEntryOverride,
+  type OrchestrationV2ListHtmlLibraryInput,
+  type OrchestrationV2ListHtmlLibraryResult,
+  type ProjectId,
+  type ServerSettings,
+  type SidebarModeFilter,
 } from "@t3tools/contracts";
+import * as Option from "effect/Option";
+import * as Schema from "effect/Schema";
 export {
   htmlLibraryEntryOverrideChange,
   isValidLibraryEntryTitle,
@@ -96,6 +100,88 @@ function comparePosition(a: Cursor, b: Cursor) {
 
 export function libraryEntryKey(entry: Pick<HtmlLibraryEntry, "environmentId" | "attachmentId">) {
   return JSON.stringify([entry.environmentId, entry.attachmentId]);
+}
+
+/** The four-part key a link carries: it names the page exactly, so no list has to contain it. */
+export function libraryDirectOpenKey(
+  entry: Pick<HtmlLibraryEntry, "environmentId" | "attachmentId" | "threadId" | "itemId">,
+) {
+  return JSON.stringify([entry.environmentId, entry.attachmentId, entry.threadId, entry.itemId]);
+}
+
+export interface LibraryDirectTarget {
+  readonly environmentId: EnvironmentId;
+  readonly attachmentId: string;
+  readonly threadId: ThreadId;
+  readonly itemId: TurnItemId;
+}
+
+export type LibraryOpenTarget =
+  | { readonly kind: "legacy" }
+  | { readonly kind: "direct"; readonly target: LibraryDirectTarget }
+  | { readonly kind: "invalid" };
+
+const decodeOpenKey = Schema.decodeUnknownOption(
+  Schema.Union([
+    Schema.Tuple([EnvironmentId, Schema.NonEmptyString]),
+    Schema.Tuple([EnvironmentId, Schema.NonEmptyString, ThreadId, TurnItemId]),
+  ]),
+);
+
+/** Two parts are the older link, matched against loaded rows; four are looked up directly. */
+export function parseLibraryOpenKey(key: string): LibraryOpenTarget {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(key);
+  } catch {
+    return { kind: "invalid" };
+  }
+  const decoded = Option.getOrNull(decodeOpenKey(parsed));
+  if (decoded === null) return { kind: "invalid" };
+  if (decoded.length === 2) return { kind: "legacy" };
+  const [environmentId, attachmentId, threadId, itemId] = decoded;
+  return { kind: "direct", target: { environmentId, attachmentId, threadId, itemId } };
+}
+
+export function libraryEntryMatchesTarget(entry: HtmlLibraryEntry, target: LibraryDirectTarget) {
+  return (
+    entry.environmentId === target.environmentId &&
+    entry.attachmentId === target.attachmentId &&
+    entry.threadId === target.threadId &&
+    entry.itemId === target.itemId
+  );
+}
+
+const LIBRARY_ROUTE = /^\/(?:library|projects\/[^/?#\\]+\/library)$/;
+const AMBIGUOUS_SEGMENT = /%2f|%5c|%2e|[\u0000-\u001f\u007f]/i;
+
+function escapeMarkdownLabel(text: string): string {
+  const flat = text.replace(/\s+/g, " ").trim();
+  return flat.replace(/[\\`*_{}[\]()<>#+\-.!|~&]/g, (char) => `\\${char}`);
+}
+
+/**
+ * A private link into this app, never the hosted app: the recipient's own connections still
+ * decide whether the page opens, and no asset URL or credential is in it. Filters are left out so
+ * none hides the page. Desktop gets an app-relative Markdown link the chat opens in place; the web
+ * gets an absolute link only when served over http(s). Null when the route is not a Library page.
+ */
+export function libraryEntryLink(input: {
+  readonly pathname: string;
+  readonly entry: Parameters<typeof libraryDirectOpenKey>[0] & { readonly title: string };
+  readonly currentOrigin: string;
+  readonly desktop: boolean;
+}): string | null {
+  if (!LIBRARY_ROUTE.test(input.pathname) || AMBIGUOUS_SEGMENT.test(input.pathname)) return null;
+  const relative = libraryUrlWithOpen(input.pathname, "", "", libraryDirectOpenKey(input.entry))
+    .replace(/\(/g, "%28")
+    .replace(/\)/g, "%29");
+  if (input.desktop) {
+    const label = escapeMarkdownLabel(input.entry.title);
+    return `[${label.length > 0 ? label : "Open artifact"}](${relative})`;
+  }
+  if (!/^https?:\/\//.test(input.currentOrigin)) return null;
+  return new URL(relative, input.currentOrigin).toString();
 }
 
 export function libraryOpenKeyFromSearch(search: string): string | null {
@@ -240,4 +326,53 @@ export async function loadLibraryPages(
       return true;
     }),
   };
+}
+
+export type LibraryDirectResult =
+  | { readonly status: "found"; readonly entry: HtmlLibraryEntry }
+  | { readonly status: "missing" }
+  | { readonly status: "unavailable" };
+
+/**
+ * One request per source that holds the page's environment, never a scan: an older server ignores
+ * `exact` and answers with its first page, so only a row matching all four parts counts.
+ */
+export async function loadDirectLibraryEntry(
+  sources: readonly Source[],
+  target: LibraryDirectTarget,
+  readPage: (
+    environmentId: EnvironmentId,
+    input: OrchestrationV2ListHtmlLibraryInput,
+  ) => Promise<OrchestrationV2ListHtmlLibraryResult>,
+): Promise<LibraryDirectResult> {
+  const matching = sources.filter((source) => source.environmentId === target.environmentId);
+  const results = await Promise.all(
+    matching.map(async (source) => {
+      try {
+        const page = await readPage(source.environmentId, {
+          mode: "all",
+          ...(source.projectIds === undefined ? {} : { projectIds: source.projectIds }),
+          exact: {
+            threadId: target.threadId,
+            itemId: target.itemId,
+            attachmentId: target.attachmentId,
+          },
+        });
+        const found = page.entries
+          .map((entry) => ({ ...entry, environmentId: source.environmentId }))
+          .find(
+            (entry) =>
+              libraryEntryMatchesTarget(entry, target) &&
+              (source.projectIds === undefined || source.projectIds.includes(entry.projectId)),
+          );
+        return found ?? ("missing" as const);
+      } catch {
+        return "unavailable" as const;
+      }
+    }),
+  );
+  for (const result of results) {
+    if (typeof result === "object") return { status: "found", entry: result };
+  }
+  return { status: results.includes("unavailable") ? "unavailable" : "missing" };
 }

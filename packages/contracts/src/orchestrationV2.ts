@@ -4911,6 +4911,14 @@ export const OrchestrationV2ListHtmlLibraryInput = Schema.Struct({
   limit: Schema.optionalKey(PositiveInt.check(Schema.isLessThanOrEqualTo(50))),
   cursor: Schema.optionalKey(HtmlLibraryCursor),
   pinned: Schema.optionalKey(Schema.Boolean),
+  // Exact lookups apply the same filters and ignore pagination.
+  exact: Schema.optionalKey(
+    Schema.Struct({
+      threadId: ThreadId,
+      itemId: TurnItemId,
+      attachmentId: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(256)),
+    }),
+  ),
 });
 export type OrchestrationV2ListHtmlLibraryInput = typeof OrchestrationV2ListHtmlLibraryInput.Type;
 

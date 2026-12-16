@@ -20,7 +20,7 @@ import { __setClientSettingsForTests } from "~/hooks/useSettings";
 import { render } from "../../../test/render";
 import { AppSidebarLayout } from "../AppSidebarLayout";
 import { HtmlLibraryPage, listHtmlLibrary } from "../htmlLibrary/HtmlLibraryPage";
-import { libraryEntryKey, libraryOpenKeyFromSearch } from "../htmlLibrary/htmlLibraryPages";
+import { libraryDirectOpenKey, libraryOpenKeyFromSearch } from "../htmlLibrary/htmlLibraryPages";
 import { useSidebarModeStore } from "./sidebarModeStore";
 
 const primary = EnvironmentId.make("primary");
@@ -276,7 +276,7 @@ describe("LibraryDrawer", () => {
 
     // Clicking a drawer row opens the preview dialog in HtmlLibraryPage via ?open=.
     await userEvent.click(sidebar.getByRole("button", { name: /Architecture map/ }));
-    const expectedKey = libraryEntryKey({ environmentId: primary, attachmentId: "att-1" });
+    const expectedKey = libraryDirectOpenKey({ ...pinnedOne, environmentId: primary });
     await vi.waitFor(() =>
       expect(libraryOpenKeyFromSearch(screen.router!.state.location.searchStr)).toBe(expectedKey),
     );
@@ -423,6 +423,11 @@ describe("LibraryDrawer", () => {
 
   it("renders inside the narrow sidebar sheet and closes the sheet when tapping a row", async () => {
     setup();
+    const mobileEntry = makeEntry(1, {
+      title: "Mobile chart",
+      projectTitle: "Sales",
+      threadTitle: "Q1",
+    });
     mocks.read.mockImplementation(async ({ environmentId, input }) => {
       if (environmentId !== primary || input.pinned) {
         return { _tag: "Success", value: { entries: [], nextCursor: null } };
@@ -430,9 +435,7 @@ describe("LibraryDrawer", () => {
       return {
         _tag: "Success",
         value: {
-          entries: [
-            makeEntry(1, { title: "Mobile chart", projectTitle: "Sales", threadTitle: "Q1" }),
-          ],
+          entries: [mobileEntry],
           nextCursor: null,
         },
       };
@@ -453,7 +456,7 @@ describe("LibraryDrawer", () => {
     expect(row.element().closest('[data-mobile="true"]')).not.toBeNull();
 
     await userEvent.click(row);
-    const expectedKey = libraryEntryKey({ environmentId: primary, attachmentId: "att-1" });
+    const expectedKey = libraryDirectOpenKey({ ...mobileEntry, environmentId: primary });
     await vi.waitFor(() =>
       expect(libraryOpenKeyFromSearch(screen.router!.state.location.searchStr)).toBe(expectedKey),
     );
