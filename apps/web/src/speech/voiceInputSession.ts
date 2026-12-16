@@ -220,7 +220,6 @@ export class VoiceInputSession {
     };
     this.controller = new VoiceInputController({
       resolve: m,
-      retryFailedRecording: true,
       recorder: platform.recorder,
       getTranscriber: () => platform.transcriber,
       requestPermission: async () => ({ granted: true, canAskAgain: true }),

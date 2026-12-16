@@ -5,6 +5,8 @@ import * as Schema from "effect/Schema";
 /** Cancellation is cooperative: settle only after the underlying work has stopped. */
 export type VoiceTranscriptionOptions = {
   readonly signal: AbortSignal;
+  /** Prepare a destination for existing audio without opening a new live stream. */
+  readonly bufferedOnly?: boolean;
 };
 
 export type VoiceStreamingSession = {
@@ -16,11 +18,11 @@ export type PreparedVoiceTranscription = {
   /**
    * Runs alongside capture once recording starts. Resolves with the transcript when it
    * transcribed live, or null when `transcribe` still runs after the recording stops.
-   * A rejection stops the recording.
+   * A rejection falls back to transcribing the captured recording after it stops.
    */
   readonly start?: (uri: string, options: VoiceTranscriptionOptions) => Promise<string | null>;
   readonly transcribe: (uri: string, options: VoiceTranscriptionOptions) => Promise<string>;
-  /** Present when audio streams during capture; `finish` then replaces `transcribe`. */
+  /** Present when audio streams during capture; `finish` is attempted before buffered transcription. */
   readonly streaming?: VoiceStreamingSession | undefined;
 };
 

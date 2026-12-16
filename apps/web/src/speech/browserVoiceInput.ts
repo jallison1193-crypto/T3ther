@@ -130,20 +130,34 @@ export function createBrowserVoiceInputPlatform(input: {
     ) {
       return batch;
     }
-    const url = await runEnvironmentSpeech(getEnvironmentSpeechStreamUrl(input.prepared), options);
-    if (!canStream()) return batch;
-    return {
-      locale: nativeStreaming ? language : batchLocale,
-      transcribe: transcribeRecording,
-      streaming: openSpeechStream({
-        url,
-        canSend: input.hasAudioConsent,
-        options: recordingOptions,
-        signal: options.signal,
-        onText: input.onText,
-        onError: (error) => input.onError(error.message),
-      }),
-    };
+    try {
+      const url = await runEnvironmentSpeech(
+        getEnvironmentSpeechStreamUrl(input.prepared),
+        options,
+      );
+      if (!canStream()) return batch;
+      let locale = nativeStreaming ? language : batchLocale;
+      return {
+        get locale() {
+          return locale;
+        },
+        transcribe: (uri, options) => {
+          locale = batchLocale;
+          return transcribeRecording(uri, options);
+        },
+        streaming: openSpeechStream({
+          url,
+          canSend: input.hasAudioConsent,
+          options: recordingOptions,
+          signal: options.signal,
+          onText: input.onText,
+          onError: () => input.onText({ committed: "", tentative: "" }),
+        }),
+      };
+    } catch {
+      throwIfVoiceTranscriptionAborted(options.signal);
+      return batch;
+    }
   });
 }
 
