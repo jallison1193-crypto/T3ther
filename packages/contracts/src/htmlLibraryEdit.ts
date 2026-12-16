@@ -3,12 +3,18 @@ import { ThreadId, TurnItemId } from "./baseSchemas.ts";
 import { HtmlLibraryEntry } from "./orchestrationV2.ts";
 
 /** Publishes an edited page as a new version of the artifact the base version belongs to. */
-export const OrchestrationV2SaveHtmlLibraryVersionInput = Schema.Struct({
+const versionRef = {
   threadId: ThreadId,
   itemId: TurnItemId,
-  // The server also checks the stored page against its byte limit.
-  html: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(25 * 1024 * 1024)),
-});
+};
+export const OrchestrationV2SaveHtmlLibraryVersionInput = Schema.Union([
+  Schema.Struct({ ...versionRef, restore: Schema.Literal(true) }),
+  Schema.Struct({
+    ...versionRef,
+    // The server also checks the stored page against its byte limit.
+    html: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(25 * 1024 * 1024)),
+  }),
+]);
 export type OrchestrationV2SaveHtmlLibraryVersionInput =
   typeof OrchestrationV2SaveHtmlLibraryVersionInput.Type;
 

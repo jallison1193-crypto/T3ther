@@ -15,6 +15,7 @@ import { cn } from "~/lib/utils";
 import { useNativeTitlebarHeight } from "~/lib/windowControlsOverlay";
 import { Button, type ButtonSize, type ButtonVariant } from "~/components/ui/button";
 import {
+  DIALOG_ABOVE_MEDIA_CLASS,
   DIALOG_BACKDROP_CLASS,
   DIALOG_MEDIA_BACKDROP_CLASS,
   DIALOG_MEDIA_POPUP_CLASS,
@@ -114,6 +115,7 @@ function DialogPopup({
   closeButtonSize = "icon",
   bottomStickOnMobile = true,
   variant = "default",
+  aboveMedia = false,
   mediaControlsPlacement = "outside",
   ...props
 }: DialogPrimitive.Popup.Props & {
@@ -121,6 +123,7 @@ function DialogPopup({
   closeButtonSize?: ButtonSize;
   bottomStickOnMobile?: boolean;
   variant?: "default" | "media";
+  aboveMedia?: boolean;
   mediaControlsPlacement?: "inside" | "outside";
 }) {
   const gt = useGT();
@@ -156,15 +159,17 @@ function DialogPopup({
   });
   // macOS has no CSS window-controls overlay, so use the platform titlebar height.
   const nativeTitlebarHeight = useNativeTitlebarHeight();
+  const layer = aboveMedia ? DIALOG_ABOVE_MEDIA_CLASS : variant === "media" ? "z-[60]" : undefined;
   return (
     <DialogPortal>
       {/* Media opens from inside other overlays (a composer chip, a popover), so it sits above them. */}
-      <DialogBackdrop className={variant === "media" ? "z-[60]" : undefined} variant={variant} />
+      <DialogBackdrop className={layer} variant={variant} />
       <DialogViewport
         className={cn(
           bottomStickOnMobile && "max-sm:grid-rows-[1fr_auto] max-sm:p-0 max-sm:pt-12",
+          layer,
           variant === "media" &&
-            "z-[60] grid-rows-1 place-items-center px-4 max-[8rem]:px-0 pb-6 pt-[calc(var(--media-dialog-titlebar-height,0px)+1.5rem)] [-webkit-app-region:no-drag]",
+            "grid-rows-1 place-items-center px-4 max-[8rem]:px-0 pb-6 pt-[calc(var(--media-dialog-titlebar-height,0px)+1.5rem)] [-webkit-app-region:no-drag]",
           variant === "media" &&
             mediaControlsPlacement === "inside" &&
             "pt-[min(calc(var(--media-dialog-titlebar-height,0px)+1.5rem),50dvh)]",

@@ -9,6 +9,7 @@ import {
   type ServerSettings,
   type SidebarModeFilter,
 } from "@t3tools/contracts";
+import { htmlRenderFileName } from "@t3tools/shared/htmlRender";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 export {
@@ -23,6 +24,14 @@ const MAX_LATEST_BATCHES = 10;
 export type HtmlLibraryEntry = OrchestrationV2ListHtmlLibraryResult["entries"][number] & {
   readonly environmentId: EnvironmentId;
 };
+
+export const libraryPageResource = (entry: HtmlLibraryEntry) => ({
+  _tag: "attachment" as const,
+  attachmentId: entry.attachmentId,
+  fileName: htmlRenderFileName(entry.title),
+  mimeType: "text/html",
+  disposition: "inline" as const,
+});
 
 export interface Source {
   readonly environmentId: EnvironmentId;

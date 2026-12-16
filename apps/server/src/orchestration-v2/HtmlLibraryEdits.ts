@@ -10,6 +10,7 @@ import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
+import * as Semaphore from "effect/Semaphore";
 
 import * as ServerConfig from "../config.ts";
 import { resolveAttachmentPathById } from "../attachmentStore.ts";
@@ -45,6 +46,7 @@ const make = Effect.gen(function* () {
   const config = yield* ServerConfig.ServerConfig;
   const fileSystem = yield* FileSystem.FileSystem;
   const random = yield* SecureRandom.SecureRandom;
+  const writes = yield* Semaphore.make(1);
 
   const save = Effect.fn("HtmlLibraryEdits.save")(function* (
     input: OrchestrationV2SaveHtmlLibraryVersionInput,
@@ -52,20 +54,37 @@ const make = Effect.gen(function* () {
     const base = yield* library.findVersion(input).pipe(Effect.mapError(failed));
     if (base === undefined) return yield* notFound();
     const artifactId = base.artifactId ?? base.attachmentId;
-    const originProject = yield* library.originProject(artifactId).pipe(Effect.mapError(failed));
+    const latest = (yield* library.list({ latest: { artifactId } }).pipe(Effect.mapError(failed)))
+      .entries[0];
+    if (latest === undefined) return yield* notFound();
     // A page stays in its origin project, so a base copied elsewhere saves beside the newest
     // version there.
-    const home =
-      base.projectId === originProject
-        ? base
-        : (yield* library.list({ latest: { artifactId } }).pipe(Effect.mapError(failed)))
-            .entries[0];
-    if (home === undefined) return yield* notFound();
+    const home = base.projectId === latest.projectId ? base : latest;
+
+    let restoredFromVersion: number | undefined;
+    let source: Parameters<typeof storeEditedHtmlPage>[0]["source"];
+    if ("restore" in input) {
+      const { entries } = yield* library.history(input).pipe(Effect.mapError(failed));
+      const index = entries.findIndex((version) => version.attachmentId === base.attachmentId);
+      if (index <= 0) {
+        return yield* new OrchestrationV2SaveHtmlLibraryVersionError({
+          detail: "Only an older version can be restored.",
+        });
+      }
+      const storedAttachmentPath = resolveAttachmentPathById({
+        attachmentsDir: config.attachmentsDir,
+        attachmentId: base.attachmentId,
+      });
+      if (storedAttachmentPath === null) return yield* notFound();
+      restoredFromVersion = entries.length - index;
+      source = { storedAttachmentPath };
+    } else {
+      source = { html: input.html };
+    }
 
     const itemId = TurnItemId.make(
       `html-edit:${yield* random.uuidV4().pipe(Effect.mapError(failed))}`,
     );
-    const updatedAt = DateTime.formatIso(yield* DateTime.now);
     yield* Effect.gen(function* () {
       const reference = yield* storeEditedHtmlPage({
         attachmentsDir: config.attachmentsDir,
@@ -73,7 +92,7 @@ const make = Effect.gen(function* () {
         artifactId,
         title: base.title,
         height: base.height,
-        html: input.html,
+        source,
       }).pipe(
         Effect.provideService(FileSystem.FileSystem, fileSystem),
         Effect.mapError((error) =>
@@ -82,27 +101,38 @@ const make = Effect.gen(function* () {
             : new OrchestrationV2SaveHtmlLibraryVersionError({ detail: error.message }),
         ),
       );
-      yield* library.addUserVersion({ threadId: home.threadId, itemId, updatedAt, reference }).pipe(
-        Effect.onError(() => {
-          const path = resolveAttachmentPathById({
-            attachmentsDir: config.attachmentsDir,
-            attachmentId: reference.attachmentId,
-          });
-          return path === null
-            ? Effect.void
-            : fileSystem.remove(path, { force: true }).pipe(Effect.ignore);
-        }),
-        Effect.mapError((error) =>
-          error._tag === "HtmlLibraryEntryNotFoundError" ? notFound() : failed(error),
-        ),
-      );
+      const now = DateTime.toEpochMillis(yield* DateTime.now);
+      const latestTime = DateTime.toEpochMillis(DateTime.makeUnsafe(latest.updatedAt));
+      const updatedAt = DateTime.formatIso(DateTime.makeUnsafe(Math.max(now, latestTime + 1)));
+      yield* library
+        .addUserVersion({
+          threadId: home.threadId,
+          itemId,
+          updatedAt,
+          reference,
+          ...(restoredFromVersion === undefined ? {} : { restoredFromVersion }),
+        })
+        .pipe(
+          Effect.onError(() => {
+            const path = resolveAttachmentPathById({
+              attachmentsDir: config.attachmentsDir,
+              attachmentId: reference.attachmentId,
+            });
+            return path === null
+              ? Effect.void
+              : fileSystem.remove(path, { force: true }).pipe(Effect.ignore);
+          }),
+          Effect.mapError((error) =>
+            error._tag === "HtmlLibraryEntryNotFoundError" ? notFound() : failed(error),
+          ),
+        );
     }).pipe(Effect.uninterruptible);
     const entry = yield* library
       .findVersion({ threadId: home.threadId, itemId })
       .pipe(Effect.mapError(failed));
     if (entry === undefined) return yield* notFound();
     return { entry };
-  });
+  }, writes.withPermit);
 
   return HtmlLibraryEdits.of({ save });
 });

@@ -1162,6 +1162,20 @@ export interface DesktopCompanionBridge {
   onTakeBackControl: (listener: (thread: ScopedThreadRef) => void) => () => void;
 }
 
+const DesktopArtifactWindowContent = {
+  title: Schema.String.check(Schema.isMaxLength(1000)),
+  src: Schema.NullOr(Schema.String.check(Schema.isMaxLength(16_384))),
+};
+export const DesktopArtifactWindowRequest = Schema.Union([
+  Schema.Struct({
+    action: Schema.Literals(["open", "update"]),
+    id: Schema.String,
+    ...DesktopArtifactWindowContent,
+  }),
+  Schema.Struct({ action: Schema.Literal("close"), id: Schema.String }),
+]);
+export type DesktopArtifactWindowRequest = typeof DesktopArtifactWindowRequest.Type;
+
 export interface DesktopBridge {
   getAppBranding: () => DesktopAppBranding | null;
   getDatabaseMigrationProgress?: () => Promise<DatabaseMigrationProgress | null>;
@@ -1179,6 +1193,10 @@ export interface DesktopBridge {
    * only the main process can spend a notification click's activation token.
    */
   revealWindow: () => Promise<void>;
+  artifactWindow?: {
+    update: (request: DesktopArtifactWindowRequest) => Promise<void>;
+    onClose: (listener: (id: string) => void) => () => void;
+  };
   /**
    * The OS locale as a BCP-47 tag, which the renderer cannot read for itself:
    * the packaged app ships only the `en-US` Chromium locale pak, so

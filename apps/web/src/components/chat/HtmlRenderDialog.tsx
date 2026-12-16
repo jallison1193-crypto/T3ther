@@ -29,6 +29,7 @@ export function HtmlRenderDialog(props: {
   readonly toolbarAction?: ReactNode;
   readonly panel?: ReactNode;
   readonly placeholder?: ReactNode;
+  readonly previewDetached?: boolean;
 }) {
   const gt = useGT();
   const { title } = props.htmlRender;
@@ -86,7 +87,7 @@ export function HtmlRenderDialog(props: {
           >
             <div className="max-h-[min(86vh,calc(100dvh-160px))] min-w-0 overflow-y-auto overscroll-contain p-4">
               <div ref={measureBox}>
-                {src ? (
+                {src && !props.previewDetached ? (
                   <div style={{ zoom, height }}>
                     <HtmlRenderDocument
                       key={src}
@@ -123,7 +124,7 @@ export function HtmlRenderDialog(props: {
                 aria-label={gt`Zoom out`}
                 size="icon-sm"
                 variant="overlay"
-                disabled={!src || zoom === 0.5}
+                disabled={!src || props.previewDetached || zoom === 0.5}
                 onClick={() => setZoom((value) => value - 0.25)}
               >
                 <MinusIcon />
@@ -132,7 +133,7 @@ export function HtmlRenderDialog(props: {
                 aria-label={gt`Reset zoom`}
                 size="sm"
                 variant="overlay"
-                disabled={!src}
+                disabled={!src || props.previewDetached}
                 onClick={() => setZoom(1)}
               >
                 {Math.round(zoom * 100)}%
@@ -141,7 +142,7 @@ export function HtmlRenderDialog(props: {
                 aria-label={gt`Zoom in`}
                 size="icon-sm"
                 variant="overlay"
-                disabled={!src || zoom === 2}
+                disabled={!src || props.previewDetached || zoom === 2}
                 onClick={() => setZoom((value) => value + 0.25)}
               >
                 <PlusIcon />

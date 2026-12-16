@@ -150,6 +150,14 @@ contextBridge.exposeInMainWorld("desktopBridge", {
     return () => ipcRenderer.removeListener(IpcChannels.TRACKPAD_SCROLL_END_CHANNEL, handler);
   },
   revealWindow: () => ipcRenderer.invoke(IpcChannels.REVEAL_WINDOW_CHANNEL),
+  artifactWindow: {
+    update: (request) => ipcRenderer.invoke(IpcChannels.ARTIFACT_WINDOW_CHANNEL, request),
+    onClose: (listener) => {
+      const wrapped = (_event: unknown, id: string) => listener(id);
+      ipcRenderer.on(IpcChannels.ARTIFACT_WINDOW_CLOSED_CHANNEL, wrapped);
+      return () => ipcRenderer.off(IpcChannels.ARTIFACT_WINDOW_CLOSED_CHANNEL, wrapped);
+    },
+  },
   getPrimaryPasteEnabled: () => primaryPasteEnabled,
   getSystemLocale: () => {
     const result = ipcRenderer.sendSync(IpcChannels.GET_SYSTEM_LOCALE_CHANNEL);

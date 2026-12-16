@@ -1,4 +1,4 @@
-import { useAtomValue } from "@effect/atom-react";
+import { useAtomRefresh, useAtomValue } from "@effect/atom-react";
 import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import {
@@ -25,6 +25,7 @@ import {
   ArrowUpRightIcon,
   DownloadIcon,
   EllipsisIcon,
+  ExternalLinkIcon,
   FileTextIcon,
   FilterXIcon,
   FolderIcon,
@@ -35,7 +36,7 @@ import {
   PinIcon,
   PinOffIcon,
 } from "lucide-react";
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useEffectEvent, useId, useRef, useState, type ReactNode } from "react";
 
 import { resolveAssetUrl } from "~/assets/assetUrls";
 import { useLongLivedAssetUrl } from "~/assets/longLivedAssetUrls";
@@ -50,7 +51,7 @@ import { useRightPanelStore } from "~/rightPanelStore";
 import { assetEnvironment } from "~/state/assets";
 import { useProjects, useQuietThreadShells } from "~/state/entities";
 import { useConnectedEnvironmentIds, useEnvironments } from "~/state/environments";
-import { saveHtmlLibraryVersion } from "~/state/orchestration";
+import { htmlLibraryHistory, saveHtmlLibraryVersion } from "~/state/orchestration";
 import { serverEnvironment } from "~/state/server";
 import { readPreparedConnection, useEnvironmentsWithScope } from "~/state/session";
 import { useAtomCommand } from "~/state/use-atom-command";
@@ -104,6 +105,7 @@ import {
   libraryEntryKey,
   libraryEntryLink,
   libraryEntryMatchesTarget,
+  libraryPageResource,
   libraryOpenKeyFromSearch,
   libraryPageView,
   librarySources,
@@ -120,6 +122,7 @@ import {
   type LibraryDirectResult,
   type LibraryDirectTarget,
 } from "./htmlLibraryPages";
+import { useHtmlPagePopout } from "./useHtmlPagePopout";
 import {
   hasAnyWorkThread,
   libraryFileEntryKey,
@@ -152,14 +155,6 @@ const listLibraryFiles = createEnvironmentRpcQueryAtomFamily(connectionAtomRunti
   idleTtlMs: 0,
 });
 
-const libraryPageResource = (entry: HtmlLibraryEntry) => ({
-  _tag: "attachment" as const,
-  attachmentId: entry.attachmentId,
-  fileName: htmlRenderFileName(entry.title),
-  mimeType: "text/html",
-  disposition: "inline" as const,
-});
-
 function LibraryPreview({
   entry: initialEntry,
   close,
@@ -175,13 +170,56 @@ function LibraryPreview({
 }) {
   const gt = useGT();
   const [reviewOpen, setReviewOpen] = useState(false);
-  const [viewedVersion, setViewedVersion] = useState<HtmlLibraryEntry | null>(null);
-  const entry = viewedVersion ?? initialEntry;
+  const [viewedVersion, setViewedVersion] = useState<{
+    readonly anchor: string;
+    readonly entry: HtmlLibraryEntry;
+  } | null>(null);
+  const [followLatest, setFollowLatest] = useState(false);
+  const anchor = libraryEntryKey(initialEntry);
+  const { environmentId, threadId, itemId } = initialEntry;
+  const historyAtom = htmlLibraryHistory({ environmentId, input: { threadId, itemId } });
+  const history = useAtomValue(historyAtom);
+  const refreshHistory = useAtomRefresh(historyAtom);
+  const versions =
+    history._tag === "Success"
+      ? history.value.entries.map((version) => ({ ...version, environmentId }))
+      : [initialEntry];
+  const latest = versions[0];
+  const entry =
+    (viewedVersion?.anchor === anchor ? viewedVersion.entry : undefined) ??
+    (followLatest && latest && isNewerVersion(latest, initialEntry) ? latest : initialEntry);
   const connected = useConnectedEnvironmentIds().includes(entry.environmentId);
   const asset = useLongLivedAssetUrl(
     connected ? entry.environmentId : null,
     libraryPageResource(entry),
   );
+  const src = asset._tag === "Success" ? asset.url : undefined;
+  const popout = useHtmlPagePopout(entry.title, src);
+  const latestWhilePoppedOut = useRef<HtmlLibraryEntry | undefined>(undefined);
+  const refreshPoppedOutHistory = useEffectEvent(() => {
+    if (!history.waiting) refreshHistory();
+  });
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Library writes are outside the thread event stream, so watch history while the detached preview is open
+  useEffect(() => {
+    if (!connected || !popout.poppedOut) return;
+    refreshPoppedOutHistory();
+    const timer = window.setInterval(() => refreshPoppedOutHistory(), 5000);
+    return () => window.clearInterval(timer);
+  }, [connected, popout.poppedOut]);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a newly published version comes from the remote history query
+  useEffect(() => {
+    if (!popout.poppedOut) {
+      latestWhilePoppedOut.current = undefined;
+      return;
+    }
+    if (history._tag !== "Success" || latest === undefined) return;
+    const previous = latestWhilePoppedOut.current;
+    latestWhilePoppedOut.current = latest;
+    if (previous !== undefined && isNewerVersion(latest, previous)) {
+      setViewedVersion(null);
+      setFollowLatest(true);
+    }
+  }, [history._tag, latest, popout.poppedOut]);
   const maySave = useAtomValue(saveHtmlLibraryVersion.permissionAtom(entry.environmentId));
   const [editing, setEditing] = useState<{
     readonly entry: HtmlLibraryEntry;
@@ -195,6 +233,17 @@ function LibraryPreview({
         toastManager.add({ type: "error", title: gt`Could not open the page for editing.` });
       },
     );
+  function showVersion(version: HtmlLibraryEntry) {
+    const showLatest = latest !== undefined && libraryEntryKey(version) === libraryEntryKey(latest);
+    setFollowLatest(showLatest);
+    setViewedVersion(showLatest ? null : { anchor, entry: version });
+  }
+  function versionSaved(version: HtmlLibraryEntry) {
+    setEditing(null);
+    setViewedVersion(null);
+    setFollowLatest(true);
+    onSaved(version);
+  }
   // Ahead of the asset state: losing the connection must not unmount unsaved edits.
   if (editing !== null) {
     return (
@@ -202,12 +251,11 @@ function LibraryPreview({
         entry={editing.entry}
         source={editing.source}
         onCancel={() => setEditing(null)}
-        onSaved={onSaved}
+        onSaved={versionSaved}
       />
     );
   }
-  if (asset._tag === "Success" || reviewOpen) {
-    const src = asset._tag === "Success" ? asset.url : undefined;
+  if (src !== undefined || reviewOpen || popout.poppedOut) {
     return (
       <HtmlRenderDialog
         src={src}
@@ -216,29 +264,64 @@ function LibraryPreview({
         onClose={close}
         onAskForChanges={() => onAskForChanges(entry)}
         onEdit={maySave && src ? () => edit(src) : undefined}
-        notice={viewedVersion === null ? notice : null}
+        notice={libraryEntryKey(entry) === anchor && !followLatest ? notice : null}
+        previewDetached={popout.poppedOut}
         toolbarAction={
-          <Button
-            size="sm"
-            variant="overlay"
-            aria-expanded={reviewOpen}
-            onClick={() => setReviewOpen((open) => !open)}
-          >
-            <T>Review</T>
-          </Button>
+          <>
+            {popout.available ? (
+              <Button
+                size="sm"
+                variant="overlay"
+                disabled={!popout.poppedOut && !src}
+                onClick={() => {
+                  if (popout.poppedOut) {
+                    popout.close();
+                    return;
+                  }
+                  if (
+                    history._tag === "Success" &&
+                    latest &&
+                    libraryEntryKey(latest) === libraryEntryKey(entry)
+                  ) {
+                    setViewedVersion(null);
+                    setFollowLatest(true);
+                  }
+                  popout.open();
+                }}
+              >
+                <ExternalLinkIcon />
+                {popout.poppedOut ? <T>Return to pane</T> : <T>Pop out</T>}
+              </Button>
+            ) : null}
+            <Button
+              size="sm"
+              variant="overlay"
+              aria-expanded={reviewOpen}
+              onClick={() => {
+                if (!reviewOpen && !history.waiting) refreshHistory();
+                setReviewOpen((open) => !open);
+              }}
+            >
+              <T>Review</T>
+            </Button>
+          </>
         }
         panel={
           reviewOpen ? (
             <HtmlPageReview
-              initialEntry={initialEntry}
               entry={entry}
-              onOpenVersion={setViewedVersion}
+              versions={versions}
+              historyStatus={history._tag}
+              onOpenVersion={showVersion}
+              onRestored={versionSaved}
             />
           ) : null
         }
         placeholder={
           <p role="status" className="text-sm text-muted-foreground">
-            {connected && asset._tag !== "Failure" ? (
+            {popout.poppedOut ? (
+              <T>Preview is open in a separate window.</T>
+            ) : connected && asset._tag !== "Failure" ? (
               <T>Loading preview…</T>
             ) : (
               <T>Page unavailable</T>
@@ -1086,7 +1169,7 @@ function LibraryResults({
       ) : null}
       {activeSelected ? (
         <LibraryPreview
-          key={libraryEntryKey(activeSelected)}
+          key={libraryArtifactKey(activeSelected)}
           entry={activeSelected}
           close={closeSelected}
           onAskForChanges={handleAskForChanges}

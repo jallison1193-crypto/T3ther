@@ -189,9 +189,8 @@ export interface HtmlPreview {
 }
 
 /**
- * Stores a page a person edited, for a new version of an existing one. Unlike `publish` it reads
- * nothing from disk, so a typed path never pulls a server file into the page. It needs no preview
- * browser: the page reports its own height when it opens.
+ * Stores a Library version without a preview browser. A restore copies an existing Library
+ * attachment byte for byte, including its original bootstrap.
  */
 export const storeEditedHtmlPage = Effect.fn("HtmlRender.storeEditedHtmlPage")(function* (input: {
   readonly attachmentsDir: string;
@@ -199,14 +198,10 @@ export const storeEditedHtmlPage = Effect.fn("HtmlRender.storeEditedHtmlPage")(f
   readonly artifactId: string;
   readonly title: string;
   readonly height: number;
-  readonly html: string;
+  readonly source: { readonly html: string } | { readonly storedAttachmentPath: string };
 }) {
   const fileSystem = yield* FileSystem.FileSystem;
-  const source = stripHtmlRenderBootstrap(input.html);
-  yield* rejectViewportHeight(source);
-  const html = injectHtmlRenderBootstrap(source);
-  const sizeBytes = Buffer.byteLength(html);
-  if (sizeBytes > MAX_PAGE_BYTES) return yield* new HtmlRenderPageTooLargeError({ sizeBytes });
+  const source = input.source;
   // The `-html` id suffix makes the asset route serve it as a sandboxed text/html document.
   const attachmentId = createAttachmentId(input.threadId, "html");
   const filePath =
@@ -219,8 +214,20 @@ export const storeEditedHtmlPage = Effect.fn("HtmlRender.storeEditedHtmlPage")(f
   if (attachmentId === null || filePath === null) {
     return yield* new HtmlRenderStoreError({ cause: new Error("Invalid thread id.") });
   }
-  yield* fileSystem.writeFileString(filePath, html).pipe(
-    Effect.mapError((cause) => new HtmlRenderStoreError({ cause })),
+  const store = Effect.gen(function* () {
+    if ("storedAttachmentPath" in source) {
+      yield* fileSystem.copyFile(source.storedAttachmentPath, filePath);
+      return;
+    }
+    const markup = stripHtmlRenderBootstrap(source.html);
+    yield* rejectViewportHeight(markup);
+    const html = injectHtmlRenderBootstrap(markup);
+    const sizeBytes = Buffer.byteLength(html);
+    if (sizeBytes > MAX_PAGE_BYTES) return yield* new HtmlRenderPageTooLargeError({ sizeBytes });
+    yield* fileSystem.writeFileString(filePath, html);
+  });
+  yield* store.pipe(
+    Effect.catchTags({ PlatformError: (cause) => new HtmlRenderStoreError({ cause }) }),
     Effect.onError(() => fileSystem.remove(filePath, { force: true }).pipe(Effect.ignore)),
   );
   const reference: HtmlRenderReference = {
