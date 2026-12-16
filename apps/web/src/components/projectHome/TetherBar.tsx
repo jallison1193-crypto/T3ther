@@ -39,6 +39,13 @@ export function TetherBar({
   const projectId = shell?.projectId ?? detailProjection?.thread.projectId ?? null;
   const settings = useAtomValue(serverEnvironment.settingsValueAtom(environmentId));
   const isCoordinator = coordinatorThreadIdOf(settings, projectId) === notifyThreadId;
+  // A coordinator of another project is only shown a tether it actually holds.
+  const parentShell = useQuietThreadShell(parentRef);
+  const parentDetail = useEnvironmentThread(environmentId, notifyThreadId);
+  const parentProjectId =
+    parentShell?.projectId ?? Option.getOrNull(parentDetail.data)?.thread.projectId ?? null;
+  const isLaunchingCoordinator =
+    coordinatorThreadIdOf(settings, parentProjectId) === notifyThreadId;
   const connectedIds = useConnectedEnvironmentIds();
   const canSetTether = useAtomValue(threadTetherSet.permissionAtom(environmentId));
   const readTether = useAtomQueryRunner(threadTetherRead, {
@@ -53,7 +60,7 @@ export function TetherBar({
   const mounted = useRef(true);
 
   const connected = connectedIds.includes(environmentId);
-  const eligible = notifyThreadId !== threadId;
+  const eligible = (isCoordinator || isLaunchingCoordinator) && notifyThreadId !== threadId;
   const runSnapshot = deriveTetherRunSnapshot({
     runs: detailProjection?.runs ?? null,
     shell,
@@ -131,9 +138,7 @@ export function TetherBar({
     await refresh();
   });
 
-  // Only the server knows who still receives another project's reports, coordinator or not.
-  const receivesReports = status?.tethered === true && status.reportsToThreadId === notifyThreadId;
-  if (!eligible || status === null || (!isCoordinator && !receivesReports)) return null;
+  if (!eligible || status === null || (!isCoordinator && !status.tethered)) return null;
 
   return (
     <div

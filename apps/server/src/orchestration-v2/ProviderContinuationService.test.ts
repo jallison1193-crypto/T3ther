@@ -584,15 +584,17 @@ describe("ProviderContinuationService", () => {
           limitRecovery: { runId: limitedRunId, resetAt, autoResume: true, snooze: true },
         },
         runs: [{ id: limitedRunId, ordinal: 1, status: "failed" }],
+        turnItems: [],
         messages: [],
       } as unknown as OrchestrationV2ThreadProjection;
       yield* Effect.gen(function* () {
         const requests = yield* ProviderContinuationRequests.ProviderContinuationRequests;
         yield* requests.offer({ ...request(), clearIfCurrent: () => Ref.set(cleared, true) });
-        yield* Effect.yieldNow;
-        yield* Effect.yieldNow;
+        yield* TestClock.adjust("30 minutes");
         assert.isTrue(Option.isNone(yield* Queue.poll(dispatched)));
-        assert.isTrue(yield* Ref.get(cleared));
+        yield* TestClock.adjust("1 hour");
+        assert.propertyVal(yield* Queue.take(dispatched), "creationSource", "provider");
+        assert.isFalse(yield* Ref.get(cleared), "clearing the latch would discard buffered output");
       }).pipe(
         Effect.provide(layerTest({ dispatched, getThreadRecords: () => Effect.succeed(limited) })),
         Effect.scoped,
@@ -626,17 +628,13 @@ describe("ProviderContinuationService", () => {
   ] as const)("holds a background wake %s with no limit recovery armed", ([, resetAt]) =>
     Effect.gen(function* () {
       const dispatched = yield* Queue.unbounded<unknown>();
-      const cleared = yield* Deferred.make<void>();
+      const cleared = yield* Ref.make(false);
       yield* Effect.gen(function* () {
         const requests = yield* ProviderContinuationRequests.ProviderContinuationRequests;
-        yield* requests.offer({
-          ...request(),
-          clearIfCurrent: () => Deferred.succeed(cleared, undefined),
-        });
-        yield* Effect.yieldNow;
-        yield* Effect.yieldNow;
+        yield* requests.offer({ ...request(), clearIfCurrent: () => Ref.set(cleared, true) });
+        yield* TestClock.adjust("30 minutes");
         assert.isTrue(Option.isNone(yield* Queue.poll(dispatched)));
-        yield* Deferred.await(cleared);
+        assert.isFalse(yield* Ref.get(cleared));
       }).pipe(
         Effect.provide(
           layerTest({
@@ -743,6 +741,68 @@ describe("ProviderContinuationService", () => {
               dispatched,
               createdRuns,
               getThreadRecords: () => Effect.sync(() => current),
+            }),
+          ),
+          Effect.scoped,
+        );
+      }),
+  );
+
+  it.effect.each([
+    ["replays", "failed", true],
+    ["releases", "rolled_back", false],
+  ] as const)(
+    "%s a buffered wake held by a usage limit at the thread's next run (limited run %s)",
+    ([, limitedStatus, replayed]) =>
+      Effect.gen(function* () {
+        const dispatched = yield* Queue.unbounded<unknown>();
+        const createdRuns = yield* Queue.unbounded<RunId>();
+        const read = yield* Deferred.make<void>();
+        const released = yield* Deferred.make<void>();
+        const latched = yield* Ref.make(true);
+        const nextRunId = RunId.make("run-provider-continuation-next-turn");
+        const limited = limitedProjection(null);
+        let current = limited;
+        yield* Effect.gen(function* () {
+          const requests = yield* ProviderContinuationRequests.ProviderContinuationRequests;
+          // Like ACP: once the latch is released, the buffered frames are discarded.
+          yield* requests.offer({
+            ...request((effect) =>
+              Ref.get(latched).pipe(
+                Effect.flatMap((held) => (held ? Effect.asSome(effect) : Effect.succeedNone)),
+              ),
+            ),
+            clearIfCurrent: () =>
+              Ref.set(latched, false).pipe(Effect.andThen(Deferred.succeed(released, undefined))),
+          });
+          yield* Deferred.await(read);
+          yield* TestClock.adjust("30 days");
+          assert.isTrue(Option.isNone(yield* Queue.poll(dispatched)));
+          assert.isTrue(yield* Ref.get(latched));
+          current = {
+            ...limited,
+            runs: [
+              { ...limited.runs[0]!, status: limitedStatus },
+              { ...limited.runs[0]!, id: nextRunId, ordinal: 2, status: "running" },
+            ],
+          };
+          yield* Queue.offer(createdRuns, nextRunId);
+          if (replayed) {
+            assert.propertyVal(yield* Queue.take(dispatched), "creationSource", "provider");
+          } else {
+            yield* Deferred.await(released);
+          }
+          assert.equal(yield* Ref.get(latched), replayed);
+          assert.isTrue(Option.isNone(yield* Queue.poll(dispatched)));
+        }).pipe(
+          Effect.provide(
+            layerTest({
+              dispatched,
+              createdRuns,
+              getThreadRecords: () =>
+                Effect.sync(() => current).pipe(
+                  Effect.tap(() => Deferred.succeed(read, undefined)),
+                ),
             }),
           ),
           Effect.scoped,

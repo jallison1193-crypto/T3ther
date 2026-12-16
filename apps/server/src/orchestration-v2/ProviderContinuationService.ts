@@ -158,16 +158,24 @@ export const layer = Layer.effectDiscard(
       return resetAt === null || resetAt > now ? { runId: run.id, resetAt } : undefined;
     });
 
-    // A message_text wake exists only in its request, so keep it until the reset or the thread's next run.
+    // Keep the wake until the reset or the thread's next run: a message_text one exists only in its request,
+    // and a buffered one needs the adapter's latch and frames left alone to stay replayable.
     const holdForUsageLimit = Effect.fn("ProviderContinuationService.holdForUsageLimit")(function* (
       request: ProviderContinuationRequests.ProviderContinuationRequest,
       limit: { readonly runId: RunId; readonly resetAt: number | null },
       runs: OrchestrationV2ThreadProjection["runs"],
     ) {
-      // Ask the guard now: releasing the idle session invalidates it long before the limit lifts.
-      const { dispatchIfCurrent, ...held } = request;
-      if (dispatchIfCurrent !== undefined && Option.isNone(yield* dispatchIfCurrent(Effect.void))) {
-        return;
+      let held = request;
+      if (request.delivery === "message_text") {
+        // Ask the guard now: releasing the idle session invalidates it long before the limit lifts.
+        const { dispatchIfCurrent, ...unguarded } = request;
+        if (
+          dispatchIfCurrent !== undefined &&
+          Option.isNone(yield* dispatchIfCurrent(Effect.void))
+        ) {
+          return;
+        }
+        held = unguarded;
       }
       const knownRunIds = new Set(runs.map((run) => run.id));
       const nextRun = threads
@@ -179,6 +187,7 @@ export const layer = Layer.effectDiscard(
           Stream.runHead,
         );
       const now = yield* Clock.currentTimeMillis;
+      const release = Effect.suspend(() => held.clearIfCurrent?.() ?? Effect.void);
       yield* (
         limit.resetAt === null
           ? nextRun
@@ -192,7 +201,7 @@ export const layer = Layer.effectDiscard(
         Effect.andThen(threads.getThreadRecords(request.threadId, ["runs"])),
         Effect.flatMap((latest) =>
           latest.runs.some((run) => run.id === limit.runId && run.status === "rolled_back")
-            ? Effect.void
+            ? release
             : requests.offer(held),
         ),
         Effect.catchCause((cause) =>
@@ -200,7 +209,7 @@ export const layer = Layer.effectDiscard(
             threadId: request.threadId,
             providerThreadId: request.providerThreadId,
             cause,
-          }),
+          }).pipe(Effect.andThen(release)),
         ),
         Effect.forkScoped,
       );
@@ -243,14 +252,7 @@ export const layer = Layer.effectDiscard(
             threadId: request.threadId,
             providerThreadId: request.providerThreadId,
           });
-          if (request.delivery === "message_text") {
-            yield* holdForUsageLimit(request, limit, projection.runs);
-          } else if (request.clearIfCurrent !== undefined) {
-            // The provider keeps a buffered wake's output; only its latch needs releasing.
-            yield* request.clearIfCurrent();
-          } else if (request.dispatchIfCurrent !== undefined) {
-            yield* request.dispatchIfCurrent(Effect.void);
-          }
+          yield* holdForUsageLimit(request, limit, projection.runs);
           return;
         }
         if (request.delegatedCompletion !== undefined) {

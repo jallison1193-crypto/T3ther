@@ -159,9 +159,11 @@ const tetherRecipientId = (
     projectId === undefined
       ? undefined
       : settings?.projectSettingsOverrides[projectId]?.coordinatorThreadId;
-  return tether.notifyThreadId === undefined
-    ? coordinatorOf(childProjectId)
-    : (coordinatorOf(tether.notifyProjectId) ?? tether.notifyThreadId);
+  if (tether.notifyThreadId === undefined) return coordinatorOf(childProjectId);
+  // Only a tether stored without its launching project names the thread itself.
+  return tether.notifyProjectId === undefined
+    ? tether.notifyThreadId
+    : coordinatorOf(tether.notifyProjectId);
 };
 
 const deliveredKeyFor = (childThreadId: ThreadId, notifyThreadId: ThreadId, runId: RunId) =>
@@ -392,30 +394,21 @@ const make = Effect.gen(function* () {
     return settings?.projectSettingsOverrides[projectId]?.coordinatorThreadId;
   });
 
-  /**
-   * Who hears about the child now. A cross-project tether falls back to the launching thread when
-   * the launching project's coordinator is deleted; undefined means nobody is left.
-   */
+  // Undefined pauses reports. A cross-project tether stays stored, so a later coordinator gets them.
   const resolveTetherRecipientId = Effect.fnUntraced(function* (
     tether: CoordinatorTether,
     childProjectId: ProjectId | undefined,
-    deletedThreadId?: ThreadId,
   ) {
     const settings = yield* serverSettings.getSettings.pipe(
       Effect.catchCause(() => Effect.undefined),
     );
     const recipient = tetherRecipientId(tether, settings, childProjectId);
-    // Without settings the current coordinator is unknown, so nothing can be ruled out.
-    if (tether.notifyThreadId === undefined || settings === undefined) return recipient;
-    for (const candidate of [recipient, tether.notifyThreadId]) {
-      if (candidate === undefined || candidate === deletedThreadId) continue;
-      const found = yield* threads
-        .getThreadRecords(candidate, [])
-        .pipe(Effect.catchCause(() => Effect.undefined));
-      // A thread that cannot be read may still exist.
-      if (found === undefined || found.thread.deletedAt === null) return candidate;
-    }
-    return undefined;
+    if (tether.notifyThreadId === undefined || recipient === undefined) return recipient;
+    const found = yield* threads
+      .getThreadRecords(recipient, [])
+      .pipe(Effect.catchCause(() => Effect.undefined));
+    // Settings can still name a deleted coordinator. A thread that cannot be read may still exist.
+    return found === undefined || found.thread.deletedAt === null ? recipient : undefined;
   });
 
   // Untraced internal helper shared by deliverOneShotWake and deliverCoordinatorTether.
@@ -556,11 +549,7 @@ const make = Effect.gen(function* () {
     if (Option.isNone(settings)) return false;
     const crossProject = input.tether.notifyThreadId !== undefined;
     const coordinatorId = yield* resolveTetherRecipientId(input.tether, projectId);
-    // Cleared rather than marked delivered: there is no thread left to tell.
-    if (
-      coordinatorId === input.tether.childThreadId ||
-      (crossProject && coordinatorId === undefined)
-    ) {
+    if (coordinatorId === input.tether.childThreadId) {
       return coordinatorTethers.delete(input.tether.childThreadId);
     }
 
@@ -995,17 +984,17 @@ const make = Effect.gen(function* () {
         for (const childThreadId of Array.from(coordinatorTethers.keys())) {
           yield* childReactions.run(
             childThreadId,
-            Effect.gen(function* () {
+            Effect.suspend(() => {
               const tether = coordinatorTethers.get(childThreadId);
-              if (tether?.notifyThreadId === undefined) return;
-              const recipient = yield* resolveTetherRecipientId(
-                tether,
-                tether.projectId,
-                event.threadId,
-              );
-              if (recipient !== undefined) return;
+              // A tether that follows a project's coordinator outlives any one of them.
+              if (
+                tether?.notifyProjectId !== undefined ||
+                tether?.notifyThreadId !== event.threadId
+              ) {
+                return Effect.void;
+              }
               coordinatorTethers.delete(childThreadId);
-              yield* persist;
+              return persist;
             }),
           );
         }
@@ -1114,6 +1103,7 @@ const make = Effect.gen(function* () {
             if (child === undefined) return false;
             if (child.thread.deletedAt !== null) return coordinatorTethers.delete(childThreadId);
             if (
+              tether.notifyProjectId === undefined &&
               tether.notifyThreadId !== undefined &&
               (yield* resolveTetherRecipientId(tether, child.thread.projectId)) === undefined
             ) {

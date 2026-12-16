@@ -1,7 +1,6 @@
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import { EMPTY_ENVIRONMENT_THREAD_STATE } from "@t3tools/client-runtime/state/threads";
-import type { EnvironmentThreadState } from "@t3tools/client-runtime/state/threads";
 import {
   DEFAULT_SERVER_SETTINGS,
   EnvironmentId,
@@ -38,7 +37,14 @@ const mocks = vi.hoisted(() => ({
         ref: ScopedThreadRef,
       ) => Pick<EnvironmentThreadShell, "projectId" | "latestRun" | "runtime"> | null
     >(),
-  detail: vi.fn<() => EnvironmentThreadState>(),
+  detail: vi.fn<
+    (threadId: ThreadId) => {
+      readonly data: Option.Option<{
+        readonly thread: { readonly projectId: ProjectId };
+        readonly runs: ReadonlyArray<unknown>;
+      }>;
+    }
+  >(),
   connectedIds: vi.fn<() => ReadonlyArray<EnvironmentId>>(),
   settingsAtom: vi.fn<() => Atom.Atom<ServerSettings>>(),
   permissionAtom: vi.fn<() => Atom.Atom<boolean>>(),
@@ -64,7 +70,8 @@ vi.mock("~/state/entities", () => ({
 }));
 
 vi.mock("~/state/threads", () => ({
-  useEnvironmentThread: () => mocks.detail(),
+  useEnvironmentThread: (_environmentId: EnvironmentId, threadId: ThreadId) =>
+    mocks.detail(threadId),
 }));
 
 vi.mock("~/state/environments", () => ({
@@ -266,12 +273,10 @@ describe("TetherBar", () => {
     await readOnlyScreen.unmount();
 
     setup({ runStatus: "running", coordinatorThreadId: coordinatorId });
-    // A wake the outsider asked for itself is not a tether it can manage.
-    mocks.read.mockResolvedValue({ _tag: "Success", value: { tethered: true } });
     await using nonCoordScreen = await render(
       <TetherBar parentRef={scopeThreadRef(envId, outsiderId)} threadId={childId} />,
     );
-    await expect.poll(() => mocks.read.mock.calls.length).toBeGreaterThan(0);
+    expect(mocks.read).not.toHaveBeenCalled();
     await expect
       .element(nonCoordScreen.getByRole("region", { name: "Coordinator tether" }))
       .not.toBeInTheDocument();
@@ -337,27 +342,34 @@ describe("TetherBar", () => {
       .not.toBeInTheDocument();
   });
 
-  it("keeps Detach on the thread that still receives reports after losing its role", async () => {
-    setup({ runStatus: "running", coordinatorThreadId: null });
-    let status: { tethered: boolean; reportsToThreadId?: ThreadId } = {
-      tethered: true,
-      reportsToThreadId: outsiderId,
-    };
-    mocks.read.mockImplementation(async () => ({ _tag: "Success", value: status }));
-    mocks.command.mockImplementation(async () => {
-      status = { tethered: false };
-      return { _tag: "Success", value: status };
+  it("finds the launching project in the thread detail when its shell is missing", async () => {
+    setup({ runStatus: "running" });
+    const homeProjectId = ProjectId.make("project:home");
+    mocks.shell.mockImplementation((ref) =>
+      ref.threadId === coordinatorId ? null : makeShell("running"),
+    );
+    mocks.detail.mockImplementation((threadId) =>
+      threadId === coordinatorId
+        ? {
+            data: Option.some({ thread: { projectId: homeProjectId }, runs: [] }),
+          }
+        : EMPTY_ENVIRONMENT_THREAD_STATE,
+    );
+    mocks.settingsAtom.mockReturnValue(
+      Atom.make({
+        ...DEFAULT_SERVER_SETTINGS,
+        projectSettingsOverrides: { [homeProjectId]: { coordinatorThreadId: coordinatorId } },
+      }),
+    );
+    mocks.read.mockResolvedValue({
+      _tag: "Success",
+      value: { tethered: true, reportsToThreadId: coordinatorId },
     });
 
     await using screen = await render(
-      <TetherBar parentRef={scopeThreadRef(envId, outsiderId)} threadId={childId} />,
+      <TetherBar parentRef={scopeThreadRef(envId, coordinatorId)} threadId={childId} />,
     );
     const bar = screen.getByRole("region", { name: "Coordinator tether" });
-    await userEvent.click(bar.getByRole("button", { name: "Detach" }));
-
-    expect(mocks.command).toHaveBeenCalled();
-    await expect
-      .element(screen.getByRole("region", { name: "Coordinator tether" }))
-      .not.toBeInTheDocument();
+    await expect.element(bar.getByRole("button", { name: "Detach" })).toBeVisible();
   });
 });
