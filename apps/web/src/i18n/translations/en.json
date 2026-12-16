@@ -6873,6 +6873,8 @@
   ],
   "a9cefba5cb8794df": "Install update and restart T3ther?\n\nAny running tasks will be interrupted. Make sure you're ready before continuing.",
   "592fa6b64e637926": "Automatic updates are not available in this build.",
+  "03974322f19c508e": "No published release found yet.",
+  "fd5639b545281ae6": "Could not check for updates.",
   "21f3082feec7a4a3": "Updates unavailable",
   "785d723afe13e35d": "Check for updates",
   "f1db4339a19ab6c7": "Unable to open release notes",

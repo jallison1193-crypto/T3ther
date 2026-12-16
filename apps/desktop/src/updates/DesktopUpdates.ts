@@ -283,6 +283,10 @@ function summarizeCause(cause: unknown, depth: number): string {
   return `${errorTag(cause)}${code}${message}${nested}`;
 }
 
+function hasErrorCode(cause: unknown, code: string): boolean {
+  return typeof cause === "object" && cause !== null && "code" in cause && cause.code === code;
+}
+
 export function describeUpdateErrorCause(cause: unknown): string {
   try {
     return summarizeCause(cause, 0)
@@ -651,7 +655,13 @@ export const make = Effect.gen(function* () {
               // A failed check does not withdraw the offer an earlier check found.
               current.status === "available"
                 ? { ...current, checkedAt: failedAt }
-                : reduceDesktopUpdateStateOnCheckFailure(current, error.message, failedAt),
+                : reduceDesktopUpdateStateOnCheckFailure(
+                    current,
+                    error.message,
+                    failedAt,
+                    undefined,
+                    hasErrorCode(error.cause, "ERR_UPDATER_NO_PUBLISHED_VERSIONS"),
+                  ),
             );
             yield* logUpdaterError(error.message, {
               errorTag: error._tag,
@@ -1263,15 +1273,21 @@ export const make = Effect.gen(function* () {
 
     if (Option.isNone(activeAction)) {
       const checkedAt = yield* currentIsoTimestamp;
-      yield* updateState(({ trackMismatch: _trackMismatch, ...current }) => ({
-        ...current,
-        status: "error",
-        message: error.message,
-        checkedAt,
-        downloadPercent: null,
-        errorContext: current.errorContext,
-        canRetry: getCanRetryFromState(current),
-      }));
+      yield* updateState(
+        ({
+          trackMismatch: _trackMismatch,
+          noPublishedRelease: _noPublishedRelease,
+          ...current
+        }) => ({
+          ...current,
+          status: "error",
+          message: error.message,
+          checkedAt,
+          downloadPercent: null,
+          errorContext: current.errorContext,
+          canRetry: getCanRetryFromState(current),
+        }),
+      );
     }
 
     yield* logUpdaterError(error.message, {
