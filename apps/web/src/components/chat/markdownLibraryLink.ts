@@ -1,4 +1,8 @@
-import { canonicalLibraryPath, parseLibraryOpenKey } from "../htmlLibrary/htmlLibraryPages";
+import {
+  canonicalLibraryPath,
+  parseLibraryArtifactKey,
+  parseLibraryOpenKey,
+} from "../htmlLibrary/htmlLibraryPages";
 
 const ABSOLUTE_HTTP = /^https?:\/\/[^/?#\\]*([^?#]*)(\?[^#]*)?/i;
 const CONTROL_OR_BACKSLASH = /\\|[\u0000-\u001f\u007f]/;
@@ -13,8 +17,15 @@ function libraryHrefFromRoute(path: string, query: string): string | null {
   if (prefix === null) return null;
   const params = new URLSearchParams(query);
   const opens = params.getAll("open");
-  if (opens.length !== 1 || parseLibraryOpenKey(opens[0]!).kind === "invalid") return null;
-  return `${prefix}?${new URLSearchParams({ open: opens[0]! }).toString()}`;
+  const artifacts = params.getAll("artifact");
+  // A link names a version or a page's latest, never both.
+  if (opens.length + artifacts.length !== 1) return null;
+  if (opens.length === 1) {
+    if (parseLibraryOpenKey(opens[0]!).kind === "invalid") return null;
+    return `${prefix}?${new URLSearchParams({ open: opens[0]! }).toString()}`;
+  }
+  if (parseLibraryArtifactKey(artifacts[0]!) === null) return null;
+  return `${prefix}?${new URLSearchParams({ artifact: artifacts[0]! }).toString()}`;
 }
 
 function originOf(url: string): string | null {
@@ -27,8 +38,8 @@ function originOf(url: string): string | null {
 }
 
 /**
- * The router href a private Library link points at, rebuilt from the page path and the `open`
- * key alone, so no other parameter or route rides along. Only app-relative paths and this app's
+ * The router href a private Library link points at, rebuilt from the page path and the `open` or
+ * `artifact` key alone, so no other parameter or route rides along. Only app-relative paths and this app's
  * own http(s) origin qualify; null for anything else.
  */
 export function resolveMarkdownLibraryLink(

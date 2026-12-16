@@ -89,6 +89,8 @@ import {
   htmlLibraryEntryOverrideChange,
   htmlLibraryPatchApplied,
   isValidLibraryEntryTitle,
+  libraryArtifactKey,
+  libraryArtifactKeyFromSearch,
   libraryEntriesSignature,
   libraryEntryKey,
   libraryEntryLink,
@@ -96,10 +98,13 @@ import {
   libraryOpenKeyFromSearch,
   libraryPageView,
   librarySources,
+  libraryUrlWithArtifact,
   libraryUrlWithOpen,
   loadDirectLibraryEntry,
+  loadLatestLibraryEntry,
   loadLibraryPages,
   loadPinnedLibraryEntries,
+  parseLibraryArtifactKey,
   parseLibraryOpenKey,
   startLibrary,
   type HtmlLibraryEntry,
@@ -142,10 +147,12 @@ function LibraryPreview({
   entry,
   close,
   onAskForChanges,
+  notice,
 }: {
   readonly entry: HtmlLibraryEntry;
   readonly close: () => void;
   readonly onAskForChanges: (entry: HtmlLibraryEntry) => void;
+  readonly notice?: ReactNode;
 }) {
   const connected = useConnectedEnvironmentIds().includes(entry.environmentId);
   const asset = useLongLivedAssetUrl(connected ? entry.environmentId : null, {
@@ -163,6 +170,7 @@ function LibraryPreview({
         threadRef={scopeThreadRef(entry.environmentId, entry.threadId)}
         onClose={close}
         onAskForChanges={() => onAskForChanges(entry)}
+        notice={notice}
       />
     );
   }
@@ -435,7 +443,7 @@ function LibraryEntryRow({
   readonly onTogglePin: (entry: HtmlLibraryEntry) => void;
   readonly onRename: (entry: HtmlLibraryEntry) => void;
   readonly onAskForChanges: (entry: HtmlLibraryEntry) => void;
-  readonly onCopyLink: (entry: HtmlLibraryEntry) => void;
+  readonly onCopyLink: (entry: HtmlLibraryEntry, kind: "version" | "latest") => void;
 }) {
   const gt = useGT();
   return (
@@ -470,9 +478,13 @@ function LibraryEntryRow({
               <PencilIcon />
               <T>Rename</T>
             </MenuItem>
-            <MenuItem onClick={() => onCopyLink(entry)}>
+            <MenuItem onClick={() => onCopyLink(entry, "version")}>
               <LinkIcon />
               <T>Copy link</T>
+            </MenuItem>
+            <MenuItem onClick={() => onCopyLink(entry, "latest")}>
+              <LinkIcon />
+              <T>Copy link to latest</T>
             </MenuItem>
             <MenuItem onClick={() => onAskForChanges(entry)}>
               <MessageSquareIcon />
@@ -490,6 +502,7 @@ function LibraryResults({
   mode,
   environments,
   openKey,
+  artifactKey,
   onClearOpen,
   onShowAll,
 }: {
@@ -497,13 +510,14 @@ function LibraryResults({
   readonly mode: LibraryMode;
   readonly environments: ReturnType<typeof useEnvironments>["environments"];
   readonly openKey: string | null;
+  readonly artifactKey: string | null;
   readonly onClearOpen: () => void;
   readonly onShowAll: () => void;
 }) {
   const gt = useGT();
   const m = useMessages();
   const navigate = useNavigate();
-  const { pathname } = useLocation();
+  const { pathname, searchStr, hash } = useLocation();
   const pinnedHeadingId = useId();
   const recentHeadingId = useId();
   const connected = useConnectedEnvironmentIds();
@@ -520,6 +534,14 @@ function LibraryResults({
   const [renaming, setRenaming] = useState<HtmlLibraryEntry | null>(null);
   const [renameError, setRenameError] = useState<string | null>(null);
   const [direct, setDirect] = useState<{
+    readonly key: string;
+    readonly result: LibraryDirectResult;
+  } | null>(null);
+  const [latest, setLatest] = useState<{
+    readonly key: string;
+    readonly result: LibraryDirectResult;
+  } | null>(null);
+  const [newer, setNewer] = useState<{
     readonly key: string;
     readonly result: LibraryDirectResult;
   } | null>(null);
@@ -656,9 +678,31 @@ function LibraryResults({
     ),
   );
 
+  const resolveLatest = useStableCallback(
+    (target: NonNullable<ReturnType<typeof parseLibraryArtifactKey>>, signal: AbortSignal) =>
+      loadLatestLibraryEntry(sources, target, (environmentId, input) =>
+        readSource(environmentId, input, signal),
+      ),
+  );
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- an artifact link names a page, not a version, so its newest version is fetched on its own and the request is cancelled when the link is closed or changed
+  useEffect(() => {
+    if (artifactKey === null || openKey !== null) return;
+    const target = parseLibraryArtifactKey(artifactKey);
+    if (target === null) return;
+    const controller = new AbortController();
+    void resolveLatest(target, controller.signal).then((result) => {
+      if (!controller.signal.aborted) setLatest({ key: artifactKey, result });
+    });
+    return () => {
+      controller.abort();
+      setLatest(null);
+    };
+  }, [artifactKey, openKey, resolveLatest]);
+
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a link names its page exactly, so it is fetched on its own and the request is cancelled when the link is closed or changed
   useEffect(() => {
-    if (openKey === null) return;
+    if (openKey === null || artifactKey !== null) return;
     const parsed = parseLibraryOpenKey(openKey);
     if (parsed.kind !== "direct") return;
     const controller = new AbortController();
@@ -669,35 +713,38 @@ function LibraryResults({
       controller.abort();
       setDirect(null);
     };
-  }, [openKey, resolveDirect]);
+  }, [openKey, artifactKey, resolveDirect]);
 
-  const handleCopyLink = useStableCallback(async (entry: HtmlLibraryEntry) => {
-    const link = libraryEntryLink({
-      pathname,
-      entry,
-      currentOrigin: window.location.origin,
-      desktop: isElectron,
-    });
-    if (link === null) {
-      setActionError(gt`Failed to copy link to the clipboard.`);
-      return;
-    }
-    const copied = await settlePromise(() =>
-      writeTextToClipboard(link, {
-        target: "link",
-        unavailableMessage: msg("Clipboard API is unavailable while copying link."),
-        failureMessage: msg("Failed to copy link to the clipboard."),
-      }),
-    );
-    if (copied._tag === "Failure") {
-      setActionError(
-        thrownErrorMessage(squashAtomCommandFailure(copied), m) ?? gt`An error occurred.`,
+  const handleCopyLink = useStableCallback(
+    async (entry: HtmlLibraryEntry, kind: "version" | "latest") => {
+      const link = libraryEntryLink({
+        pathname,
+        entry,
+        currentOrigin: window.location.origin,
+        desktop: isElectron,
+        kind,
+      });
+      if (link === null) {
+        setActionError(gt`Failed to copy link to the clipboard.`);
+        return;
+      }
+      const copied = await settlePromise(() =>
+        writeTextToClipboard(link, {
+          target: "link",
+          unavailableMessage: msg("Clipboard API is unavailable while copying link."),
+          failureMessage: msg("Failed to copy link to the clipboard."),
+        }),
       );
-      return;
-    }
-    setActionError(null);
-    toastManager.add({ type: "success", title: gt`Link copied` });
-  });
+      if (copied._tag === "Failure") {
+        setActionError(
+          thrownErrorMessage(squashAtomCommandFailure(copied), m) ?? gt`An error occurred.`,
+        );
+        return;
+      }
+      setActionError(null);
+      toastManager.add({ type: "success", title: gt`Link copied` });
+    },
+  );
 
   const handleAskForChanges = useStableCallback((entry: HtmlLibraryEntry) => {
     setSelected(null);
@@ -718,7 +765,16 @@ function LibraryResults({
   const recentEntries = view.entries.filter(
     (entry) => !entry.pinned && !pinnedKeys.has(libraryEntryKey(entry)),
   );
-  const openTarget = openKey === null ? null : parseLibraryOpenKey(openKey);
+  const linkConflict = openKey !== null && artifactKey !== null;
+  const openTarget =
+    openKey === null
+      ? null
+      : linkConflict
+        ? { kind: "invalid" as const }
+        : parseLibraryOpenKey(openKey);
+  const artifactTarget =
+    artifactKey === null || linkConflict ? null : parseLibraryArtifactKey(artifactKey);
+  const latestResult = latest !== null && latest.key === artifactKey ? latest.result : null;
   const directResult = direct !== null && direct.key === openKey ? direct.result : null;
   const loadedOpenEntry =
     openKey === null || openTarget === null
@@ -736,23 +792,65 @@ function LibraryResults({
         null);
   const openEntry =
     loadedOpenEntry ?? (directResult?.status === "found" ? directResult.entry : null);
-  const activeSelected = openEntry ?? selected;
-  const openStatus =
-    activeSelected !== null || openTarget === null
+  const latestEntry = latestResult?.status === "found" ? latestResult.entry : null;
+  const activeSelected = openEntry ?? latestEntry ?? selected;
+  const artifactStatus =
+    artifactKey === null
       ? null
-      : openTarget.kind === "invalid"
+      : artifactTarget === null
         ? "missing"
-        : openTarget.kind === "direct"
-          ? directResult === null
-            ? "loading"
-            : directResult.status === "found"
-              ? null
-              : directResult.status
-          : null;
+        : latestResult === null
+          ? "loading"
+          : latestResult.status === "found"
+            ? null
+            : latestResult.status;
+  const openStatus =
+    activeSelected !== null
+      ? null
+      : linkConflict
+        ? "missing"
+        : artifactStatus !== null
+          ? artifactStatus
+          : openTarget === null
+            ? null
+            : openTarget.kind === "invalid"
+              ? "missing"
+              : openTarget.kind === "direct"
+                ? directResult === null
+                  ? "loading"
+                  : directResult.status === "found"
+                    ? null
+                    : directResult.status
+                : null;
+  const watchedArtifactKey =
+    openKey !== null && openEntry !== null && !linkConflict ? libraryArtifactKey(openEntry) : null;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a version link asks the server whether the page has a newer version, and the request is cancelled when the link is closed or changed
+  useEffect(() => {
+    if (watchedArtifactKey === null) return;
+    const target = parseLibraryArtifactKey(watchedArtifactKey);
+    if (target === null) return;
+    const controller = new AbortController();
+    void resolveLatest(target, controller.signal).then((result) => {
+      if (!controller.signal.aborted) setNewer({ key: watchedArtifactKey, result });
+    });
+    return () => {
+      controller.abort();
+      setNewer(null);
+    };
+  }, [watchedArtifactKey, resolveLatest]);
+
+  const newerEntry =
+    openEntry !== null &&
+    newer !== null &&
+    newer.key === watchedArtifactKey &&
+    newer.result.status === "found" &&
+    newer.result.entry.itemId !== openEntry.itemId
+      ? newer.result.entry
+      : null;
   const closeSelected = () => {
     setSelected(null);
     setDirect(null);
-    if (openKey !== null) onClearOpen();
+    if (openKey !== null || artifactKey !== null) onClearOpen();
   };
   const labels = new Map(environments.map(({ environmentId, label }) => [environmentId, label]));
   const hasPinned = pinnedEntries.length > 0;
@@ -805,7 +903,7 @@ function LibraryResults({
                   setRenaming(target);
                 }}
                 onAskForChanges={handleAskForChanges}
-                onCopyLink={(target) => void handleCopyLink(target)}
+                onCopyLink={(target, kind) => void handleCopyLink(target, kind)}
               />
             ))}
           </ul>
@@ -836,7 +934,7 @@ function LibraryResults({
                   setRenaming(target);
                 }}
                 onAskForChanges={handleAskForChanges}
-                onCopyLink={(target) => void handleCopyLink(target)}
+                onCopyLink={(target, kind) => void handleCopyLink(target, kind)}
               />
             ))}
           </ul>
@@ -875,6 +973,31 @@ function LibraryResults({
           entry={activeSelected}
           close={closeSelected}
           onAskForChanges={handleAskForChanges}
+          notice={
+            newerEntry === null ? null : (
+              <>
+                <span>
+                  <T>A newer version exists.</T>
+                </span>
+                <Button
+                  size="sm"
+                  variant="overlay"
+                  onClick={() =>
+                    void navigate({
+                      href: libraryUrlWithArtifact(
+                        pathname,
+                        searchStr,
+                        hash,
+                        libraryArtifactKey(newerEntry),
+                      ),
+                    })
+                  }
+                >
+                  <T>Open latest</T>
+                </Button>
+              </>
+            )
+          }
         />
       ) : null}
       {openStatus ? <LibraryOpenStatus state={openStatus} close={closeSelected} /> : null}
@@ -1120,6 +1243,7 @@ function HtmlLibraryContent({
   const view = libraryViewFromSearch(location.searchStr);
   const mode = libraryModeFromSearch(location.searchStr);
   const openKey = libraryOpenKeyFromSearch(location.searchStr);
+  const artifactKey = libraryArtifactKeyFromSearch(location.searchStr);
   const clearOpen = () =>
     void navigate({
       href: libraryUrlWithOpen(location.pathname, location.searchStr, location.hash, null),
@@ -1243,6 +1367,7 @@ function HtmlLibraryContent({
                   mode={mode}
                   environments={environments}
                   openKey={openKey}
+                  artifactKey={artifactKey}
                   onClearOpen={clearOpen}
                   onShowAll={() => showMode("all")}
                 />

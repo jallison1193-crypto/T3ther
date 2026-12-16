@@ -196,6 +196,8 @@ export class HtmlRender extends Context.Service<
         readonly threadId: ThreadId;
         readonly title: string;
         readonly height: number;
+        // Publishes a new version of an earlier page instead of a new page.
+        readonly artifactId?: string | undefined;
       },
     ) => Effect.Effect<
       HtmlRenderReference,
@@ -591,6 +593,7 @@ const make = Effect.gen(function* () {
       readonly threadId: ThreadId;
       readonly title: string;
       readonly height: number;
+      readonly artifactId?: string | undefined;
     },
   ) {
     const source = yield* readSource(input);
@@ -609,6 +612,7 @@ const make = Effect.gen(function* () {
     }
     const baseReference: HtmlRenderReference = {
       attachmentId,
+      artifactId: input.artifactId ?? attachmentId,
       title: input.title.trim().slice(0, HTML_RENDER_MAX_TITLE_LENGTH) || "HTML",
       height: clampHtmlRenderHeight(input.height),
     };
@@ -629,6 +633,7 @@ const make = Effect.gen(function* () {
               path: "path" in input ? input.path : undefined,
               title: input.title,
               height: input.height,
+              artifactId: input.artifactId,
             },
             reference,
           )

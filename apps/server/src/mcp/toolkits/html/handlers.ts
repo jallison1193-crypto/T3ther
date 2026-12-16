@@ -80,9 +80,16 @@ const handlers = {
       const htmlRender = yield* HtmlRender.HtmlRender;
       const source = yield* pageSource(input);
       const reference = yield* htmlRender
-        .publish({ ...source, threadId: thread.threadId, title: input.title, height: input.height })
+        .publish({
+          ...source,
+          threadId: thread.threadId,
+          title: input.title,
+          height: input.height,
+          artifactId: input.artifactId,
+        })
         .pipe(Effect.mapError(toFailure));
       return {
+        artifactId: reference.artifactId ?? reference.attachmentId,
         htmlRender: reference,
         message:
           "Shown to the reader above your reply. Don't mention or describe the page; reply with only what it doesn't already say.",

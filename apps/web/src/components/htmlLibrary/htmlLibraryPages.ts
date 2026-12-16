@@ -143,6 +143,38 @@ export function parseLibraryOpenKey(key: string): LibraryOpenTarget {
   return { kind: "direct", target: { environmentId, attachmentId, threadId, itemId } };
 }
 
+export interface LibraryArtifactTarget {
+  readonly environmentId: EnvironmentId;
+  readonly artifactId: string;
+}
+
+const decodeArtifactKey = Schema.decodeUnknownOption(
+  Schema.Tuple([EnvironmentId, Schema.NonEmptyString.check(Schema.isMaxLength(256))]),
+);
+
+/** The two-part key of an artifact link, which opens a page's newest version. */
+export function parseLibraryArtifactKey(key: string): LibraryArtifactTarget | null {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(key);
+  } catch {
+    return null;
+  }
+  const decoded = Option.getOrNull(decodeArtifactKey(parsed));
+  return decoded === null ? null : { environmentId: decoded[0], artifactId: decoded[1] };
+}
+
+/** Pages published before versions existed have no artifactId: each is its own artifact. */
+function libraryEntryArtifactId(entry: Pick<HtmlLibraryEntry, "artifactId" | "attachmentId">) {
+  return entry.artifactId ?? entry.attachmentId;
+}
+
+export function libraryArtifactKey(
+  entry: Pick<HtmlLibraryEntry, "environmentId" | "artifactId" | "attachmentId">,
+) {
+  return JSON.stringify([entry.environmentId, libraryEntryArtifactId(entry)]);
+}
+
 export function libraryEntryMatchesTarget(entry: HtmlLibraryEntry, target: LibraryDirectTarget) {
   return (
     entry.environmentId === target.environmentId &&
@@ -190,6 +222,8 @@ export function libraryEntryLink(input: {
   readonly entry: Parameters<typeof libraryDirectOpenKey>[0] & { readonly title: string };
   readonly currentOrigin: string;
   readonly desktop: boolean;
+  /** `latest` links the page itself, so it opens whichever version is newest. */
+  readonly kind?: "version" | "latest";
 }): string | null {
   // The router may hand back the project key decoded, slashes included.
   const routed = /^\/projects\/(.+)\/library\/?$/.exec(input.pathname);
@@ -199,7 +233,11 @@ export function libraryEntryLink(input: {
       : input.pathname,
   );
   if (pathname === null) return null;
-  const relative = libraryUrlWithOpen(pathname, "", "", libraryDirectOpenKey(input.entry))
+  const relative = (
+    input.kind === "latest"
+      ? libraryUrlWithArtifact(pathname, "", "", libraryArtifactKey(input.entry))
+      : libraryUrlWithOpen(pathname, "", "", libraryDirectOpenKey(input.entry))
+  )
     .replace(/\(/g, "%28")
     .replace(/\)/g, "%29");
   if (input.desktop) {
@@ -215,6 +253,17 @@ export function libraryOpenKeyFromSearch(search: string): string | null {
   return value !== null && value.length > 0 ? value : null;
 }
 
+export function libraryArtifactKeyFromSearch(search: string): string | null {
+  const value = new URLSearchParams(search).get("artifact");
+  return value !== null && value.length > 0 ? value : null;
+}
+
+function libraryUrl(pathname: string, params: URLSearchParams, hash: string) {
+  const query = params.toString();
+  return `${pathname}${query.length > 0 ? `?${query}` : ""}${hash}`;
+}
+
+/** A link names one page by version or by artifact, never both; setting one clears the other. */
 export function libraryUrlWithOpen(
   pathname: string,
   searchStr: string,
@@ -222,13 +271,29 @@ export function libraryUrlWithOpen(
   openKey: string | null,
 ): string {
   const params = new URLSearchParams(searchStr);
+  params.delete("artifact");
   if (openKey === null) {
     params.delete("open");
   } else {
     params.set("open", openKey);
   }
-  const query = params.toString();
-  return `${pathname}${query.length > 0 ? `?${query}` : ""}${hash}`;
+  return libraryUrl(pathname, params, hash);
+}
+
+export function libraryUrlWithArtifact(
+  pathname: string,
+  searchStr: string,
+  hash: string,
+  artifactKey: string | null,
+): string {
+  const params = new URLSearchParams(searchStr);
+  params.delete("open");
+  if (artifactKey === null) {
+    params.delete("artifact");
+  } else {
+    params.set("artifact", artifactKey);
+  }
+  return libraryUrl(pathname, params, hash);
 }
 
 export function askForChangesPrompt(existingPrompt: string, title: string): string {
@@ -400,5 +465,46 @@ export async function loadDirectLibraryEntry(
   for (const result of results) {
     if (typeof result === "object") return { status: "found", entry: result };
   }
+  return { status: results.includes("unavailable") ? "unavailable" : "missing" };
+}
+
+/**
+ * Like `loadDirectLibraryEntry`, for a page's newest version. An older server ignores `latest` and
+ * answers with its first page, so a row counts only when it belongs to the artifact asked for.
+ */
+export async function loadLatestLibraryEntry(
+  sources: readonly Source[],
+  target: LibraryArtifactTarget,
+  readPage: (
+    environmentId: EnvironmentId,
+    input: OrchestrationV2ListHtmlLibraryInput,
+  ) => Promise<OrchestrationV2ListHtmlLibraryResult>,
+): Promise<LibraryDirectResult> {
+  const matching = sources.filter((source) => source.environmentId === target.environmentId);
+  const results = await Promise.all(
+    matching.map(async (source) => {
+      try {
+        const page = await readPage(source.environmentId, {
+          mode: "all",
+          ...(source.projectIds === undefined ? {} : { projectIds: source.projectIds }),
+          latest: { artifactId: target.artifactId },
+        });
+        const found = page.entries
+          .map((entry) => ({ ...entry, environmentId: source.environmentId }))
+          .find(
+            (entry) =>
+              libraryEntryArtifactId(entry) === target.artifactId &&
+              (source.projectIds === undefined || source.projectIds.includes(entry.projectId)),
+          );
+        return found ?? ("missing" as const);
+      } catch {
+        return "unavailable" as const;
+      }
+    }),
+  );
+  const found = results
+    .filter((result): result is HtmlLibraryEntry => typeof result === "object")
+    .sort((a, b) => comparePosition(a, b));
+  if (found[0] !== undefined) return { status: "found", entry: found[0] };
   return { status: results.includes("unavailable") ? "unavailable" : "missing" };
 }

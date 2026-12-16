@@ -8,6 +8,36 @@ const open = new URLSearchParams({ open: key }).toString();
 const web = { currentOrigin: "http://localhost:3773" };
 const desktop = { currentOrigin: "t3code://app" };
 
+const artifactKey = JSON.stringify(["env-1", "att-1"]);
+const artifact = new URLSearchParams({ artifact: artifactKey }).toString();
+
+describe("resolveMarkdownLibraryLink artifact links", () => {
+  it("opens a page's latest version from a relative or same-origin link", () => {
+    expect(resolveMarkdownLibraryLink(`/library?${artifact}`, web)).toBe(`/library?${artifact}`);
+    expect(resolveMarkdownLibraryLink(`/projects/a%2Fb/library?${artifact}`, desktop)).toBe(
+      `/projects/a%2Fb/library?${artifact}`,
+    );
+    expect(
+      resolveMarkdownLibraryLink(`http://localhost:3773/library?${artifact}&x=1#top`, web),
+    ).toBe(`/library?${artifact}`);
+    expect(resolveMarkdownLibraryLink(`https://app.t3.codes/library?${artifact}`, web)).toBeNull();
+  });
+
+  it("accepts exactly one of open or artifact, each once and well formed", () => {
+    for (const href of [
+      `/library?${open}&${artifact}`,
+      `/library?${artifact}&${artifact}`,
+      "/library?artifact=",
+      "/library?artifact=not-json",
+      `/library?artifact=${encodeURIComponent(JSON.stringify(["env-1"]))}`,
+      `/library?artifact=${encodeURIComponent(JSON.stringify(["env-1", "a", "b", "c"]))}`,
+      `/library?artifact=${encodeURIComponent(JSON.stringify(["env-1", "a".repeat(257)]))}`,
+    ]) {
+      expect(resolveMarkdownLibraryLink(href, web), href).toBeNull();
+    }
+  });
+});
+
 describe("resolveMarkdownLibraryLink", () => {
   it("opens global and project routes from relative and same-origin links", () => {
     expect(resolveMarkdownLibraryLink(`/library?${open}`, web)).toBe(`/library?${open}`);

@@ -19,7 +19,13 @@ import { useRightPanelStore } from "~/rightPanelStore";
 import { render } from "../../../test/render";
 import { SidebarProvider } from "../ui/sidebar";
 import { HtmlLibraryPage } from "./HtmlLibraryPage";
-import { libraryDirectOpenKey, libraryEntryKey, libraryUrlWithOpen } from "./htmlLibraryPages";
+import {
+  libraryArtifactKey,
+  libraryDirectOpenKey,
+  libraryEntryKey,
+  libraryUrlWithArtifact,
+  libraryUrlWithOpen,
+} from "./htmlLibraryPages";
 
 const primary = EnvironmentId.make("primary");
 const remote = EnvironmentId.make("remote");
@@ -681,4 +687,186 @@ it("copies a private link to the page without filters or signed URLs", async () 
   expect([...copied.searchParams]).toEqual([["open", linkedKey()]]);
   expect(copied.hash).toBe("");
   expect(copied.href).not.toMatch(/token|signature|credential|\.html/i);
+});
+
+const newerEntry = {
+  ...linkedEntry,
+  updatedAt: "2025-01-03T00:00:00.000Z",
+  itemId: TurnItemId.make("item-newer"),
+  attachmentId: "newer-att",
+  artifactId: "linked-att",
+  title: "Newer report",
+};
+const linkedArtifactKey = (environmentId: EnvironmentId = remote) =>
+  libraryArtifactKey({ ...linkedEntry, environmentId });
+
+it("opens an artifact link on the newest version with one latest request, then clears it on close", async () => {
+  using _settings = setup();
+  mocks.read.mockImplementation(async ({ environmentId, input }) => ({
+    _tag: "Success",
+    value: {
+      entries: environmentId === remote && input.latest ? [newerEntry] : [],
+      nextCursor: null,
+    },
+  }));
+  mocks.asset.mockReturnValue({
+    _tag: "Success",
+    url: "https://build-machine.test/newer-att.html",
+    expiresAt: Number.MAX_SAFE_INTEGER,
+  });
+
+  await using screen = await render(
+    <SidebarProvider>
+      <HtmlLibraryPage />
+    </SidebarProvider>,
+    { router: libraryUrlWithArtifact("/library", "?mode=work", "", linkedArtifactKey()) },
+  );
+
+  const dialog = page.getByRole("dialog", { name: "Expanded Newer report preview" });
+  await expect.element(dialog).toBeVisible();
+  const latestCalls = mocks.read.mock.calls.filter(([target]) => target.input.latest);
+  expect(latestCalls).toEqual([
+    [
+      {
+        environmentId: remote,
+        input: { mode: "all", latest: { artifactId: "linked-att" } },
+      },
+      expect.anything(),
+    ],
+  ]);
+  expect(mocks.asset.mock.calls.at(-1)?.[0]).toBe(remote);
+  // The newest version is already open, so there is nothing newer to point at.
+  expect(page.getByText("A newer version exists.").elements()).toHaveLength(0);
+
+  await userEvent.click(dialog.getByRole("button", { name: "Close" }));
+  await expect.element(dialog).not.toBeInTheDocument();
+  expect(screen.router?.state.location.searchStr).toBe("?mode=work");
+
+  // Pushing the link again reopens it and Back closes it; a link carrying both parameters names no page.
+  const artifactHref = libraryUrlWithArtifact("/library", "?mode=work", "", linkedArtifactKey());
+  await screen.router!.navigate({ href: artifactHref });
+  await expect.element(dialog).toBeVisible();
+  screen.router!.history.back();
+  await expect.element(dialog).not.toBeInTheDocument();
+  const both = `/library?open=${encodeURIComponent(linkedKey())}&artifact=${encodeURIComponent(linkedArtifactKey())}`;
+  await screen.router!.navigate({ href: both });
+  await expect.element(page.getByRole("dialog", { name: "Page unavailable" })).toBeVisible();
+});
+
+it("tells a version link that a newer version exists and links to it", async () => {
+  using _settings = setup();
+  mocks.read.mockImplementation(async ({ environmentId, input }) => ({
+    _tag: "Success",
+    value: {
+      entries:
+        environmentId !== remote
+          ? []
+          : input.latest
+            ? [newerEntry]
+            : input.exact
+              ? [linkedEntry]
+              : [],
+      nextCursor: null,
+    },
+  }));
+  mocks.asset.mockReturnValue({
+    _tag: "Success",
+    url: "https://build-machine.test/page.html",
+    expiresAt: Number.MAX_SAFE_INTEGER,
+  });
+
+  await using screen = await render(
+    <SidebarProvider>
+      <HtmlLibraryPage />
+    </SidebarProvider>,
+    { router: libraryUrlWithOpen("/library", "", "", linkedKey()) },
+  );
+  const older = page.getByRole("dialog", { name: "Expanded Older report preview" });
+  await expect.element(older).toBeVisible();
+  await expect.element(older.getByText("A newer version exists.")).toBeVisible();
+
+  await userEvent.click(older.getByRole("button", { name: "Open latest" }));
+  await expect
+    .element(page.getByRole("dialog", { name: "Expanded Newer report preview" }))
+    .toBeVisible();
+  expect(new URLSearchParams(screen.router?.state.location.searchStr).get("artifact")).toBe(
+    linkedArtifactKey(),
+  );
+  expect(new URLSearchParams(screen.router?.state.location.searchStr).has("open")).toBe(false);
+  // Back returns to the version that was linked.
+  screen.router!.history.back();
+  await expect.element(older).toBeVisible();
+});
+
+it("shows no newer-version note on the newest version, or when an older server ignores latest", async () => {
+  using _settings = setup();
+  // An older server ignores `latest` and answers with an unrelated first page.
+  mocks.read.mockImplementation(async ({ environmentId, input }) => ({
+    _tag: "Success",
+    value: {
+      entries:
+        environmentId !== remote
+          ? []
+          : input.latest
+            ? [{ ...newerEntry, artifactId: "something-else", attachmentId: "unrelated" }]
+            : input.exact
+              ? [linkedEntry]
+              : [],
+      nextCursor: null,
+    },
+  }));
+  mocks.asset.mockReturnValue({
+    _tag: "Success",
+    url: "https://build-machine.test/page.html",
+    expiresAt: Number.MAX_SAFE_INTEGER,
+  });
+
+  await using screen = await render(
+    <SidebarProvider>
+      <HtmlLibraryPage />
+    </SidebarProvider>,
+    { router: libraryUrlWithOpen("/library", "", "", linkedKey()) },
+  );
+  const older = page.getByRole("dialog", { name: "Expanded Older report preview" });
+  await expect.element(older).toBeVisible();
+  await vi.waitFor(() =>
+    expect(mocks.read.mock.calls.filter(([target]) => target.input.latest)).toHaveLength(1),
+  );
+  expect(page.getByText("A newer version exists.").elements()).toHaveLength(0);
+
+  // The same mismatch behind an artifact link is a missing page, not someone else's page.
+  await screen.router!.navigate({
+    href: libraryUrlWithArtifact("/library", "", "", linkedArtifactKey()),
+  });
+  const unavailable = page.getByRole("dialog", { name: "Page unavailable" });
+  await expect.element(unavailable).toBeVisible();
+  await expect
+    .element(unavailable.getByText("It may have been removed, or you may not have access to it."))
+    .toBeVisible();
+  expect(mocks.asset.mock.calls.every(([environmentId]) => environmentId === remote)).toBe(true);
+});
+
+it("copies a link to the latest version beside the version link", async () => {
+  using _settings = setup();
+  mocks.copy.mockResolvedValue(true);
+  mocks.read.mockImplementation(async ({ environmentId }) => ({
+    _tag: "Success",
+    value: { entries: environmentId === remote ? [newerEntry] : [], nextCursor: null },
+  }));
+
+  await using screen = await render(
+    <SidebarProvider>
+      <HtmlLibraryPage />
+    </SidebarProvider>,
+    { router: "/library?mode=code&view=pages" },
+  );
+  await expect.element(screen.getByText("Newer report")).toBeVisible();
+  await userEvent.click(screen.getByRole("button", { name: "Page actions" }));
+  await userEvent.click(page.getByRole("menuitem", { name: "Copy link to latest" }));
+
+  await vi.waitFor(() => expect(mocks.copy).toHaveBeenCalledTimes(1));
+  const copied = new URL(mocks.copy.mock.calls[0]?.[0]);
+  expect(copied.pathname).toBe("/library");
+  expect([...copied.searchParams]).toEqual([["artifact", linkedArtifactKey()]]);
+  expect(copied.hash).toBe("");
 });

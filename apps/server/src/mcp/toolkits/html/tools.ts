@@ -88,10 +88,18 @@ const HtmlRenderTool = Tool.make(HTML_RENDER_TOOL_NAME, {
     height: Schema.Int.annotate({
       description: `Frame height in CSS pixels, ${HTML_RENDER_MIN_HEIGHT} to ${HTML_RENDER_MAX_HEIGHT}. Use the contentHeight from html_preview.`,
     }),
+    artifactId: Schema.optional(
+      Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(256)).annotate({
+        description:
+          "Pass the artifactId from an earlier html_render to publish a new version of that page instead of a new page. Omit it for a new page.",
+      }),
+    ),
   }),
   success: Schema.Struct({
+    artifactId: Schema.String,
     htmlRender: Schema.Struct({
       attachmentId: Schema.String,
+      artifactId: Schema.optional(Schema.String),
       title: Schema.String,
       height: Schema.Number,
       heights: Schema.optional(Schema.Array(Schema.Tuple([Schema.Int, Schema.Int]))),

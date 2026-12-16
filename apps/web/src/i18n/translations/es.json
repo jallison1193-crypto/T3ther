@@ -12915,6 +12915,7 @@
   "fcd14f3717170dae": "Desfijar",
   "9f20632581a1de90": "Fijar",
   "9b20df3e21a3d401": "Cambiar nombre",
+  "d4bbfb560e2c70ef": "Copiar enlace a la última versión",
   "c95f308b620fb65d": [
     "La biblioteca no está disponible en ",
     {
@@ -12927,6 +12928,8 @@
   "9de7ee5b419cbe00": "Cargando páginas…",
   "65785328053c7fef": "Sigue buscando para ver más resultados.",
   "c9cae7bac5f42342": "Cargar más",
+  "6e515576948d399d": "Hay una versión más reciente.",
+  "ccd05f2e49fae890": "Abrir la última",
   "e1aacebc11885164": "No hay coincidencias en los archivos recientes.",
   "837e46cbcd50eeef": "Buscar archivos más antiguos",
   "1d829f40405b2c18": "Biblioteca",

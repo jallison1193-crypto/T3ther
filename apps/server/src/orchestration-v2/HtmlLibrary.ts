@@ -37,6 +37,7 @@ const DEFAULT_PAGE_SIZE = 25;
 const DEFAULT_READ_LIMIT = 20;
 const MAX_READ_BATCHES = 10;
 const PINNED_LOOKUP_BATCH_SIZE = 500;
+const LATEST_CANDIDATE_LIMIT = 500;
 
 export class HtmlLibraryEntryNotFoundError extends Schema.TaggedError<HtmlLibraryEntryNotFoundError>()(
   "HtmlLibraryEntryNotFoundError",
@@ -208,6 +209,7 @@ const make = Effect.gen(function* () {
     cursor,
     pinned,
     exact,
+    latest,
   }: OrchestrationV2ListHtmlLibraryInput) {
     if (projectIds?.length === 0) return { entries: [], nextCursor: null };
     const { htmlLibraryEntries } = yield* serverSettings.getSettings;
@@ -224,6 +226,33 @@ const make = Effect.gen(function* () {
         return { entries: [], nextCursor: null };
       }
       return { entries: [entry], nextCursor: null };
+    }
+
+    if (latest !== undefined) {
+      // A substring scan narrows the rows without paging; the match itself is checked on the
+      // decoded reference. `instr` takes the id as a bound value, so no wildcard needs escaping.
+      const rows = yield* sql<Candidate>`
+        ${selectCandidates(projectIds)}
+        WHERE item.type = 'dynamic_tool' AND item.status = 'completed' AND item.inline_work_output = 1
+          AND instr(item.payload_json, ${latest.artifactId}) > 0
+        ORDER BY item.updated_at DESC, item.turn_item_id DESC
+        LIMIT ${LATEST_CANDIDATE_LIMIT}
+      `.pipe(NodeSqliteClient.readOnly);
+      const seen = new Set<string>();
+      const versions = rows.flatMap((row) => {
+        const entry = toLibraryEntry(row, mode, seen, htmlLibraryEntries);
+        return entry !== null && (entry.artifactId ?? entry.attachmentId) === latest.artifactId
+          ? [entry]
+          : [];
+      });
+      // A page belongs to the project of its oldest surviving version, so an id copied into
+      // another project's page cannot take over this page's latest.
+      const origin = versions.at(-1)?.projectId;
+      const newest = versions.find((entry) => entry.projectId === origin);
+      return {
+        entries: newest === undefined || (pinned && !newest.pinned) ? [] : [newest],
+        nextCursor: null,
+      };
     }
 
     if (pinned) {

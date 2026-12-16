@@ -12995,6 +12995,7 @@
   "fcd14f3717170dae": "Désépingler",
   "9f20632581a1de90": "Épingler",
   "9b20df3e21a3d401": "Renommer",
+  "d4bbfb560e2c70ef": "Copier le lien vers la dernière version",
   "c95f308b620fb65d": [
     "Bibliothèque indisponible sur ",
     {
@@ -13007,6 +13008,8 @@
   "9de7ee5b419cbe00": "Chargement des pages…",
   "65785328053c7fef": "Poursuivez la recherche pour voir plus de résultats.",
   "c9cae7bac5f42342": "Charger plus",
+  "6e515576948d399d": "Une version plus récente existe.",
+  "ccd05f2e49fae890": "Ouvrir la dernière",
   "e1aacebc11885164": "Aucun résultat dans les fichiers récents.",
   "837e46cbcd50eeef": "Rechercher dans les fichiers plus anciens",
   "1d829f40405b2c18": "Bibliothèque",

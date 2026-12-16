@@ -5,6 +5,8 @@ import {
   askForChangesPrompt,
   globalLibrarySources,
   htmlLibraryEntryOverrideChange,
+  libraryArtifactKey,
+  libraryArtifactKeyFromSearch,
   libraryDirectOpenKey,
   libraryEntriesSignature,
   libraryEntryKey,
@@ -12,10 +14,13 @@ import {
   libraryOpenKeyFromSearch,
   libraryPageView,
   librarySources,
+  libraryUrlWithArtifact,
   libraryUrlWithOpen,
   loadDirectLibraryEntry,
+  loadLatestLibraryEntry,
   loadLibraryPages,
   loadPinnedLibraryEntries,
+  parseLibraryArtifactKey,
   parseLibraryOpenKey,
   startLibrary,
 } from "./htmlLibraryPages";
@@ -401,4 +406,114 @@ it("looks a linked page up exactly, with the source's project IDs, and trusts on
     status: "unavailable",
   });
   expect(read).toHaveBeenLastCalledWith(second, { mode: "all", exact });
+});
+
+it("parses a two-part artifact key and builds artifact links apart from version links", () => {
+  const key = libraryArtifactKey({ environmentId: first, attachmentId: "att-1" });
+  expect(key).toBe(JSON.stringify([first, "att-1"]));
+  // A page with an artifactId groups by it; one without is its own artifact.
+  expect(
+    libraryArtifactKey({ environmentId: first, attachmentId: "att-2", artifactId: "att-1" }),
+  ).toBe(key);
+  expect(parseLibraryArtifactKey(key)).toEqual({ environmentId: first, artifactId: "att-1" });
+  for (const bad of [
+    "not-json",
+    "[]",
+    JSON.stringify([first]),
+    JSON.stringify([first, ""]),
+    JSON.stringify([first, "a".repeat(257)]),
+    JSON.stringify([first, "att-1", "thread", "item"]),
+  ]) {
+    expect(parseLibraryArtifactKey(bad), bad).toBeNull();
+  }
+  expect(parseLibraryOpenKey(key).kind).toBe("legacy");
+
+  const url = libraryUrlWithArtifact("/library", "?view=pages&open=x", "#top", key);
+  const search = url.slice(url.indexOf("?"), url.indexOf("#"));
+  expect(libraryArtifactKeyFromSearch(search)).toBe(key);
+  expect(libraryOpenKeyFromSearch(search)).toBeNull();
+  expect(libraryArtifactKeyFromSearch("?artifact=")).toBeNull();
+  expect(libraryUrlWithArtifact("/library", search, "#top", null)).toBe("/library?view=pages#top");
+  // Opening a version drops an artifact parameter the same way.
+  const reopened = libraryUrlWithOpen("/library", search, "", libraryDirectOpenKey(entryRef()));
+  expect(libraryArtifactKeyFromSearch(reopened.slice(reopened.indexOf("?")))).toBeNull();
+
+  const link = (kind: "version" | "latest" | undefined) =>
+    libraryEntryLink({
+      pathname: "/library",
+      entry: { ...entryRef(), title: "Chart" },
+      currentOrigin: "http://localhost:3773",
+      desktop: false,
+      ...(kind === undefined ? {} : { kind }),
+    });
+  expect(new URL(link("latest")!).searchParams.get("artifact")).toBe(
+    JSON.stringify([first, "att-1"]),
+  );
+  expect(new URL(link("latest")!).searchParams.has("open")).toBe(false);
+  expect(new URL(link("version")!).searchParams.has("artifact")).toBe(false);
+  expect(link(undefined)).toBe(link("version"));
+
+  function entryRef() {
+    return {
+      environmentId: first,
+      attachmentId: "att-1",
+      threadId,
+      itemId: TurnItemId.make("item-1"),
+    };
+  }
+});
+
+it("looks a page's latest version up, and reports a mismatch from an older server as missing", async () => {
+  const target = { environmentId: second, artifactId: "page" };
+  const sources = librarySources([
+    { environmentId: first, id: projectId },
+    { environmentId: second, id: projectId },
+  ]);
+  const read = vi.fn<Parameters<typeof loadLatestLibraryEntry>[2]>();
+
+  read.mockResolvedValueOnce({
+    entries: [{ ...entry(2, "v2", "att-2"), artifactId: "page" }],
+    nextCursor: null,
+  });
+  expect(await loadLatestLibraryEntry(sources, target, read)).toMatchObject({
+    status: "found",
+    entry: { environmentId: second, itemId: "v2" },
+  });
+  expect(read.mock.calls).toEqual([
+    [second, { mode: "all", projectIds: [projectId], latest: { artifactId: "page" } }],
+  ]);
+
+  // An old page that never had the field is its own artifact.
+  read.mockResolvedValueOnce({ entries: [entry(1, "only", "page")], nextCursor: null });
+  expect(await loadLatestLibraryEntry(sources, target, read)).toMatchObject({
+    status: "found",
+    entry: { itemId: "only" },
+  });
+
+  // An older server ignores `latest` and answers with its first page: only this artifact counts.
+  read.mockResolvedValueOnce({
+    entries: [entry(3, "unrelated", "att-9"), { ...entry(2, "other", "att-8"), artifactId: "x" }],
+    nextCursor: candidate(1, "z"),
+  });
+  expect(await loadLatestLibraryEntry(sources, target, read)).toEqual({ status: "missing" });
+
+  // Another project's row is not this source's page, and an unreachable environment is not missing.
+  read.mockResolvedValueOnce({
+    entries: [
+      { ...entry(2, "v2", "att-2"), artifactId: "page", projectId: ProjectId.make("other") },
+    ],
+    nextCursor: null,
+  });
+  expect(await loadLatestLibraryEntry(sources, target, read)).toEqual({ status: "missing" });
+  read.mockRejectedValueOnce(new Error("Environment offline"));
+  expect(await loadLatestLibraryEntry([{ environmentId: second }], target, read)).toEqual({
+    status: "unavailable",
+  });
+  expect(read).toHaveBeenLastCalledWith(second, { mode: "all", latest: { artifactId: "page" } });
+
+  read.mockClear();
+  expect(
+    await loadLatestLibraryEntry(sources, { ...target, environmentId: offline }, read),
+  ).toEqual({ status: "missing" });
+  expect(read).not.toHaveBeenCalled();
 });

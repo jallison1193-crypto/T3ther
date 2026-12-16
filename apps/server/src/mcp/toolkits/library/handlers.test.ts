@@ -157,6 +157,7 @@ describe("library MCP toolkit handlers", () => {
         expect(all).toEqual({
           pages: [
             {
+              artifactId: expect.any(String),
               title: "Deploy checklist",
               threadId: THREAD_B,
               threadTitle: "Beta thread",
@@ -167,6 +168,7 @@ describe("library MCP toolkit handlers", () => {
               updatedAt: "2026-11-21T12:00:00.000Z",
             },
             {
+              artifactId: expect.any(String),
               title: "Latency breakdown",
               threadId: THREAD_A,
               threadTitle: "Alpha thread",
@@ -177,6 +179,7 @@ describe("library MCP toolkit handlers", () => {
               updatedAt: "2026-11-21T11:00:00.000Z",
             },
             {
+              artifactId: expect.any(String),
               title: "Revenue chart",
               threadId: THREAD_A,
               threadTitle: "Alpha thread",
@@ -307,6 +310,44 @@ describe("library MCP toolkit handlers", () => {
         );
         expect(settings.htmlLibraryEntries).toEqual({});
       }).pipe(Effect.scoped),
+  );
+
+  it.effect("reports each page's artifactId, falling back to its attachment for older pages", () =>
+    Effect.gen(function* () {
+      const { call, context } = yield* makeHarness();
+      const sql = yield* SqlClient.SqlClient.pipe(Effect.provide(context));
+      const original = yield* call("t3_library_read", { projectId: PROJECT_A });
+      const first = (
+        original as unknown as { pages: Array<{ itemId: string; artifactId: string }> }
+      ).pages.find((page) => page.itemId === ITEM_1)!;
+      const attachmentId = createAttachmentId(THREAD_A, "html")!;
+      const payload = JSON.stringify({
+        toolName: "html_render",
+        output: {
+          htmlRender: {
+            attachmentId,
+            artifactId: first.artifactId,
+            title: "Revenue v2",
+            height: 320,
+          },
+        },
+      });
+      yield* sql`
+        INSERT INTO orchestration_v2_projection_turn_items
+          (turn_item_id, thread_id, ordinal, type, status, updated_at, payload_json, inline_work_output)
+        VALUES ('item-v2', ${THREAD_A}, 2, 'dynamic_tool', 'completed',
+          '2026-11-21T13:00:00.000Z', ${payload}, 1)
+      `;
+      const read = yield* call("t3_library_read", { projectId: PROJECT_A });
+      expect(read).toMatchObject({
+        pages: [
+          { itemId: "item-v2", title: "Revenue v2", artifactId: first.artifactId },
+          { itemId: ITEM_2 },
+          { itemId: ITEM_1, artifactId: first.artifactId },
+        ],
+      });
+      expect(first.artifactId.length).toBeGreaterThan(0);
+    }).pipe(Effect.scoped),
   );
 
   it.effect("rejects missing pages, invalid titles, and unauthorized mutations", () =>

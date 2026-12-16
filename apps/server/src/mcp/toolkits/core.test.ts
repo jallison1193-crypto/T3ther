@@ -29,6 +29,7 @@ import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderS
 import * as ThreadViewers from "../../orchestration-v2/ThreadViewers.ts";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
 import * as TestClock from "effect/testing/TestClock";
 import * as Layer from "effect/Layer";
 import * as HandoffTestkit from "../../peer/handoff/ThreadHandoff.testkit.ts";
@@ -369,6 +370,31 @@ it.effect("returns an HTML render reference that Codex and Claude tool rows both
     expect(
       htmlRenderFromToolItem({ toolName: "mcp__t3-code__html_render", output: result.content }),
     ).toEqual(reference);
+    // A new page is its own artifact; passing that id publishes another version of it.
+    expect(result.structuredContent).toMatchObject({ artifactId: reference?.attachmentId });
+    expect(reference?.artifactId).toBe(reference?.attachmentId);
+    const republish = (artifactId: string) =>
+      server
+        .callTool({
+          name: "html_render",
+          arguments: { html: "<p>Revenue v2</p>", title: "Revenue", height: 240, artifactId },
+        })
+        .pipe(
+          Effect.provideService(McpInvocationContext.McpInvocationContext, scope),
+          Effect.provideService(McpSchema.McpServerClient, client),
+        );
+    const second = yield* republish(reference!.artifactId!);
+    const secondReference = htmlRenderFromToolItem({
+      toolName: "t3-code.html_render",
+      output: second.structuredContent,
+    });
+    expect(secondReference?.artifactId).toBe(reference?.artifactId);
+    expect(secondReference?.attachmentId).not.toBe(reference?.attachmentId);
+    expect(second.structuredContent).toMatchObject({ artifactId: reference?.artifactId });
+    for (const artifactId of ["", "a".repeat(257)]) {
+      const rejected = yield* Effect.exit(republish(artifactId));
+      expect(Exit.isFailure(rejected), `artifactId of ${artifactId.length} characters`).toBe(true);
+    }
     // Only a full-access thread may have the server read a file for it.
     const byPath = (name: string, caller: McpInvocationContext.McpInvocationScope) =>
       server

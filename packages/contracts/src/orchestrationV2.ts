@@ -4919,11 +4919,18 @@ export const OrchestrationV2ListHtmlLibraryInput = Schema.Struct({
       attachmentId: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(256)),
     }),
   ),
+  // Newest surviving version of one page within `projectIds`; an older server ignores it.
+  latest: Schema.optionalKey(
+    Schema.Struct({
+      artifactId: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(256)),
+    }),
+  ),
 });
 export type OrchestrationV2ListHtmlLibraryInput = typeof OrchestrationV2ListHtmlLibraryInput.Type;
 
 const HtmlLibraryEntry = Schema.Struct({
   attachmentId: Schema.String,
+  artifactId: Schema.optionalKey(Schema.String),
   title: Schema.String,
   height: Schema.Number,
   heights: Schema.optionalKey(Schema.Array(Schema.Tuple([Schema.Number, Schema.Number]))),

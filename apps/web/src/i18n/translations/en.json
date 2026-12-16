@@ -12719,6 +12719,7 @@
   "fcd14f3717170dae": "Unpin",
   "9f20632581a1de90": "Pin",
   "9b20df3e21a3d401": "Rename",
+  "d4bbfb560e2c70ef": "Copy link to latest",
   "c95f308b620fb65d": [
     "Library unavailable on",
     " ",
@@ -12732,6 +12733,8 @@
   "9de7ee5b419cbe00": "Loading pages…",
   "65785328053c7fef": "Keep searching to see more results.",
   "c9cae7bac5f42342": "Load more",
+  "6e515576948d399d": "A newer version exists.",
+  "ccd05f2e49fae890": "Open latest",
   "e1aacebc11885164": "No matches in recent files.",
   "837e46cbcd50eeef": "Search older files",
   "1d829f40405b2c18": "Library",

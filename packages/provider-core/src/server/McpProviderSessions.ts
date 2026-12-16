@@ -34,6 +34,9 @@ interface KeptHtmlRender {
   readonly path: string | undefined;
   readonly title: string;
   readonly height: number;
+  // The artifactId the call asked for, kept apart from the reference's own so a republish of
+  // identical HTML is not mistaken for a new page of the same content.
+  readonly requestedArtifactId: string | undefined;
   readonly htmlLength: number;
   readonly htmlHash: string;
   readonly htmlEnd: string;
@@ -94,6 +97,7 @@ export class McpProviderSessions extends Context.Service<
         readonly path?: string | undefined;
         readonly title: string;
         readonly height: number;
+        readonly artifactId?: string | undefined;
       },
       reference: HtmlRenderReference,
     ) => Effect.Effect<void>;
@@ -189,6 +193,7 @@ interface PageInput {
   readonly path?: unknown;
   readonly title?: unknown;
   readonly height?: unknown;
+  readonly artifactId?: unknown;
 }
 
 const matchingPageIndex = (kept: ReadonlyArray<KeptHtmlRender>, input: PageInput): number => {
@@ -196,7 +201,14 @@ const matchingPageIndex = (kept: ReadonlyArray<KeptHtmlRender>, input: PageInput
     typeof input.height === "string" && input.height.trim() !== ""
       ? Number(input.height)
       : input.height;
-  const sameFrame = (page: KeptHtmlRender) => page.title === input.title && page.height === height;
+  const requestedArtifactId =
+    typeof input.artifactId === "string" && input.artifactId.length > 0
+      ? input.artifactId
+      : undefined;
+  const sameFrame = (page: KeptHtmlRender) =>
+    page.title === input.title &&
+    page.height === height &&
+    page.requestedArtifactId === requestedArtifactId;
   const path = input.path;
   // The handler refuses a call with both sources, so it published nothing to recover. Its decoder
   // reads null as an omitted source.
@@ -369,6 +381,7 @@ const make = Effect.gen(function* () {
                 path: input.path,
                 title: input.title,
                 height: input.height,
+                requestedArtifactId: input.artifactId,
                 htmlLength: input.html.length,
                 htmlHash: hashText(input.html),
                 // Copy the tail so its backing storage cannot retain the entire HTML string.
