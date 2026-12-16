@@ -12,6 +12,10 @@ import { channelSwitchLabel } from "./sidebar/updateEverything.logic";
 
 export type DesktopUpdateButtonAction = "download" | "install" | "none";
 
+const unreachableMessage = msg(
+  "Could not reach the update server. Check your internet connection.",
+);
+
 const DEFAULT_DESKTOP_RELEASE_REPOSITORY = "pingdotgg/t3code";
 const GITHUB_REPOSITORY_SEGMENT = /^[A-Za-z0-9._-]+$/u;
 
@@ -174,6 +178,7 @@ export function getDesktopUpdateButtonTooltip(
       );
     }
     if (state.noPublishedRelease) return resolve(msg("No published release found yet."));
+    if (state.checkUnreachable) return resolve(unreachableMessage);
     return state.message ?? resolve(msg("Update failed"));
   }
   // The updater discards every release of the other track, so "up to date" would be false here.
@@ -266,7 +271,7 @@ export function canCheckForUpdate(state: DesktopUpdateState | null): boolean {
 }
 
 /** `managedDenial` is this machine's policy refusing updates (`managedUpdatesDenial`); it wins. */
-export function getDesktopUpdateDisabledReason(
+function getDesktopUpdateDisabledReason(
   state: Pick<DesktopUpdateState, "enabled" | "status" | "message"> | null,
   managedDenial?: string,
   resolve: MessageResolver = m,
@@ -286,7 +291,8 @@ export function getDesktopUpdateCheckFailure(
   if (
     !state ||
     state.status !== "error" ||
-    state.errorContext !== "check" ||
+    // A background updater error has no context; it still needs to be seen.
+    (state.errorContext !== "check" && state.errorContext !== null) ||
     state.downloadedVersion !== null ||
     state.trackMismatch !== undefined
   ) {
@@ -295,9 +301,104 @@ export function getDesktopUpdateCheckFailure(
   return {
     summary: state.noPublishedRelease
       ? resolve(msg("No published release found yet."))
-      : resolve(msg("Could not check for updates.")),
+      : state.checkUnreachable
+        ? resolve(unreachableMessage)
+        : resolve(msg("Could not check for updates.")),
     detail: state.message?.trim() || null,
   };
+}
+
+/** The Settings Version row: what the updater is doing or last did, in one line plus detail. */
+export function getDesktopUpdateVersionStatus(
+  state: DesktopUpdateState | null,
+  {
+    managedDenial,
+    formatCheckedAt,
+  }: {
+    readonly managedDenial?: string | undefined;
+    readonly formatCheckedAt: (isoDate: string) => string;
+  },
+  resolve: MessageResolver = m,
+): { summary: string; detail: string | null; progress: number | null } {
+  const line = (summary: string, detail: string | null = null) => ({
+    summary,
+    detail,
+    progress: null,
+  });
+  const current = resolve(msg("Current version of the application."));
+  const disabledReason = getDesktopUpdateDisabledReason(state, managedDenial, resolve);
+  if (!state) return line(disabledReason ?? current);
+  const version = getDesktopUpdateDownloadedVersion(state);
+  if (state.status === "downloading") {
+    const percent = Math.floor(state.downloadPercent ?? 0);
+    return {
+      summary: resolve(msg`Downloading update (${{ percent }}%)`),
+      detail: version,
+      progress: percent,
+    };
+  }
+  const action = resolveDesktopUpdateButtonAction(state);
+  if (action !== "none") {
+    if (version === null) return line(getDesktopUpdateButtonTooltip(state, resolve));
+    const detail = state.message?.trim() || null;
+    if (state.notAppliedVersion === version) {
+      return line(resolve(msg`Update ${{ version }} did not apply.`));
+    }
+    if (state.errorContext === "install") {
+      return line(resolve(msg`Could not install update ${{ version }}.`), detail);
+    }
+    if (state.errorContext === "download") {
+      return line(resolve(msg`Could not download update ${{ version }}.`), detail);
+    }
+    return line(
+      action === "install"
+        ? resolve(msg`Update ${{ version }} is downloaded. Restart to install it.`)
+        : resolve(msg`Update ${{ version }} is available.`),
+    );
+  }
+  if (state.status === "checking") return line(resolve(msg("Checking for updates…")));
+  const failure = getDesktopUpdateCheckFailure(state, resolve);
+  if (failure) return line(failure.summary, failure.detail);
+  if (disabledReason) return line(disabledReason);
+  if (state.status === "error") return line(getDesktopUpdateButtonTooltip(state, resolve));
+  // A build off its saved track ignores releases, so "up to date" would be false there.
+  if (
+    state.status === "up-to-date" &&
+    desktopUpdateChannelOf(state.currentVersion) === state.channel
+  ) {
+    return line(
+      resolve(msg("You're up to date.")),
+      state.checkedAt
+        ? resolve(msg`Last checked at ${{ time: formatCheckedAt(state.checkedAt) }}.`)
+        : null,
+    );
+  }
+  return line(current);
+}
+
+export function getDesktopUpdateVersionButtonLabel(
+  state: DesktopUpdateState | null,
+  { appOffTrack }: { readonly appOffTrack: boolean },
+  resolve: MessageResolver = m,
+): string {
+  const action = state ? resolveDesktopUpdateButtonAction(state) : "none";
+  if (state?.status === "downloading") return resolve(msg("Downloading…"));
+  if (state && action !== "none") {
+    const failed =
+      state.errorContext === "download" ||
+      state.errorContext === "install" ||
+      (state.notAppliedVersion !== undefined &&
+        state.notAppliedVersion === getDesktopUpdateDownloadedVersion(state));
+    if (failed) return resolve(msg("Try again"));
+    return action === "install" ? resolve(msg("Restart to update")) : resolve(msg("Download"));
+  }
+  if (state?.status === "checking") return resolve(msg("Checking…"));
+  if (state?.status === "error" && state.trackMismatch === undefined) {
+    return resolve(msg("Try again"));
+  }
+  // Off its track, "up to date" only means no switch is pending; Review moves it.
+  if (state?.status === "up-to-date" && !appOffTrack) return resolve(msg("Up to Date"));
+  return resolve(msg("Check for Updates"));
 }
 
 export function getDesktopUpdateIdleTooltip(

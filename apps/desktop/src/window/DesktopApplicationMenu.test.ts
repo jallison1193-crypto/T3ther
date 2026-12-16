@@ -6,7 +6,11 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 
-import type { DesktopUpdateCheckResult, DesktopUpdateState } from "@t3tools/contracts";
+import type {
+  DesktopUpdateActionResult,
+  DesktopUpdateCheckResult,
+  DesktopUpdateState,
+} from "@t3tools/contracts";
 import * as Electron from "electron";
 import { vi } from "vite-plus/test";
 
@@ -62,21 +66,28 @@ const layerElectronApp = Layer.succeed(ElectronApp.ElectronApp, {
 
 interface MenuServices {
   readonly checkResult?: DesktopUpdateCheckResult;
+  readonly checked?: boolean;
+  readonly downloadResult?: DesktopUpdateActionResult;
+  readonly dialogs?: Electron.MessageBoxOptions[];
+  readonly responses?: number[];
   readonly shownMessageBox?: Deferred.Deferred<Electron.MessageBoxOptions>;
 }
 
-const layerElectronDialog = ({ shownMessageBox }: MenuServices) =>
+const layerElectronDialog = ({ shownMessageBox, dialogs, responses }: MenuServices) =>
   Layer.succeed(ElectronDialog.ElectronDialog, {
     pickFolder: () => Effect.succeedNone,
     pickFiles: () => Effect.succeed([]),
     showMessageBox: (options) =>
       (shownMessageBox ? Deferred.succeed(shownMessageBox, options) : Effect.void).pipe(
-        Effect.as({ response: options.cancelId ?? 0, checkboxChecked: false }),
+        Effect.map(() => {
+          dialogs?.push(options);
+          return { response: responses?.shift() ?? options.cancelId ?? 0, checkboxChecked: false };
+        }),
       ),
     showErrorBox: () => Effect.void,
   } satisfies ElectronDialog.ElectronDialog["Service"]);
 
-const layerDesktopUpdates = ({ checkResult }: MenuServices) =>
+const layerDesktopUpdates = ({ checkResult, downloadResult }: MenuServices) =>
   Layer.succeed(DesktopUpdates.DesktopUpdates, {
     getState: Effect.die("unexpected getState"),
     isActionActive: Effect.succeed(false),
@@ -87,7 +98,7 @@ const layerDesktopUpdates = ({ checkResult }: MenuServices) =>
     configure: Effect.void,
     setChannel: () => Effect.die("unexpected setChannel"),
     check: () => (checkResult ? Effect.succeed(checkResult) : Effect.die("unexpected check")),
-    download: Effect.die("unexpected download"),
+    download: downloadResult ? Effect.succeed(downloadResult) : Effect.die("unexpected download"),
     install: Effect.die("unexpected install"),
     installPrepared: () => Effect.die("unexpected installPrepared"),
   } satisfies DesktopUpdates.DesktopUpdates["Service"]);
@@ -159,7 +170,13 @@ const configureMenu = (
     ),
   );
 
-const checkForUpdatesFromMacMenu = (state: Partial<DesktopUpdateState>) =>
+const checkForUpdatesFromMacMenu = (
+  state: Partial<DesktopUpdateState>,
+  {
+    checked = true,
+    ...services
+  }: Pick<MenuServices, "checked" | "downloadResult" | "dialogs" | "responses"> = {},
+) =>
   Effect.gen(function* () {
     const applicationMenuTemplate =
       yield* Deferred.make<readonly Electron.MenuItemConstructorOptions[]>();
@@ -170,7 +187,7 @@ const checkForUpdatesFromMacMenu = (state: Partial<DesktopUpdateState>) =>
       { platform: "darwin" },
       {
         checkResult: {
-          checked: true,
+          checked,
           state: {
             ...createInitialDesktopUpdateState(
               "0.1.5",
@@ -181,6 +198,7 @@ const checkForUpdatesFromMacMenu = (state: Partial<DesktopUpdateState>) =>
             ...state,
           },
         },
+        ...services,
         shownMessageBox,
       },
     );
@@ -414,6 +432,55 @@ describe("DesktopApplicationMenu", () => {
         downloadPercent: 100,
       });
       assert.include(`${dialog.title ?? ""} ${dialog.message} ${dialog.detail ?? ""}`, "0.1.7");
+    }),
+  );
+
+  it.effect("answers a menu check made while another check is running", () =>
+    Effect.gen(function* () {
+      const dialog = yield* checkForUpdatesFromMacMenu({ status: "checking" }, { checked: false });
+      assert.include(dialog.message, "busy");
+    }),
+  );
+
+  it.effect("gives a plain reason and Try again when the menu check fails", () =>
+    Effect.gen(function* () {
+      const dialog = yield* checkForUpdatesFromMacMenu({
+        status: "error",
+        errorContext: "check",
+        message: "Electron updater failed to check for updates on channel default.",
+        checkUnreachable: true,
+      });
+      assert.include(dialog.detail ?? "", "internet connection");
+      assert.deepStrictEqual(dialog.buttons, ["Try again", "OK"]);
+    }),
+  );
+
+  it.effect("reports a download started from the menu that fails", () =>
+    Effect.gen(function* () {
+      const dialogs: Electron.MessageBoxOptions[] = [];
+      const offered = {
+        ...createInitialDesktopUpdateState(
+          "0.1.5",
+          { hostArch: "arm64", appArch: "arm64", runningUnderArm64Translation: false },
+          "latest",
+        ),
+        enabled: true,
+        status: "available" as const,
+        availableVersion: "0.1.7",
+      };
+      yield* checkForUpdatesFromMacMenu(offered, {
+        dialogs,
+        // Picks Download, then dismisses the failure.
+        responses: [0],
+        downloadResult: {
+          accepted: true,
+          completed: false,
+          state: { ...offered, errorContext: "download", message: "disk full" },
+        },
+      });
+      assert.lengthOf(dialogs, 2);
+      assert.equal(dialogs[1]?.message, "Could not download the update.");
+      assert.equal(dialogs[1]?.detail, "disk full");
     }),
   );
 
