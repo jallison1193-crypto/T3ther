@@ -118,6 +118,7 @@ function ThemeJsonEditor({
         <pre
           ref={highlightRef}
           aria-hidden
+          data-textarea-mirror
           className="pointer-events-none absolute inset-0 m-0 overflow-hidden whitespace-pre-wrap break-words p-3 font-mono text-xs leading-5 text-foreground"
         >
           <code dangerouslySetInnerHTML={{ __html: highlightedJson }} />

@@ -24,6 +24,14 @@ Style with Tailwind classes in the component that renders the element.
   runtime are fine.
 - Theme-only rules use `@variant dark` and `@variant light`, not `.dark` selectors.
 
+## Phones and installed apps
+
+iOS draws over the page: safe areas around it, and a keyboard that does not resize it. So a
+full-height shell is `h-(--app-height)`, not `h-dvh`, which overflows the safe-area padding on
+`#root` and stays full height behind the keyboard. "Mobile" for the sidebar includes a phone in
+landscape; use the `sidebar-mobile` and `sidebar-desktop` variants, not `md`, for anything that
+must agree with `useSidebar().isMobile`.
+
 ## Composition
 
 The composer banners are the reference.

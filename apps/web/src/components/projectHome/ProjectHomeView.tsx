@@ -338,7 +338,7 @@ export function ProjectHomeView({ projectKey }: { readonly projectKey: string })
       return <BotHomeView projectKey={projectKey} projectGroup={projectGroup} />;
     }
     return (
-      <SidebarInset className="h-dvh min-h-0 overflow-hidden overscroll-y-none">
+      <SidebarInset className="h-(--app-height) min-h-0 overflow-hidden overscroll-y-none">
         <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-background">
           <WorkspacePageHeader electron={isElectron} className="bg-background">
             <div className="flex min-w-0 flex-1 items-center gap-2">
@@ -535,7 +535,7 @@ export function ProjectHomeView({ projectKey }: { readonly projectKey: string })
   }
 
   return (
-    <SidebarInset className="h-dvh min-h-0 overflow-hidden overscroll-y-none">
+    <SidebarInset className="h-(--app-height) min-h-0 overflow-hidden overscroll-y-none">
       <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-background">
         {projectGroup !== null ? (
           <ProjectViewHeader projectKey={projectKey} group={projectGroup} view="conversation" />

@@ -23,6 +23,21 @@
   }
 }
 
+/* The sidebar is a sheet on narrow viewports and on short touch ones (a phone in
+   landscape). Both match SIDEBAR_MOBILE_QUERY in components/ui/sidebar.tsx. */
+@custom-variant sidebar-mobile {
+  @media (max-width: 767px), (pointer: coarse) and (max-height: 500px) {
+    @slot;
+  }
+}
+@custom-variant sidebar-desktop {
+  @media (min-width: 768px) and (pointer: fine),
+    (min-width: 768px) and (pointer: none),
+    (min-width: 768px) and (min-height: 501px) {
+    @slot;
+  }
+}
+
 /* On mobile, morph the expanded hero composer into the compact docked
    composer while it moves; the rest of the app remains visually stationary. */
 html[data-mobile-composer-route-transition="true"]::view-transition-old(root),
@@ -129,7 +144,13 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   --glass-saturation: 1.14;
   --desktop-window-right-resize-inset: 0px;
   --workspace-topbar-height: 52px;
-  --workspace-controls-top: 0px;
+  /* #root pads the top safe area, so shells fill what is left of the viewport. */
+  --app-height: calc(100dvh - env(safe-area-inset-top));
+  --app-safe-bottom: env(safe-area-inset-bottom);
+  /* Fixed controls start below the safe area; controls positioned inside #root
+     already do, and use the content offset. */
+  --workspace-controls-top: calc(env(safe-area-inset-top) + var(--visual-viewport-top, 0px));
+  --workspace-controls-content-top: 0px;
   --workspace-controls-left: calc(env(safe-area-inset-left) + 0.75rem);
   --workspace-controls-right: calc(env(safe-area-inset-right) + 0.75rem);
   --workspace-native-controls-inset: 0px;
@@ -165,6 +186,7 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   --native-titlebar-height: env(titlebar-area-height, 0px);
   --workspace-topbar-height: max(40px, env(titlebar-area-height, 52px));
   --workspace-controls-top: env(titlebar-area-y, 0px);
+  --workspace-controls-content-top: env(titlebar-area-y, 0px);
   --workspace-controls-left: calc(env(titlebar-area-x, 0px) + 0.75rem);
   --workspace-controls-right: calc(
     100vw - env(titlebar-area-width, 100vw) - env(titlebar-area-x, 0px) + 0.75rem
@@ -1112,6 +1134,19 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   padding-right: max(env(safe-area-inset-right), 0px);
 }
 
+/* The route modal's margins around itself, never less than the safe area. Phones
+   fill the screen and pad the popup instead. */
+@utility app-modal-gutter {
+  @variant sm {
+    padding: var(--app-modal-sm-top) max(1.5rem, env(safe-area-inset-right))
+      max(1.5rem, env(safe-area-inset-bottom)) max(1.5rem, env(safe-area-inset-left));
+  }
+  @variant lg {
+    padding: max(2.5rem, env(safe-area-inset-top)) max(2.5rem, env(safe-area-inset-right))
+      max(2.5rem, env(safe-area-inset-bottom)) max(2.5rem, env(safe-area-inset-left));
+  }
+}
+
 /* Grain texture for chrome surfaces that float above the body (see the
    --surface-grain note). Layered over the element's background-color, so it
    composes with bg-* utilities. */
@@ -1750,7 +1785,7 @@ body {
 
 html,
 body {
-  min-height: calc(100svh + env(safe-area-inset-top));
+  min-height: 100svh;
   overscroll-behavior: none;
 }
 
@@ -1773,6 +1808,31 @@ body {
 
 .electron-windows {
   --desktop-window-right-resize-inset: 6px;
+}
+
+/* iOS Safari overlays its keyboard instead of resizing the layout viewport.
+   lib/visualViewport.ts sets these while it is up: the shell shrinks to the
+   visible area and follows Safari's scroll, so the header stays in view. */
+:root[data-keyboard-viewport] {
+  --app-height: calc(var(--visual-viewport-height) - env(safe-area-inset-top));
+  --app-safe-bottom: 0px;
+}
+
+:root[data-keyboard-viewport] #root {
+  height: calc(var(--visual-viewport-page-top) + var(--visual-viewport-height));
+  padding-top: calc(env(safe-area-inset-top) + var(--visual-viewport-page-top));
+}
+
+/* iOS zooms the page when a focused field is under 16px. Unlayered so it wins
+   over the text-size utilities on any primitive or call site. */
+@media (pointer: coarse) {
+  input,
+  select,
+  textarea,
+  /* Text drawn behind a transparent textarea has to match its size. */
+  [data-textarea-mirror] {
+    font-size: max(16px, 1rem);
+  }
 }
 
 /* App-chrome grain. Baked into each surface's own background (behind
