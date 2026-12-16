@@ -15,7 +15,7 @@ import {
 import { primaryServerKeybindingsAtom } from "../../state/server";
 import { cn } from "../../lib/utils";
 import { useIssuesSupported, usePullRequestsSupported } from "../../state/environments";
-import { T3Wordmark } from "../T3Wordmark";
+import { ClaspMark } from "../ClaspMark";
 import { Button } from "../ui/button";
 import {
   SidebarFooter,
@@ -185,11 +185,9 @@ function SidebarBrand() {
 
 function SidebarBrandMark() {
   return (
-    <span className="inline-flex min-w-0 items-baseline gap-px text-sm font-medium tracking-tight">
-      <T3Wordmark aria-label="T3" className="h-[1cap] w-auto shrink-0" />
-      <span className="truncate text-muted-foreground [text-box:trim-both_cap_alphabetic] supports-[text-box:trim-both_cap_alphabetic]:py-1">
-        {"ther"}
-      </span>
+    <span className="inline-flex min-w-0 items-center gap-1.5 text-sm font-semibold tracking-tight">
+      <ClaspMark aria-hidden className="size-5 shrink-0" />
+      <span className="truncate">{"T3ther"}</span>
     </span>
   );
 }
