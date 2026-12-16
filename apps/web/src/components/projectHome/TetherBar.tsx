@@ -10,6 +10,7 @@ import * as Option from "effect/Option";
 import { T, useGT } from "gt-react";
 import { useEffect, useRef, useState } from "react";
 
+import { useMediaQuery } from "~/hooks/useMediaQuery";
 import { useStableCallback } from "~/hooks/useStableCallback";
 import { useQuietThreadShell } from "~/state/entities";
 import { useConnectedEnvironmentIds } from "~/state/environments";
@@ -47,6 +48,7 @@ export function TetherBar({
   const isLaunchingCoordinator =
     coordinatorThreadIdOf(settings, parentProjectId) === notifyThreadId;
   const connectedIds = useConnectedEnvironmentIds();
+  const isCoarsePointer = useMediaQuery({ pointer: "coarse" });
   const canSetTether = useAtomValue(threadTetherSet.permissionAtom(environmentId));
   const readTether = useAtomQueryRunner(threadTetherRead, {
     refresh: true,
@@ -141,15 +143,18 @@ export function TetherBar({
   const holdsTether = status?.tethered === true && status.reportsToThreadId === notifyThreadId;
   if (!eligible || status === null || (!isCoordinator && !holdsTether)) return null;
 
+  // Both sizes already give touch pointers a 44px hit area; micro's text is too small for them.
+  const actionButtonSize = isCoarsePointer ? "xs" : "micro";
+
   return (
     <div
       role="region"
       aria-label={gt`Coordinator tether`}
-      className="flex min-h-8 shrink-0 items-center justify-between gap-2 border-b border-border px-3 py-1 text-xs"
+      className="flex min-h-8 shrink-0 items-center justify-between gap-2 border-b border-border px-3 py-1 text-xs pointer-coarse:min-h-11"
     >
       {status.tethered ? (
         <>
-          <span className="inline-flex min-w-0 items-center gap-1.5 rounded-full border border-border bg-muted/50 px-2 py-0.5 text-2xs text-foreground">
+          <span className="inline-flex min-w-0 items-center gap-1.5 rounded-full border border-border bg-muted/50 px-2 py-0.5 text-2xs text-foreground pointer-coarse:py-1 pointer-coarse:text-xs">
             <span className="truncate">
               <T>Tethered to coordinator · reports every run</T>
             </span>
@@ -157,7 +162,7 @@ export function TetherBar({
           {canSetTether ? (
             <Button
               variant="ghost-muted"
-              size="micro"
+              size={actionButtonSize}
               disabled={mutating || !connected}
               onClick={() => void handleSetTether(false)}
             >
@@ -167,7 +172,7 @@ export function TetherBar({
         </>
       ) : (
         <>
-          <span className="min-w-0 truncate text-2xs text-muted-foreground">
+          <span className="min-w-0 truncate text-2xs text-muted-foreground pointer-coarse:text-xs">
             {status.reportsToThreadId === undefined ? (
               <T>Not tethered</T>
             ) : (
@@ -177,7 +182,7 @@ export function TetherBar({
           {canSetTether ? (
             <Button
               variant="ghost-muted"
-              size="micro"
+              size={actionButtonSize}
               disabled={mutating || !connected}
               onClick={() => void handleSetTether(true)}
             >

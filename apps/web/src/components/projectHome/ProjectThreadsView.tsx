@@ -7,9 +7,10 @@ import {
 } from "@t3tools/client-runtime/project-thread-board";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import { msg, part, plural, T, useMessages, Var } from "gt-react";
-import { FolderIcon, ListTodoIcon } from "lucide-react";
+import { ChevronRightIcon, FolderIcon, ListTodoIcon } from "lucide-react";
 import { Fragment } from "react";
 
+import { useMediaQuery } from "~/hooks/useMediaQuery";
 import { useAcknowledgeThreadWoke } from "~/hooks/useThreadActions";
 import { cn } from "~/lib/utils";
 import { useRightPanelStore } from "~/rightPanelStore";
@@ -18,6 +19,7 @@ import { formatRelativeTimeLabel } from "~/timestampFormat";
 import { resolveThreadStatusPill } from "../Sidebar.logic";
 import { ThreadStatusDot } from "../ThreadStatusDot";
 import { Button } from "../ui/button";
+import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../ui/collapsible";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "../ui/empty";
 import { SidebarInset } from "../ui/sidebar";
 import { ProjectViewHeader } from "./ProjectViewHeader";
@@ -63,6 +65,40 @@ function WaitingReason({ thread }: { readonly thread: EnvironmentThreadShell }) 
   return status ? <span className={status.colorClass}>{m(status.label)}</span> : null;
 }
 
+function ThreadBoardCard({
+  thread,
+  column,
+  unseenThread,
+  onOpenThread,
+}: {
+  readonly thread: EnvironmentThreadShell;
+  readonly column: ProjectThreadBoardColumn;
+  readonly unseenThread: EnvironmentThreadShell | undefined;
+  readonly onOpenThread: (thread: EnvironmentThreadShell) => void;
+}) {
+  return (
+    <li>
+      <button
+        type="button"
+        onClick={() => onOpenThread(thread)}
+        className={cn(
+          "flex w-full flex-col gap-0.5 rounded-lg border bg-card px-2.5 py-2 text-left hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset focus-visible:outline-none",
+          column === "done" && "text-muted-foreground",
+        )}
+      >
+        <span className="flex min-w-0 items-center gap-1.5">
+          {unseenThread ? <ThreadStatusDot thread={unseenThread} /> : null}
+          <span className="truncate text-sm">{thread.title}</span>
+        </span>
+        <span className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+          {formatRelativeTimeLabel(thread.updatedAt)}
+          {column === "waiting" ? <WaitingReason thread={thread} /> : null}
+        </span>
+      </button>
+    </li>
+  );
+}
+
 function ProjectThreadBoardContent({
   columns,
   openCount,
@@ -82,6 +118,7 @@ function ProjectThreadBoardContent({
 }) {
   const m = useMessages();
   const markThreadVisited = useAcknowledgeThreadWoke();
+  const isCompactBoard = useMediaQuery("max-md");
 
   if (openCount === 0 && columns.done.length === 0) {
     return (
@@ -140,50 +177,83 @@ function ProjectThreadBoardContent({
           ) : null}
         </div>
       ) : null}
-      <div className="flex min-h-0 flex-1 gap-3 overflow-x-auto p-4">
-        {PROJECT_THREAD_BOARD_COLUMNS.map((column) => (
-          <section
-            key={column}
-            aria-label={m(COLUMN_PRESENTATION[column].label)}
-            className="flex min-h-0 min-w-48 flex-1 basis-0 flex-col"
-          >
-            <h2 className="mb-2 flex shrink-0 items-center gap-2 px-1 text-xs font-medium text-muted-foreground">
-              <span
-                aria-hidden
-                className={cn("size-2 rounded-full", COLUMN_PRESENTATION[column].dotClass)}
-              />
-              {m(COLUMN_PRESENTATION[column].label)}
-              <span className="tabular-nums">{columns[column].length}</span>
-            </h2>
-            <ul className="flex min-h-0 flex-col gap-1.5 overflow-y-auto">
-              {columns[column].map((thread) => {
-                const unseenThread = unseenThreads.get(`${thread.environmentId}:${thread.id}`);
-                return (
-                  <li key={`${thread.environmentId}:${thread.id}`}>
-                    <button
-                      type="button"
-                      onClick={() => onOpenThread(thread)}
-                      className={cn(
-                        "flex w-full flex-col gap-0.5 rounded-lg border bg-card px-2.5 py-2 text-left hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset focus-visible:outline-none",
-                        column === "done" && "text-muted-foreground",
-                      )}
-                    >
-                      <span className="flex min-w-0 items-center gap-1.5">
-                        {unseenThread ? <ThreadStatusDot thread={unseenThread} /> : null}
-                        <span className="truncate text-sm">{thread.title}</span>
-                      </span>
-                      <span className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
-                        {formatRelativeTimeLabel(thread.updatedAt)}
-                        {column === "waiting" ? <WaitingReason thread={thread} /> : null}
-                      </span>
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          </section>
-        ))}
-      </div>
+      {isCompactBoard ? (
+        <div data-threads-board-layout="list" className="min-h-0 flex-1 overflow-y-auto pb-safe">
+          <div className="flex flex-col gap-3 p-4">
+            {PROJECT_THREAD_BOARD_COLUMNS.filter((column) => columns[column].length > 0).map(
+              (column) => (
+                <section key={column} aria-label={m(COLUMN_PRESENTATION[column].label)}>
+                  <Collapsible defaultOpen>
+                    <h2 className="shrink-0">
+                      <CollapsibleTrigger className="flex min-h-9 w-full items-center gap-2 rounded-md px-1 text-left text-xs font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset pointer-coarse:min-h-11 data-panel-open:[&_svg]:rotate-90">
+                        <ChevronRightIcon
+                          aria-hidden
+                          className="size-3.5 shrink-0 transition-transform duration-150 motion-reduce:transition-none"
+                        />
+                        <span
+                          aria-hidden
+                          className={cn(
+                            "size-2 shrink-0 rounded-full",
+                            COLUMN_PRESENTATION[column].dotClass,
+                          )}
+                        />
+                        {m(COLUMN_PRESENTATION[column].label)}
+                        <span className="tabular-nums">{columns[column].length}</span>
+                      </CollapsibleTrigger>
+                    </h2>
+                    <CollapsiblePanel>
+                      <ul className="mt-1.5 flex flex-col gap-1.5">
+                        {columns[column].map((thread) => (
+                          <ThreadBoardCard
+                            key={`${thread.environmentId}:${thread.id}`}
+                            thread={thread}
+                            column={column}
+                            unseenThread={unseenThreads.get(`${thread.environmentId}:${thread.id}`)}
+                            onOpenThread={onOpenThread}
+                          />
+                        ))}
+                      </ul>
+                    </CollapsiblePanel>
+                  </Collapsible>
+                </section>
+              ),
+            )}
+          </div>
+        </div>
+      ) : (
+        <div
+          data-threads-board-layout="columns"
+          className="flex min-h-0 flex-1 gap-3 overflow-x-auto p-4"
+        >
+          {PROJECT_THREAD_BOARD_COLUMNS.map((column) => (
+            <section
+              key={column}
+              aria-label={m(COLUMN_PRESENTATION[column].label)}
+              className="flex min-h-0 min-w-48 flex-1 basis-0 flex-col"
+            >
+              <h2 className="mb-2 flex shrink-0 items-center gap-2 px-1 text-xs font-medium text-muted-foreground">
+                <span
+                  aria-hidden
+                  className={cn("size-2 rounded-full", COLUMN_PRESENTATION[column].dotClass)}
+                />
+                {m(COLUMN_PRESENTATION[column].label)}
+                <span className="tabular-nums">{columns[column].length}</span>
+              </h2>
+              <ul className="flex min-h-0 flex-col gap-1.5 overflow-y-auto">
+                {columns[column].map((thread) => (
+                  <ThreadBoardCard
+                    key={`${thread.environmentId}:${thread.id}`}
+                    thread={thread}
+                    column={column}
+                    unseenThread={unseenThreads.get(`${thread.environmentId}:${thread.id}`)}
+                    onOpenThread={onOpenThread}
+                  />
+                ))}
+              </ul>
+            </section>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

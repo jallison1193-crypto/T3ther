@@ -269,6 +269,8 @@ export const ChatHeader = memo(function ChatHeader({
       className={cn(
         "flex min-w-0 flex-1 items-center gap-2 sm:gap-3",
         rightPanelOpen ? "pr-10" : "pr-24",
+        // Three panel controls are wider than pr-24 on a phone.
+        isCoordinator && !rightPanelOpen && "max-sm:pr-28",
       )}
       onContextMenu={handleHeaderContextMenu}
     >
