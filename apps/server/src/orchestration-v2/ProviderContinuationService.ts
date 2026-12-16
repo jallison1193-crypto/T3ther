@@ -1,6 +1,7 @@
 import {
   CommandId,
   type MessageId,
+  type OrchestrationV2ProviderThread,
   type OrchestrationV2ThreadProjection,
   type RunId,
   type ThreadId,
@@ -169,12 +170,15 @@ export const layer = Layer.effectDiscard(
 
     // Keep the wake until the reset or the thread's next run: a message_text one exists only in its request,
     // and a buffered one needs the adapter's latch, frames and session left alone to stay replayable.
+    // Archiving, deleting or rolling back the limited run ends the hold with nothing to wake.
     const holdForUsageLimit = Effect.fn("ProviderContinuationService.holdForUsageLimit")(function* (
       request: ProviderContinuationRequests.ProviderContinuationRequest,
       limit: { readonly runId: RunId; readonly resetAt: number | null },
       projection: Pick<OrchestrationV2ThreadProjection, "runs" | "providerThreads">,
     ) {
       let held = request;
+      // Buffered output only replays on the provider thread that produced it.
+      let replaysOn: OrchestrationV2ProviderThread | undefined;
       let keepSession: Effect.Effect<void, never, Scope.Scope> = Effect.void;
       if (request.delivery === "message_text") {
         // Ask the guard now: releasing the idle session invalidates it long before the limit lifts.
@@ -187,25 +191,52 @@ export const layer = Layer.effectDiscard(
         }
         held = unguarded;
       } else {
-        const providerSessionId = projection.providerThreads.find(
+        replaysOn = projection.providerThreads.find(
           (providerThread) => providerThread.id === request.providerThreadId,
-        )?.providerSessionId;
-        if (providerSessionId != null) keepSession = sessions.keepOpen(providerSessionId);
+        );
+        if (replaysOn?.providerSessionId != null) {
+          keepSession = sessions.keepOpen(replaysOn.providerSessionId);
+        }
       }
       const executed = new Set(projection.runs.filter(hasExecuted).map((run) => run.id));
-      const runEvents = (eventType: "run.created" | "run.updated") =>
-        threads.streamStoredEventsFrom({ threadId: request.threadId, eventType });
-      // A queued run starts with run.updated, so both events can mean the thread moved on.
-      const nextRun = Stream.merge(runEvents("run.created"), runEvents("run.updated")).pipe(
+      const events = (
+        eventType: "run.created" | "run.updated" | "thread.archived" | "thread.deleted",
+      ) => threads.streamStoredEventsFrom({ threadId: request.threadId, eventType });
+      const read = threads.getThreadRecords(request.threadId, ["runs"]);
+      type Latest = Pick<OrchestrationV2ThreadProjection, "thread" | "runs">;
+      const abandoned = ({ thread, runs }: Latest) =>
+        thread.archivedAt !== null ||
+        thread.deletedAt !== null ||
+        runs.some((run) => run.id === limit.runId && run.status === "rolled_back");
+      // A wake without its own text runs on whatever provider the thread is on by then.
+      const movedAway = ({ thread }: Latest) =>
+        replaysOn !== undefined &&
+        (thread.modelSelection.instanceId !== replaysOn.providerInstanceId ||
+          thread.activeProviderThreadId !== replaysOn.id);
+      // A queued run starts with run.updated, so both run events can mean the thread moved on.
+      const holdEnded = Stream.mergeAll(
+        [
+          events("run.created"),
+          events("run.updated"),
+          events("thread.archived"),
+          events("thread.deleted"),
+        ],
+        { concurrency: "unbounded" },
+      ).pipe(
+        Stream.filter(({ event }) => {
+          if (event.type === "thread.archived" || event.type === "thread.deleted") return true;
+          if (event.type !== "run.created" && event.type !== "run.updated") return false;
+          return event.payload.id === limit.runId
+            ? event.payload.status === "rolled_back"
+            : !executed.has(event.payload.id) && hasExecuted(event.payload);
+        }),
+        // Replayed history can show an archive since undone, or a start since queued again.
+        Stream.mapEffect(() => read),
         Stream.filter(
-          ({ event }) =>
-            (event.type === "run.created" || event.type === "run.updated") &&
-            !executed.has(event.payload.id) &&
-            hasExecuted(event.payload),
+          (latest) =>
+            abandoned(latest) ||
+            latest.runs.some((run) => !executed.has(run.id) && hasExecuted(run)),
         ),
-        // Replayed history can show a start the run has since been queued again from.
-        Stream.mapEffect(() => threads.getThreadRecords(request.threadId, ["runs"])),
-        Stream.filter(({ runs }) => runs.some((run) => !executed.has(run.id) && hasExecuted(run))),
         Stream.runHead,
       );
       const now = yield* Clock.currentTimeMillis;
@@ -213,19 +244,17 @@ export const layer = Layer.effectDiscard(
       yield* keepSession.pipe(
         Effect.andThen(
           limit.resetAt === null
-            ? nextRun
-            : nextRun.pipe(
+            ? holdEnded
+            : holdEnded.pipe(
                 Effect.timeoutOrElse({
                   duration: `${limit.resetAt - now} millis`,
                   orElse: () => Effect.void,
                 }),
               ),
         ),
-        Effect.andThen(threads.getThreadRecords(request.threadId, ["runs"])),
+        Effect.andThen(read),
         Effect.flatMap((latest) =>
-          latest.runs.some((run) => run.id === limit.runId && run.status === "rolled_back")
-            ? release
-            : requests.offer(held),
+          abandoned(latest) || movedAway(latest) ? release : requests.offer(held),
         ),
         Effect.catchCause((cause) =>
           Effect.logWarning("orchestration-v2.provider-continuation.held-wake-failed", {

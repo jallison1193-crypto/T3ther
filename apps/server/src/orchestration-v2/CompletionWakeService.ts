@@ -398,10 +398,10 @@ const make = Effect.gen(function* () {
   const resolveTetherRecipientId = Effect.fnUntraced(function* (
     tether: CoordinatorTether,
     childProjectId: ProjectId | undefined,
+    known?: ServerSettings,
   ) {
-    const settings = yield* serverSettings.getSettings.pipe(
-      Effect.catchCause(() => Effect.undefined),
-    );
+    const settings =
+      known ?? (yield* serverSettings.getSettings.pipe(Effect.catchCause(() => Effect.undefined)));
     const recipient = tetherRecipientId(tether, settings, childProjectId);
     if (tether.notifyThreadId === undefined || recipient === undefined) return recipient;
     const found = yield* threads
@@ -548,7 +548,7 @@ const make = Effect.gen(function* () {
     const settings = yield* serverSettings.getSettings.pipe(Effect.option);
     if (Option.isNone(settings)) return false;
     const crossProject = input.tether.notifyThreadId !== undefined;
-    const coordinatorId = yield* resolveTetherRecipientId(input.tether, projectId);
+    const coordinatorId = yield* resolveTetherRecipientId(input.tether, projectId, settings.value);
     if (coordinatorId === input.tether.childThreadId) {
       return coordinatorTethers.delete(input.tether.childThreadId);
     }
