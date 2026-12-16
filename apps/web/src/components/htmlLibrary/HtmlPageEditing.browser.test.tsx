@@ -1,6 +1,7 @@
 import {
   DEFAULT_SERVER_SETTINGS,
   EnvironmentId,
+  type HtmlLibraryVersionRef,
   ProjectId,
   ThreadId,
   TurnItemId,
@@ -29,9 +30,31 @@ vi.mock("~/state/use-atom-query-runner", () => ({
   useAtomQueryRunner: () => mocks.read,
 }));
 
-vi.mock("~/state/orchestration", async (original) => ({
-  ...(await original<typeof import("~/state/orchestration")>()),
+vi.mock("~/state/orchestration", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("~/state/orchestration")>()),
   saveHtmlLibraryVersion: { permissionAtom: () => Atom.make(mocks.canSave) },
+  htmlLibraryHistory: () =>
+    Atom.make(AsyncResult.success({ entries: [edited, original], nextCursor: null })),
+  htmlLibraryReview: ({ input }: { input: HtmlLibraryVersionRef }) =>
+    Atom.make(
+      AsyncResult.success({
+        version: input,
+        comments: [
+          {
+            id: input.itemId,
+            author: { kind: "user" },
+            body:
+              input.itemId === original.itemId
+                ? "Feedback on the original"
+                : "Feedback on the edit",
+            createdAt: original.updatedAt,
+            resolvedAt: null,
+            replies: [],
+          },
+        ],
+      }),
+    ),
+  updateHtmlLibraryReview: { permissionAtom: () => Atom.make(mocks.canSave) },
 }));
 
 vi.mock("~/state/use-atom-command", async () => {
@@ -151,6 +174,22 @@ const preview = () => page.getByRole("dialog", { name: "Expanded Quarterly chart
 const editor = () => page.getByRole("dialog", { name: "Edit Quarterly chart" });
 const source = () => editor().getByRole("textbox", { name: "Page HTML" });
 const shownUrl = () => preview().getByTitle("Quarterly chart").element().getAttribute("src");
+
+it("opens saved versions from review history and only shows the selected version's comments", async () => {
+  using fixture = setup({ canSave: false });
+  await using screen = await renderLibrary();
+  await screen.getByRole("button", { name: /Quarterly chart/ }).click();
+  await preview().getByRole("button", { name: "Review", exact: true }).click();
+  await expect.element(preview().getByText("Feedback on the original")).toBeVisible();
+  expect(preview().getByRole("link", { name: "Analysis" }).all()).toHaveLength(2);
+  await preview().getByRole("button", { name: "Version 2" }).click();
+  await expect.element(preview().getByText("Feedback on the edit")).toBeVisible();
+  await expect.element(preview().getByText("Feedback on the original")).not.toBeInTheDocument();
+  await expect
+    .element(preview().getByRole("button", { name: "Post comment" }))
+    .not.toBeInTheDocument();
+  expect(shownUrl()?.split("#", 1)[0]).toBe(fixture.urls.second);
+});
 
 it("downloads the version from its menu and from the preview, named after the page", async () => {
   using library = setup();

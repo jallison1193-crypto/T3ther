@@ -10,6 +10,12 @@ import {
   OrchestrationV2SaveHtmlLibraryVersionInput,
   OrchestrationV2SaveHtmlLibraryVersionResult,
 } from "./htmlLibraryEdit.ts";
+import {
+  HtmlLibraryReview,
+  HtmlLibraryReviewError,
+  HtmlLibraryReviewUpdate,
+  HtmlLibraryVersionRef,
+} from "./htmlLibraryReview.ts";
 import { OrchestrationDispatchCommandError } from "./orchestrationDispatch.ts";
 import { AgentToolsList, AgentToolsListError, AgentToolsListInput } from "./agentTools.ts";
 import {
@@ -2522,6 +2528,33 @@ const WsOrchestrationV2SaveHtmlLibraryVersionRpc = Rpc.make(
   },
 );
 
+const htmlLibraryReviewRpcError = Schema.Union([
+  HtmlLibraryReviewError,
+  EnvironmentAuthorizationError,
+]);
+
+const WsGetHtmlLibraryHistoryRpc = Rpc.make(ORCHESTRATION_V2_WS_METHODS.getHtmlLibraryHistory, {
+  payload: HtmlLibraryVersionRef,
+  success: OrchestrationV2ListHtmlLibraryResult,
+  error: htmlLibraryReviewRpcError,
+});
+
+const WsSubscribeHtmlLibraryReviewRpc = Rpc.make(
+  ORCHESTRATION_V2_WS_METHODS.subscribeHtmlLibraryReview,
+  {
+    payload: HtmlLibraryVersionRef,
+    success: HtmlLibraryReview,
+    error: htmlLibraryReviewRpcError,
+    stream: true,
+  },
+);
+
+const WsUpdateHtmlLibraryReviewRpc = Rpc.make(ORCHESTRATION_V2_WS_METHODS.updateHtmlLibraryReview, {
+  payload: HtmlLibraryReviewUpdate,
+  success: HtmlLibraryReview,
+  error: htmlLibraryReviewRpcError,
+});
+
 const WsOrchestrationV2ListLibraryFilesRpc = Rpc.make(
   ORCHESTRATION_V2_WS_METHODS.listLibraryFiles,
   {
@@ -3192,6 +3225,9 @@ export const WsRpcGroup = RpcGroup.make(
   WsOrchestrationV2SearchThreadsRpc,
   WsOrchestrationV2ListHtmlLibraryRpc,
   WsOrchestrationV2SaveHtmlLibraryVersionRpc,
+  WsGetHtmlLibraryHistoryRpc,
+  WsSubscribeHtmlLibraryReviewRpc,
+  WsUpdateHtmlLibraryReviewRpc,
   WsOrchestrationV2ListLibraryFilesRpc,
   WsOrchestrationV2SearchThreadRpc,
   WsOrchestrationV2SearchThreadStreamRpc,

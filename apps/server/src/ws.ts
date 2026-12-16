@@ -2298,6 +2298,10 @@ export const layerWsRpc = (
             .pipe(Effect.mapError((cause) => new OrchestrationV2ListHtmlLibraryError({ cause }))),
         [ORCHESTRATION_V2_WS_METHODS.saveHtmlLibraryVersion]: (input) =>
           htmlLibraryEdits.save(input),
+        [ORCHESTRATION_V2_WS_METHODS.getHtmlLibraryHistory]: htmlLibrary.history,
+        [ORCHESTRATION_V2_WS_METHODS.subscribeHtmlLibraryReview]: htmlLibrary.subscribeReview,
+        [ORCHESTRATION_V2_WS_METHODS.updateHtmlLibraryReview]: (input) =>
+          htmlLibrary.updateReview(input, { kind: "user" }),
         [ORCHESTRATION_V2_WS_METHODS.listLibraryFiles]: (input) =>
           libraryFiles
             .list(input)
