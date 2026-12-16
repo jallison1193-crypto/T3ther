@@ -25,6 +25,7 @@ const LibraryPage = Schema.Struct({
   pinned: Schema.Boolean,
   pinnedAt: Schema.optionalKey(IsoDateTime),
   updatedAt: IsoDateTime,
+  editedByUser: Schema.optionalKey(Schema.Boolean),
 });
 
 const shared = {

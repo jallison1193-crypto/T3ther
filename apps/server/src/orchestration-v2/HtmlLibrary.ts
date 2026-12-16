@@ -15,6 +15,7 @@ import {
   htmlLibraryEntryOverrideChange,
   isValidLibraryEntryTitle,
 } from "@t3tools/shared/serverSettings";
+import type { HtmlRenderReference } from "@t3tools/shared/htmlRender";
 import { htmlRenderFromToolItem } from "@t3tools/shared/toolOutput";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
@@ -31,6 +32,7 @@ import {
   toSafeThreadAttachmentSegment,
 } from "../attachmentStore.ts";
 import * as ServerSettings from "../serverSettings.ts";
+import { createHtmlLibraryUserVersionsTable } from "./htmlLibraryUserVersions.ts";
 
 const CANDIDATE_LIMIT = 100;
 const DEFAULT_PAGE_SIZE = 25;
@@ -60,14 +62,14 @@ export class HtmlLibraryInvalidTitleError extends Schema.TaggedError<HtmlLibrary
   }
 }
 
-const decodeToolItem = Schema.decodeUnknownOption(
-  Schema.fromJsonString(
-    Schema.Struct({
-      toolName: Schema.String,
-      output: Schema.optionalKey(Schema.Unknown),
-    }),
-  ),
+const ToolItem = Schema.fromJsonString(
+  Schema.Struct({
+    toolName: Schema.String,
+    output: Schema.optionalKey(Schema.Unknown),
+  }),
 );
+const decodeToolItem = Schema.decodeUnknownOption(ToolItem);
+const encodeToolItem = Schema.encodeSync(ToolItem);
 const decodeTags = Schema.decodeUnknownOption(Schema.fromJsonString(StoredThreadTags));
 
 interface Candidate {
@@ -79,12 +81,17 @@ interface Candidate {
   readonly projectTitle: string | null;
   readonly tags: string | null;
   readonly payload: string | null;
+  readonly userVersion: number;
 }
 
 type LibraryEntry = OrchestrationV2ListHtmlLibraryResult["entries"][number];
 
 function compareStrings(a: string, b: string) {
   return a < b ? -1 : a > b ? 1 : 0;
+}
+
+function newestFirst(a: Candidate, b: Candidate) {
+  return compareStrings(b.updatedAt, a.updatedAt) || compareStrings(b.itemId, a.itemId);
 }
 
 function toLibraryEntry(
@@ -129,6 +136,7 @@ function toLibraryEntry(
     projectId: ProjectId.make(row.projectId),
     projectTitle: row.projectTitle,
     mode: threadMode,
+    ...(row.userVersion === 1 ? { editedByUser: true } : {}),
   };
 }
 
@@ -138,6 +146,18 @@ export class HtmlLibrary extends Context.Service<
     readonly list: (
       input: OrchestrationV2ListHtmlLibraryInput,
     ) => Effect.Effect<OrchestrationV2ListHtmlLibraryResult, SqlError | ServerSettingsError>;
+    /** One version by its item, whichever view it belongs to. */
+    readonly findVersion: (input: {
+      readonly threadId: ThreadId;
+      readonly itemId: TurnItemId;
+    }) => Effect.Effect<LibraryEntry | undefined, SqlError | ServerSettingsError>;
+    /** Records an already stored page as a version the user saved. */
+    readonly addUserVersion: (input: {
+      readonly threadId: ThreadId;
+      readonly itemId: TurnItemId;
+      readonly updatedAt: string;
+      readonly reference: HtmlRenderReference;
+    }) => Effect.Effect<void, SqlError>;
     /** The project an artifact belongs to, or undefined when no version of it survives. */
     readonly originProject: (
       artifactId: string,
@@ -175,6 +195,7 @@ const make = Effect.gen(function* () {
     ON orchestration_v2_projection_turn_items(updated_at DESC, turn_item_id DESC)
     WHERE type = 'dynamic_tool' AND status = 'completed' AND inline_work_output = 1
   `;
+  yield* createHtmlLibraryUserVersionsTable(sql);
 
   const selectCandidates = (projectIds: ReadonlyArray<ProjectId> | undefined) => sql`
     SELECT
@@ -184,11 +205,28 @@ const make = Effect.gen(function* () {
       CASE WHEN thread.deleted_at IS NULL AND project.deleted_at IS NULL
         AND project.project_id IS NOT NULL AND run.status IS NOT 'rolled_back'
         ${projectIds === undefined ? sql`` : sql`AND project.project_id IN ${sql.in(projectIds)}`}
-        THEN item.payload_json END AS payload
+        THEN item.payload_json END AS payload,
+      0 AS userVersion
     FROM orchestration_v2_projection_turn_items AS item
     LEFT JOIN orchestration_v2_projection_threads AS thread ON thread.thread_id = item.thread_id
     LEFT JOIN projection_projects AS project ON project.project_id = thread.project_id
     LEFT JOIN orchestration_v2_projection_runs AS run ON run.run_id = item.run_id
+  `;
+
+  // A user's saved version has no run, so rolling a run back never removes it.
+  const selectUserCandidates = (projectIds: ReadonlyArray<ProjectId> | undefined) => sql`
+    SELECT
+      item.turn_item_id AS itemId, item.updated_at AS updatedAt, item.thread_id AS threadId,
+      thread.title AS threadTitle, project.project_id AS projectId, project.title AS projectTitle,
+      CASE WHEN json_valid(thread.payload_json) THEN thread.payload_json -> '$.tags' END AS tags,
+      CASE WHEN thread.deleted_at IS NULL AND project.deleted_at IS NULL
+        AND project.project_id IS NOT NULL
+        ${projectIds === undefined ? sql`` : sql`AND project.project_id IN ${sql.in(projectIds)}`}
+        THEN item.payload_json END AS payload,
+      1 AS userVersion
+    FROM html_library_user_versions AS item
+    LEFT JOIN orchestration_v2_projection_threads AS thread ON thread.thread_id = item.thread_id
+    LEFT JOIN projection_projects AS project ON project.project_id = thread.project_id
   `;
 
   const selectExactCandidate = Effect.fn("HtmlLibrary.selectExactCandidate")(function* (
@@ -203,7 +241,12 @@ const make = Effect.gen(function* () {
         AND item.type = 'dynamic_tool' AND item.status = 'completed' AND item.inline_work_output = 1
       LIMIT 1
     `.pipe(NodeSqliteClient.readOnly);
-    return rows[0];
+    if (rows[0] !== undefined) return rows[0];
+    const saved = yield* sql<Candidate>`
+      ${selectUserCandidates(projectIds)}
+      WHERE item.turn_item_id = ${itemId} AND item.thread_id = ${threadId}
+    `.pipe(NodeSqliteClient.readOnly);
+    return saved[0];
   });
 
   // A page belongs to the project of its oldest surviving version, so no view filters here:
@@ -221,8 +264,14 @@ const make = Effect.gen(function* () {
       ORDER BY item.updated_at DESC, item.turn_item_id DESC
       LIMIT ${LATEST_CANDIDATE_LIMIT}
     `.pipe(NodeSqliteClient.readOnly);
+    const saved = yield* sql<Candidate>`
+      ${selectUserCandidates(undefined)}
+      WHERE instr(item.payload_json, ${artifactId}) > 0
+      ORDER BY item.updated_at DESC, item.turn_item_id DESC
+      LIMIT ${LATEST_CANDIDATE_LIMIT}
+    `.pipe(NodeSqliteClient.readOnly);
     const seen = new Set<string>();
-    const versions = rows.flatMap((row) => {
+    const versions = [...rows, ...saved].toSorted(newestFirst).flatMap((row) => {
       const entry = toLibraryEntry(row, "all", seen, overrides);
       return entry !== null && (entry.artifactId ?? entry.attachmentId) === artifactId
         ? [entry]
@@ -295,7 +344,11 @@ const make = Effect.gen(function* () {
           WHERE item.turn_item_id IN ${sql.in(batch)}
             AND item.type = 'dynamic_tool' AND item.status = 'completed' AND item.inline_work_output = 1
         `.pipe(NodeSqliteClient.readOnly);
-        for (const row of rows) {
+        const saved = yield* sql<Candidate>`
+          ${selectUserCandidates(projectIds)}
+          WHERE item.turn_item_id IN ${sql.in(batch)}
+        `.pipe(NodeSqliteClient.readOnly);
+        for (const row of [...rows, ...saved]) {
           const entry = toLibraryEntry(row, mode, seen, htmlLibraryEntries);
           if (entry?.pinned) entries.push(entry);
         }
@@ -310,7 +363,7 @@ const make = Effect.gen(function* () {
     }
 
     // Filter in the SELECT so even a sparse project or mode examines a bounded batch.
-    const rows = yield* sql<Candidate>`
+    const published = yield* sql<Candidate>`
       ${selectCandidates(projectIds)}
       WHERE item.type = 'dynamic_tool' AND item.status = 'completed' AND item.inline_work_output = 1
         ${
@@ -321,6 +374,18 @@ const make = Effect.gen(function* () {
       ORDER BY item.updated_at DESC, item.turn_item_id DESC
       LIMIT ${CANDIDATE_LIMIT + 1}
     `.pipe(NodeSqliteClient.readOnly);
+    const saved = yield* sql<Candidate>`
+      ${selectUserCandidates(projectIds)}
+      ${
+        cursor === undefined
+          ? sql``
+          : sql`WHERE (item.updated_at, item.turn_item_id) < (${cursor.updatedAt}, ${cursor.itemId})`
+      }
+      ORDER BY item.updated_at DESC, item.turn_item_id DESC
+      LIMIT ${CANDIDATE_LIMIT + 1}
+    `.pipe(NodeSqliteClient.readOnly);
+    // Both queries are sorted prefixes, so their merge is the newest batch of the two together.
+    const rows = [...published, ...saved].toSorted(newestFirst).slice(0, CANDIDATE_LIMIT + 1);
 
     const entries: Array<LibraryEntry> = [];
     const seen = new Set<string>();
@@ -430,7 +495,41 @@ const make = Effect.gen(function* () {
     );
   });
 
-  return HtmlLibrary.of({ list, originProject, read, updateEntry });
+  const findVersion = Effect.fn("HtmlLibrary.findVersion")(function* (input: {
+    readonly threadId: ThreadId;
+    readonly itemId: TurnItemId;
+  }) {
+    const row = yield* selectExactCandidate(input.threadId, input.itemId);
+    const { htmlLibraryEntries } = yield* serverSettings.getSettings;
+    return row === undefined
+      ? undefined
+      : (toLibraryEntry(row, "all", new Set(), htmlLibraryEntries) ?? undefined);
+  });
+
+  const addUserVersion = Effect.fn("HtmlLibrary.addUserVersion")(function* (input: {
+    readonly threadId: ThreadId;
+    readonly itemId: TurnItemId;
+    readonly updatedAt: string;
+    readonly reference: HtmlRenderReference;
+  }) {
+    const payload = encodeToolItem({
+      toolName: "html_render",
+      output: { htmlRender: input.reference },
+    });
+    yield* sql`
+      INSERT INTO html_library_user_versions (turn_item_id, thread_id, updated_at, payload_json)
+      VALUES (${input.itemId}, ${input.threadId}, ${input.updatedAt}, ${payload})
+    `;
+  });
+
+  return HtmlLibrary.of({
+    list,
+    findVersion,
+    addUserVersion,
+    originProject,
+    read,
+    updateEntry,
+  });
 });
 
 export const layer = Layer.effect(HtmlLibrary, make);

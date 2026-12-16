@@ -550,6 +550,22 @@ export function injectHtmlRenderBootstrap(html: string): string {
   return `<!doctype html><head>${markup}</head>${html}`;
 }
 
+// Matches what `injectHtmlRenderBootstrap` adds, including a bootstrap written by an older version.
+const INJECTED_BOOTSTRAP =
+  /(?:<meta charset="utf-8">)?(?:<meta name="viewport" content="width=device-width, initial-scale=1">)?<style id="t3-theme">[\s\S]*?<\/style><script>\(function\(\)\{var s=document\.getElementById\("t3-theme"\)[\s\S]*?<\/script>/;
+
+/** A published page without the host's bootstrap: what a person edits and publishes again. */
+export function stripHtmlRenderBootstrap(html: string): string {
+  const injected = INJECTED_BOOTSTRAP.exec(html);
+  if (!injected) return html;
+  const before = html.slice(0, injected.index);
+  const after = html.slice(injected.index + injected[0].length);
+  // A page without a head got one just to hold the bootstrap.
+  return before.endsWith("<head>") && after.startsWith("</head>")
+    ? before.slice(0, -"<head>".length) + after.slice("</head>".length)
+    : before + after;
+}
+
 const FILE_PREVIEW_SCROLL_METHOD = "t3/notifications/file-preview-scroll";
 const FILE_PREVIEW_RESTORE_SCROLL_METHOD = "t3/file-preview/restore-scroll";
 const FILE_PREVIEW_SCROLL_RESTORED_METHOD = "t3/notifications/file-preview-scroll-restored";

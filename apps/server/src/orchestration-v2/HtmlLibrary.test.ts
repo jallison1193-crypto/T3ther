@@ -355,13 +355,25 @@ describe("published HTML library", () => {
         }>) {
           const trace = traceSqlRouting();
           yield* trace.trace(library.list(input));
-          assert.lengthOf(trace.queries, 1);
+          // Published pages and user-saved versions are read separately.
+          assert.lengthOf(trace.queries, 2);
           const plan = yield* sql.unsafe<{ detail: string }>(
             `EXPLAIN QUERY PLAN ${trace.queries[0]!.query}`,
             bindings,
           );
           assert.include(plan[0]?.detail, access);
           assert.notInclude(plan.map((row) => row.detail).join("\n"), "TEMP B-TREE");
+          const savedPlan = yield* sql.unsafe<{ detail: string }>(
+            `EXPLAIN QUERY PLAN ${trace.queries[1]!.query}`,
+            bindings,
+          );
+          assert.include(
+            savedPlan[0]?.detail,
+            "exact" in input
+              ? "USING INDEX sqlite_autoindex_html_library_user_versions_1"
+              : "USING INDEX html_library_user_versions_order_idx",
+          );
+          assert.notInclude(savedPlan.map((row) => row.detail).join("\n"), "TEMP B-TREE");
         }
       }).pipe(Effect.provide(layerTest)),
   );
@@ -485,7 +497,15 @@ describe("published HTML library", () => {
             },
           ],
         );
-        assert.lengthOf(trace.queries, 1);
+        assert.lengthOf(trace.queries, 2);
+        const savedPlan = yield* sql.unsafe<{ detail: string }>(
+          `EXPLAIN QUERY PLAN ${trace.queries[1]!.query}`,
+          ["item-older", "item-newer", "item-deleted", "item-rollback"],
+        );
+        assert.include(
+          savedPlan[0]?.detail,
+          "SEARCH item USING INDEX sqlite_autoindex_html_library",
+        );
         const plan = yield* sql.unsafe<{ detail: string }>(
           `EXPLAIN QUERY PLAN ${trace.queries[0]!.query}`,
           ["item-older", "item-newer", "item-deleted", "item-rollback"],

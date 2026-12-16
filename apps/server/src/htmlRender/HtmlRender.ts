@@ -12,6 +12,7 @@ import {
   htmlRenderTheme,
   htmlRenderThemeFragment,
   injectHtmlRenderBootstrap,
+  stripHtmlRenderBootstrap,
   type HtmlRenderReference,
 } from "@t3tools/shared/htmlRender";
 import {
@@ -186,6 +187,50 @@ export interface HtmlPreview {
   readonly consoleMessages: ReadonlyArray<HeadlessChrome.ConsoleMessage>;
   readonly missingImages?: ReadonlyArray<string>;
 }
+
+/**
+ * Stores a page a person edited, for a new version of an existing one. Unlike `publish` it reads
+ * nothing from disk, so a typed path never pulls a server file into the page. It needs no preview
+ * browser: the page reports its own height when it opens.
+ */
+export const storeEditedHtmlPage = Effect.fn("HtmlRender.storeEditedHtmlPage")(function* (input: {
+  readonly attachmentsDir: string;
+  readonly threadId: ThreadId;
+  readonly artifactId: string;
+  readonly title: string;
+  readonly height: number;
+  readonly html: string;
+}) {
+  const fileSystem = yield* FileSystem.FileSystem;
+  const source = stripHtmlRenderBootstrap(input.html);
+  yield* rejectViewportHeight(source);
+  const html = injectHtmlRenderBootstrap(source);
+  const sizeBytes = Buffer.byteLength(html);
+  if (sizeBytes > MAX_PAGE_BYTES) return yield* new HtmlRenderPageTooLargeError({ sizeBytes });
+  // The `-html` id suffix makes the asset route serve it as a sandboxed text/html document.
+  const attachmentId = createAttachmentId(input.threadId, "html");
+  const filePath =
+    attachmentId === null
+      ? null
+      : resolveAttachmentRelativePath({
+          attachmentsDir: input.attachmentsDir,
+          relativePath: `${attachmentId}.html`,
+        });
+  if (attachmentId === null || filePath === null) {
+    return yield* new HtmlRenderStoreError({ cause: new Error("Invalid thread id.") });
+  }
+  yield* fileSystem.writeFileString(filePath, html).pipe(
+    Effect.mapError((cause) => new HtmlRenderStoreError({ cause })),
+    Effect.onError(() => fileSystem.remove(filePath, { force: true }).pipe(Effect.ignore)),
+  );
+  const reference: HtmlRenderReference = {
+    attachmentId,
+    artifactId: input.artifactId,
+    title: input.title.trim().slice(0, HTML_RENDER_MAX_TITLE_LENGTH) || "HTML",
+    height: clampHtmlRenderHeight(input.height),
+  };
+  return reference;
+});
 
 export class HtmlRender extends Context.Service<
   HtmlRender,
