@@ -283,6 +283,13 @@ export interface ProviderSessionManagerV2Shape {
     ProviderSessionManagerV2Error
   >;
   readonly isLive: (providerSessionId: ProviderSessionId) => Effect.Effect<boolean>;
+  /**
+   * Holds off idle release, past the background-work pin limit, until the scope closes. For
+   * output only the live session can replay. Explicit releases and detaches still apply.
+   */
+  readonly keepOpen: (
+    providerSessionId: ProviderSessionId,
+  ) => Effect.Effect<void, never, Scope.Scope>;
   readonly close: (
     providerSessionId: ProviderSessionId,
   ) => Effect.Effect<void, ProviderSessionManagerV2Error>;
@@ -367,6 +374,8 @@ interface LiveSessionEntry {
   readonly busyTurns: ReadonlySet<string>;
   readonly idleFiber: Fiber.Fiber<void, never> | null;
   readonly pinnedSinceMs: number | null;
+  /** Open `keepOpen` scopes. */
+  readonly keptOpen: number;
   /** Keyed by native thread: a fresh session leaves the replaced one to unload on its own timer. */
   readonly idleThreadUnloads: ReadonlyMap<ProviderThreadId, IdleThreadUnload>;
 }
@@ -1572,6 +1581,7 @@ export const layerWithOptions = (
                 if (
                   input.onlyIfIdleGeneration !== undefined &&
                   (existing.busyTurns.size > 0 ||
+                    existing.keptOpen > 0 ||
                     existing.idleGeneration !== input.onlyIfIdleGeneration)
                 ) {
                   return ["kept", current] as const;
@@ -1783,6 +1793,8 @@ export const layerWithOptions = (
           if (
             entry === undefined ||
             entry.busyTurns.size > 0 ||
+            // The last keepOpen scope to close schedules the next check.
+            entry.keptOpen > 0 ||
             entry.idleGeneration !== input.generation
           ) {
             return;
@@ -1930,6 +1942,34 @@ export const layerWithOptions = (
           providerSessionId,
           scheduleIdleReleaseInternal(providerSessionId, options),
         );
+
+      const addKeptOpen = (
+        providerSessionId: ProviderSessionId,
+        delta: 1 | -1,
+        runtime?: ProviderAdapter.ProviderAdapterV2SessionRuntime,
+      ) =>
+        Ref.modify(sessions, (current) => {
+          const key = sessionKey(providerSessionId);
+          const entry = current.get(key);
+          if (entry === undefined || (runtime !== undefined && entry.runtime !== runtime)) {
+            return [undefined, current] as const;
+          }
+          const updated = new Map(current);
+          updated.set(key, { ...entry, keptOpen: entry.keptOpen + delta });
+          return [entry.runtime, updated] as const;
+        });
+
+      const keepOpen = (providerSessionId: ProviderSessionId) =>
+        Effect.acquireRelease(addKeptOpen(providerSessionId, 1), (runtime) =>
+          runtime === undefined
+            ? Effect.void
+            : addKeptOpen(providerSessionId, -1, runtime).pipe(
+                // A fresh pin budget, so what was kept for still has time to run.
+                Effect.andThen(
+                  scheduleIdleReleaseInternal(providerSessionId, { providerActivity: true }),
+                ),
+              ),
+        ).pipe(Effect.asVoid);
 
       const attachThread = (input: {
         readonly providerSessionId: ProviderSessionId;
@@ -3703,6 +3743,7 @@ export const layerWithOptions = (
                 busyTurns: new Set(),
                 idleFiber: null,
                 pinnedSinceMs: null,
+                keptOpen: 0,
                 idleThreadUnloads: new Map(),
               };
               // Publish the entry and its generation in one step, so an interruption cannot leave a
@@ -3748,6 +3789,7 @@ export const layerWithOptions = (
               return exposedRuntime;
             }),
           ),
+        keepOpen,
         isLive: (providerSessionId) =>
           Ref.get(sessions).pipe(
             Effect.map((current) => current.has(sessionKey(providerSessionId))),

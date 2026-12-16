@@ -138,7 +138,8 @@ export function TetherBar({
     await refresh();
   });
 
-  if (!eligible || status === null || (!isCoordinator && !status.tethered)) return null;
+  const holdsTether = status?.tethered === true && status.reportsToThreadId === notifyThreadId;
+  if (!eligible || status === null || (!isCoordinator && !holdsTether)) return null;
 
   return (
     <div

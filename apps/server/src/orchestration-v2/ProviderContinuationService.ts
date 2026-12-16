@@ -10,6 +10,7 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Ref from "effect/Ref";
+import type * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
@@ -20,10 +21,14 @@ import {
   latestRootProviderFailure,
 } from "@t3tools/shared/orchestrationV2ThreadError";
 import type * as Orchestrator from "./Orchestrator.ts";
+import * as ProviderSessionManager from "./ProviderSessionManager.ts";
 import * as ThreadManagementService from "./ThreadManagementService.ts";
 import { isUndeliveredMailboxSteer } from "./NotificationMailbox.ts";
 
 const CONTINUATION_MESSAGE_TEXT = "Background task completed.";
+
+const hasExecuted = (run: OrchestrationV2ThreadProjection["runs"][number]) =>
+  latestExecutedRun([run]) !== null;
 
 function delegatedCompletionText(taskIds: ReadonlyArray<string>): string {
   const taskList = taskIds.join(", ");
@@ -70,6 +75,7 @@ export const layer = Layer.effectDiscard(
     const ids = yield* IdAllocator.IdAllocatorV2;
     const requests = yield* ProviderContinuationRequests.ProviderContinuationRequests;
     const threads = yield* ThreadManagementService.ThreadManagementService;
+    const sessions = yield* ProviderSessionManager.ProviderSessionManagerV2;
     const retryAttempts = yield* Ref.make(new Map<string, number>());
     const continuations = yield* KeyedLock.makeRunner<ThreadId>();
 
@@ -145,8 +151,11 @@ export const layer = Layer.effectDiscard(
       if (run?.status !== "failed") return undefined;
       const now = yield* Clock.currentTimeMillis;
       const recovery = projection.thread.limitRecovery;
-      if (recovery?.runId === run.id && Date.parse(recovery.resetAt) > now) {
-        return { runId: run.id, resetAt: Date.parse(recovery.resetAt) };
+      if (recovery?.runId === run.id) {
+        // Auto-resume starts its run at or after the reset, and skips it if a wake ran first.
+        if (recovery.autoResume) return { runId: run.id, resetAt: null };
+        const resetAt = Date.parse(recovery.resetAt);
+        if (resetAt > now) return { runId: run.id, resetAt };
       }
       const { turnItems } = yield* threads.getThreadRecords(run.threadId, ["turnItems"], {
         turnItemTypes: ["error"],
@@ -159,13 +168,14 @@ export const layer = Layer.effectDiscard(
     });
 
     // Keep the wake until the reset or the thread's next run: a message_text one exists only in its request,
-    // and a buffered one needs the adapter's latch and frames left alone to stay replayable.
+    // and a buffered one needs the adapter's latch, frames and session left alone to stay replayable.
     const holdForUsageLimit = Effect.fn("ProviderContinuationService.holdForUsageLimit")(function* (
       request: ProviderContinuationRequests.ProviderContinuationRequest,
       limit: { readonly runId: RunId; readonly resetAt: number | null },
-      runs: OrchestrationV2ThreadProjection["runs"],
+      projection: Pick<OrchestrationV2ThreadProjection, "runs" | "providerThreads">,
     ) {
       let held = request;
+      let keepSession: Effect.Effect<void, never, Scope.Scope> = Effect.void;
       if (request.delivery === "message_text") {
         // Ask the guard now: releasing the idle session invalidates it long before the limit lifts.
         const { dispatchIfCurrent, ...unguarded } = request;
@@ -176,28 +186,41 @@ export const layer = Layer.effectDiscard(
           return;
         }
         held = unguarded;
+      } else {
+        const providerSessionId = projection.providerThreads.find(
+          (providerThread) => providerThread.id === request.providerThreadId,
+        )?.providerSessionId;
+        if (providerSessionId != null) keepSession = sessions.keepOpen(providerSessionId);
       }
-      const knownRunIds = new Set(runs.map((run) => run.id));
-      const nextRun = threads
-        .streamStoredEventsFrom({ threadId: request.threadId, eventType: "run.created" })
-        .pipe(
-          Stream.filter(
-            ({ event }) => event.type === "run.created" && !knownRunIds.has(event.payload.id),
-          ),
-          Stream.runHead,
-        );
+      const executed = new Set(projection.runs.filter(hasExecuted).map((run) => run.id));
+      const runEvents = (eventType: "run.created" | "run.updated") =>
+        threads.streamStoredEventsFrom({ threadId: request.threadId, eventType });
+      // A queued run starts with run.updated, so both events can mean the thread moved on.
+      const nextRun = Stream.merge(runEvents("run.created"), runEvents("run.updated")).pipe(
+        Stream.filter(
+          ({ event }) =>
+            (event.type === "run.created" || event.type === "run.updated") &&
+            !executed.has(event.payload.id) &&
+            hasExecuted(event.payload),
+        ),
+        // Replayed history can show a start the run has since been queued again from.
+        Stream.mapEffect(() => threads.getThreadRecords(request.threadId, ["runs"])),
+        Stream.filter(({ runs }) => runs.some((run) => !executed.has(run.id) && hasExecuted(run))),
+        Stream.runHead,
+      );
       const now = yield* Clock.currentTimeMillis;
       const release = Effect.suspend(() => held.clearIfCurrent?.() ?? Effect.void);
-      yield* (
-        limit.resetAt === null
-          ? nextRun
-          : nextRun.pipe(
-              Effect.timeoutOrElse({
-                duration: `${limit.resetAt - now} millis`,
-                orElse: () => Effect.void,
-              }),
-            )
-      ).pipe(
+      yield* keepSession.pipe(
+        Effect.andThen(
+          limit.resetAt === null
+            ? nextRun
+            : nextRun.pipe(
+                Effect.timeoutOrElse({
+                  duration: `${limit.resetAt - now} millis`,
+                  orElse: () => Effect.void,
+                }),
+              ),
+        ),
         Effect.andThen(threads.getThreadRecords(request.threadId, ["runs"])),
         Effect.flatMap((latest) =>
           latest.runs.some((run) => run.id === limit.runId && run.status === "rolled_back")
@@ -211,6 +234,7 @@ export const layer = Layer.effectDiscard(
             cause,
           }).pipe(Effect.andThen(release)),
         ),
+        Effect.scoped,
         Effect.forkScoped,
       );
     });
@@ -219,7 +243,7 @@ export const layer = Layer.effectDiscard(
       function* (request: ProviderContinuationRequests.ProviderContinuationRequest) {
         const projection = yield* threads.getThreadRecords(
           request.threadId,
-          ["messages", "runs", "providerTurns"],
+          ["messages", "runs", "providerTurns", "providerThreads"],
           {
             messageIds:
               request.delegatedCompletion === undefined
@@ -252,7 +276,7 @@ export const layer = Layer.effectDiscard(
             threadId: request.threadId,
             providerThreadId: request.providerThreadId,
           });
-          yield* holdForUsageLimit(request, limit, projection.runs);
+          yield* holdForUsageLimit(request, limit, projection);
           return;
         }
         if (request.delegatedCompletion !== undefined) {

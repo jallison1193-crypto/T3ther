@@ -5,6 +5,7 @@ import {
   ProjectId,
   ProviderDriverKind,
   ProviderInstanceId,
+  ProviderSessionId,
   ProviderThreadId,
   RunId,
   ThreadId,
@@ -29,6 +30,7 @@ import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import * as ProviderContinuationRequests from "@t3tools/provider-core/server/ProviderContinuationRequests";
 import * as Orchestrator from "./Orchestrator.ts";
 import * as ProviderContinuationService from "./ProviderContinuationService.ts";
+import * as ProviderSessionManager from "./ProviderSessionManager.ts";
 import * as ThreadManagementService from "./ThreadManagementService.ts";
 
 const threadId = ThreadId.make("thread-provider-continuation");
@@ -40,7 +42,10 @@ const projection = {
   thread: { archivedAt: null, deletedAt: null },
   runs: [],
   messages: [],
+  providerThreads: [],
 } as unknown as OrchestrationV2ThreadProjection;
+
+const layerSessions = Layer.mock(ProviderSessionManager.ProviderSessionManagerV2)({});
 
 const request = (
   dispatchIfCurrent?: ProviderContinuationRequests.ProviderContinuationRequest["dispatchIfCurrent"],
@@ -103,20 +108,35 @@ function layerTest(input: {
   readonly beforeDispatch?: (threadId: ThreadId) => Effect.Effect<void>;
   /** Runs the thread creates while the worker watches it. */
   readonly createdRuns?: Queue.Queue<RunId>;
+  /** Existing runs that change status while the worker watches. */
+  readonly updatedRuns?: Queue.Queue<{ readonly id: RunId; readonly status: string }>;
+  readonly keepOpen?: ProviderSessionManager.ProviderSessionManagerV2Shape["keepOpen"];
 }) {
+  const runEvents = (type: string, runs: Queue.Queue<{ readonly id: RunId; status: string }>) =>
+    Stream.fromQueue(runs).pipe(
+      Stream.map(
+        (payload) => ({ event: { type, payload } }) as unknown as OrchestrationV2StoredEvent,
+      ),
+    );
   const layerThreads = Layer.mock(ThreadManagementService.ThreadManagementService)({
     getThreadRecords: input.getThreadRecords,
-    streamStoredEventsFrom: () =>
-      input.createdRuns === undefined
+    streamStoredEventsFrom: (filter) => {
+      if (filter?.eventType === "run.updated") {
+        return input.updatedRuns === undefined
+          ? Stream.never
+          : runEvents("run.updated", input.updatedRuns);
+      }
+      return input.createdRuns === undefined
         ? Stream.never
         : Stream.fromQueue(input.createdRuns).pipe(
             Stream.map(
               (id) =>
                 ({
-                  event: { type: "run.created", payload: { id } },
+                  event: { type: "run.created", payload: { id, status: "running" } },
                 }) as unknown as OrchestrationV2StoredEvent,
             ),
-          ),
+          );
+    },
     dispatch: (command) =>
       (
         ("threadId" in command ? input.beforeDispatch?.(command.threadId) : undefined) ??
@@ -125,7 +145,14 @@ function layerTest(input: {
   });
   const layerWorker = ProviderContinuationService.layer.pipe(
     Layer.provide(
-      Layer.mergeAll(IdAllocator.layer, ProviderContinuationRequests.layer, layerThreads),
+      Layer.mergeAll(
+        IdAllocator.layer,
+        ProviderContinuationRequests.layer,
+        layerThreads,
+        Layer.mock(ProviderSessionManager.ProviderSessionManagerV2)({
+          keepOpen: input.keepOpen ?? (() => Effect.void),
+        }),
+      ),
     ),
   );
   return Layer.merge(ProviderContinuationRequests.layer, layerWorker);
@@ -301,7 +328,12 @@ describe("ProviderContinuationService", () => {
         });
         const layerWorker = ProviderContinuationService.layer.pipe(
           Layer.provide(
-            Layer.mergeAll(IdAllocator.layer, ProviderContinuationRequests.layer, layerThreads),
+            Layer.mergeAll(
+              IdAllocator.layer,
+              ProviderContinuationRequests.layer,
+              layerThreads,
+              layerSessions,
+            ),
           ),
         );
 
@@ -365,7 +397,12 @@ describe("ProviderContinuationService", () => {
         });
         const layerWorker = ProviderContinuationService.layer.pipe(
           Layer.provide(
-            Layer.mergeAll(IdAllocator.layer, ProviderContinuationRequests.layer, layerThreads),
+            Layer.mergeAll(
+              IdAllocator.layer,
+              ProviderContinuationRequests.layer,
+              layerThreads,
+              layerSessions,
+            ),
           ),
         );
 
@@ -414,7 +451,12 @@ describe("ProviderContinuationService", () => {
         });
         const layerWorker = ProviderContinuationService.layer.pipe(
           Layer.provide(
-            Layer.mergeAll(IdAllocator.layer, ProviderContinuationRequests.layer, layerThreads),
+            Layer.mergeAll(
+              IdAllocator.layer,
+              ProviderContinuationRequests.layer,
+              layerThreads,
+              layerSessions,
+            ),
           ),
         );
 
@@ -461,7 +503,12 @@ describe("ProviderContinuationService", () => {
         });
         const layerWorker = ProviderContinuationService.layer.pipe(
           Layer.provide(
-            Layer.mergeAll(IdAllocator.layer, ProviderContinuationRequests.layer, layerThreads),
+            Layer.mergeAll(
+              IdAllocator.layer,
+              ProviderContinuationRequests.layer,
+              layerThreads,
+              layerSessions,
+            ),
           ),
         );
 
@@ -571,42 +618,12 @@ describe("ProviderContinuationService", () => {
     });
   });
 
-  it.effect("holds a background wake while the thread waits on a provider usage limit", () => {
-    return Effect.gen(function* () {
-      const dispatched = yield* Queue.unbounded<unknown>();
-      const limitedRunId = RunId.make("run-provider-continuation-limited");
-      const cleared = yield* Ref.make(false);
-      const resetAt = DateTime.formatIso(DateTime.addDuration(yield* DateTime.now, "1 hour"));
-      const limited = {
-        thread: {
-          archivedAt: null,
-          deletedAt: null,
-          limitRecovery: { runId: limitedRunId, resetAt, autoResume: true, snooze: true },
-        },
-        runs: [{ id: limitedRunId, ordinal: 1, status: "failed" }],
-        turnItems: [],
-        messages: [],
-      } as unknown as OrchestrationV2ThreadProjection;
-      yield* Effect.gen(function* () {
-        const requests = yield* ProviderContinuationRequests.ProviderContinuationRequests;
-        yield* requests.offer({ ...request(), clearIfCurrent: () => Ref.set(cleared, true) });
-        yield* TestClock.adjust("30 minutes");
-        assert.isTrue(Option.isNone(yield* Queue.poll(dispatched)));
-        yield* TestClock.adjust("1 hour");
-        assert.propertyVal(yield* Queue.take(dispatched), "creationSource", "provider");
-        assert.isFalse(yield* Ref.get(cleared), "clearing the latch would discard buffered output");
-      }).pipe(
-        Effect.provide(layerTest({ dispatched, getThreadRecords: () => Effect.succeed(limited) })),
-        Effect.scoped,
-      );
-    });
-  });
-
   // Default settings never arm limitRecovery, so the failed run itself has to hold the wake.
   const limitedRun = RunId.make("run-provider-continuation-unarmed");
   const limitedProjection = (resetAt: string | null) =>
     ({
       thread: { archivedAt: null, deletedAt: null, limitRecovery: null },
+      providerThreads: [],
       runs: [{ id: limitedRun, threadId, ordinal: 1, status: "failed", rootNodeId: "root" }],
       turnItems: [
         {
@@ -666,6 +683,148 @@ describe("ProviderContinuationService", () => {
         Effect.scoped,
       );
     }),
+  );
+
+  // Arms auto-resume for the limited run the way the recovery worker's sweep does.
+  const armRecovery = (limited: OrchestrationV2ThreadProjection, resetAt: string) =>
+    ({
+      ...limited,
+      thread: {
+        ...limited.thread,
+        limitRecovery: { runId: limitedRun, resetAt, autoResume: true, snooze: false },
+      },
+    }) as unknown as OrchestrationV2ThreadProjection;
+
+  it.effect.each(["before the wake", "while the wake is held", "before a late wake"] as const)(
+    "leaves a held wake to auto-resume when recovery is armed %s",
+    (armed) =>
+      Effect.gen(function* () {
+        const dispatched = yield* Queue.unbounded<unknown>();
+        const createdRuns = yield* Queue.unbounded<RunId>();
+        const cleared = yield* Ref.make(false);
+        const resetAt = "1970-01-01T01:00:00.000Z";
+        const limited = limitedProjection(resetAt);
+        let current = armed === "while the wake is held" ? limited : armRecovery(limited, resetAt);
+        if (armed === "before a late wake") yield* TestClock.adjust("2 hours");
+        yield* Effect.gen(function* () {
+          const requests = yield* ProviderContinuationRequests.ProviderContinuationRequests;
+          yield* requests.offer({ ...request(), clearIfCurrent: () => Ref.set(cleared, true) });
+          yield* TestClock.adjust("30 minutes");
+          current = armRecovery(limited, resetAt);
+          yield* TestClock.adjust("2 hours");
+          assert.isTrue(
+            Option.isNone(yield* Queue.poll(dispatched)),
+            "a wake at the reset would make auto-resume skip",
+          );
+          const resumed = RunId.make("run-provider-continuation-resumed");
+          current = {
+            ...current,
+            runs: [
+              ...current.runs,
+              { ...current.runs[0]!, id: resumed, ordinal: 2, status: "starting" },
+            ],
+          };
+          yield* Queue.offer(createdRuns, resumed);
+          assert.propertyVal(yield* Queue.take(dispatched), "creationSource", "provider");
+          assert.isFalse(yield* Ref.get(cleared), "clearing the latch would discard output");
+        }).pipe(
+          Effect.provide(
+            layerTest({
+              dispatched,
+              createdRuns,
+              getThreadRecords: () => Effect.sync(() => current),
+            }),
+          ),
+          Effect.scoped,
+        );
+      }),
+  );
+
+  it.effect("releases a held wake when a queued run starts", () =>
+    Effect.gen(function* () {
+      const dispatched = yield* Queue.unbounded<unknown>();
+      const updatedRuns = yield* Queue.unbounded<{ readonly id: RunId; status: string }>();
+      const queued = RunId.make("run-provider-continuation-queued");
+      const limited = limitedProjection(null);
+      const withQueued = (status: string) =>
+        ({
+          ...limited,
+          runs: [
+            ...limited.runs,
+            { ...limited.runs[0]!, id: queued, ordinal: 2, status, startedAt: null },
+          ],
+        }) as unknown as OrchestrationV2ThreadProjection;
+      let current = withQueued("queued");
+      yield* Effect.gen(function* () {
+        const requests = yield* ProviderContinuationRequests.ProviderContinuationRequests;
+        yield* requests.offer(request());
+        yield* Queue.offer(updatedRuns, { id: queued, status: "queued" });
+        yield* TestClock.adjust("1 minute");
+        assert.isTrue(Option.isNone(yield* Queue.poll(dispatched)));
+        current = withQueued("starting");
+        yield* Queue.offer(updatedRuns, { id: queued, status: "starting" });
+        assert.propertyVal(yield* Queue.take(dispatched), "creationSource", "provider");
+      }).pipe(
+        Effect.provide(
+          layerTest({
+            dispatched,
+            updatedRuns,
+            getThreadRecords: () => Effect.sync(() => current),
+          }),
+        ),
+        Effect.scoped,
+      );
+    }),
+  );
+
+  it.effect.each([
+    ["replayed", "failed"],
+    ["released", "rolled_back"],
+  ] as const)(
+    "keeps the provider session open while it holds a buffered wake, until it is %s",
+    ([, limitedStatus]) =>
+      Effect.gen(function* () {
+        const dispatched = yield* Queue.unbounded<unknown>();
+        const createdRuns = yield* Queue.unbounded<RunId>();
+        const opened = yield* Deferred.make<ProviderSessionId>();
+        const closed = yield* Deferred.make<void>();
+        const sessionId = ProviderSessionId.make("session-provider-continuation");
+        const limited = {
+          ...limitedProjection(null),
+          providerThreads: [{ id: providerThreadId, providerSessionId: sessionId }],
+        } as unknown as OrchestrationV2ThreadProjection;
+        let current = limited;
+        yield* Effect.gen(function* () {
+          const requests = yield* ProviderContinuationRequests.ProviderContinuationRequests;
+          yield* requests.offer(request());
+          assert.equal(yield* Deferred.await(opened), sessionId);
+          yield* TestClock.adjust("30 days");
+          assert.isFalse(yield* Deferred.isDone(closed));
+          const next = RunId.make("run-provider-continuation-next-turn");
+          current = {
+            ...limited,
+            runs: [
+              { ...limited.runs[0]!, status: limitedStatus },
+              { ...limited.runs[0]!, id: next, ordinal: 2, status: "running" },
+            ],
+          };
+          yield* Queue.offer(createdRuns, next);
+          yield* Deferred.await(closed);
+        }).pipe(
+          Effect.provide(
+            layerTest({
+              dispatched,
+              createdRuns,
+              getThreadRecords: () => Effect.sync(() => current),
+              keepOpen: (providerSessionId) =>
+                Effect.acquireRelease(Deferred.succeed(opened, providerSessionId), () =>
+                  Deferred.succeed(closed, undefined),
+                ).pipe(Effect.asVoid),
+            }),
+          ),
+          Effect.scoped,
+        );
+      }),
   );
 
   const commandFinished = (

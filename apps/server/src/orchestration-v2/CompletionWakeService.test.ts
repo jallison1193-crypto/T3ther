@@ -438,6 +438,20 @@ describe("CompletionWakeService", () => {
     }),
   );
 
+  it.effect("does not report a pending one-shot wake as a tether", () =>
+    Effect.gen(function* () {
+      const { harness, launcher, worker } = yield* seedCrossProject();
+
+      yield* Effect.gen(function* () {
+        const wake = yield* CompletionWakeService.CompletionWakeService;
+        const link = { childThreadId: worker, notifyThreadId: launcher };
+        yield* wake.registerWake(link);
+        assert.isTrue(yield* wake.isWakePending(link));
+        assert.deepStrictEqual(yield* wake.getTetherStatus(link), { tethered: false });
+      }).pipe(Effect.provide(harness.layer));
+    }),
+  );
+
   it.effect("lets the thread's own coordinator take over a cross-project tether", () =>
     Effect.gen(function* () {
       const { harness, targetCoordinator, worker, register, finishRun } = yield* seedCrossProject();

@@ -781,35 +781,39 @@ const make = Effect.gen(function* () {
       );
     });
 
+  const isTetheredTo = Effect.fnUntraced(function* (input: CompletionWakeLinkInput) {
+    const tether = coordinatorTethers.get(input.childThreadId);
+    if (tether === undefined || input.childThreadId === input.notifyThreadId) {
+      return false;
+    }
+    const child = yield* threads
+      .getThreadRecords(input.childThreadId, [])
+      .pipe(Effect.catchCause(() => Effect.undefined));
+    if (child !== undefined && child.thread.deletedAt !== null) {
+      return false;
+    }
+    const projectId = child?.thread.projectId ?? tether.projectId;
+    return (yield* resolveTetherRecipientId(tether, projectId)) === input.notifyThreadId;
+  });
+
   const isWakePending: CompletionWakeService["Service"]["isWakePending"] = Effect.fn(
     "CompletionWakeService.isWakePending",
   )(function* (input) {
     return yield* runChildReaction(
       input.childThreadId,
-      Effect.gen(function* () {
-        if (wakes.get(input.childThreadId)?.has(input.notifyThreadId) === true) {
-          return true;
-        }
-        const tether = coordinatorTethers.get(input.childThreadId);
-        if (tether === undefined || input.childThreadId === input.notifyThreadId) {
-          return false;
-        }
-        const child = yield* threads
-          .getThreadRecords(input.childThreadId, [])
-          .pipe(Effect.catchCause(() => Effect.undefined));
-        if (child !== undefined && child.thread.deletedAt !== null) {
-          return false;
-        }
-        const projectId = child?.thread.projectId ?? tether.projectId;
-        return (yield* resolveTetherRecipientId(tether, projectId)) === input.notifyThreadId;
-      }),
+      Effect.suspend(() =>
+        wakes.get(input.childThreadId)?.has(input.notifyThreadId) === true
+          ? Effect.succeed(true)
+          : isTetheredTo(input),
+      ),
     );
   });
 
   const getTetherStatus: CompletionWakeService["Service"]["getTetherStatus"] = Effect.fn(
     "CompletionWakeService.getTetherStatus",
   )(function* (input) {
-    const tethered = yield* isWakePending(input);
+    // A pending one-shot wake is not a tether: it cannot be detached and reports once.
+    const tethered = yield* runChildReaction(input.childThreadId, isTetheredTo(input));
     const tether = coordinatorTethers.get(input.childThreadId);
     if (tether?.notifyThreadId === undefined) return { tethered };
     const recipient = yield* resolveTetherRecipientId(tether, tether.projectId);

@@ -1996,6 +1996,46 @@ it.effect("ProviderSessionManagerV2 still idles out a session releaseUnlessBusy 
   }),
 );
 
+it.effect("ProviderSessionManagerV2 does not idle out a session while it is kept open", () =>
+  Effect.gen(function* () {
+    const state = yield* Ref.make(emptyState);
+    yield* Effect.gen(function* () {
+      const eventSink = yield* EventSink.EventSinkV2;
+      const idAllocator = yield* IdAllocator.IdAllocatorV2;
+      const manager = yield* ProviderSessionManager.ProviderSessionManagerV2;
+      const now = yield* DateTime.now;
+      const threadId = ThreadId.make("thread-provider-session-manager-keep-open");
+      const providerSessionId = idAllocator.derive.providerSession({
+        providerInstanceId: modelSelection.instanceId,
+      });
+      yield* eventSink.write({
+        events: [yield* makeThreadCreatedEvent({ idAllocator, threadId, now })],
+      });
+      yield* manager.open({ threadId, providerSessionId, modelSelection, runtimePolicy });
+
+      yield* Effect.gen(function* () {
+        yield* manager.keepOpen(providerSessionId);
+        // Well past both the idle timeout and the background-work pin limit.
+        yield* TestClock.adjust("10 seconds");
+        assert.isTrue(yield* manager.isLive(providerSessionId));
+      }).pipe(Effect.scoped);
+
+      yield* TestClock.adjust("10 seconds");
+      assert.isFalse(yield* manager.isLive(providerSessionId));
+    }).pipe(
+      Effect.provide(
+        layerTest({
+          state,
+          idleTimeoutMs: 1_000,
+          maxIdlePinMs: 2_000,
+          hasPendingBackgroundWork: Effect.succeed(true),
+        }),
+      ),
+      Effect.scoped,
+    );
+  }),
+);
+
 it.effect(
   "ProviderSessionManagerV2 keeps a shared session a sibling is busy on when releasing",
   () =>
