@@ -43,6 +43,7 @@ import {
   canCheckForUpdate,
   getDesktopUpdateActionError,
   getDesktopUpdateButtonTooltip,
+  getDesktopUpdateCheckFailure,
   getDesktopUpdateDisabledReason,
   getDesktopUpdateInstallConfirmationMessage,
   installDesktopUpdate,
@@ -333,11 +334,22 @@ function AboutVersionSection() {
   };
   const buttonLabel =
     actionLabel[action] ?? statusLabel[updateState?.status ?? ""] ?? gt`Check for Updates`;
+  const checkFailure =
+    action === "none" ? getDesktopUpdateCheckFailure(updateState, messages) : null;
   const description =
-    action === "download" || action === "install"
-      ? gt`Update available.`
-      : (getDesktopUpdateDisabledReason(updateState, updatesDenial, messages) ??
-        gt`Current version of the application.`);
+    action === "download" || action === "install" ? (
+      gt`Update available.`
+    ) : checkFailure ? (
+      <span>
+        {checkFailure.summary}
+        {checkFailure.detail ? (
+          <span className="block text-muted-foreground/70">{checkFailure.detail}</span>
+        ) : null}
+      </span>
+    ) : (
+      (getDesktopUpdateDisabledReason(updateState, updatesDenial, messages) ??
+      gt`Current version of the application.`)
+    );
 
   return (
     <>

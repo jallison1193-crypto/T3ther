@@ -277,6 +277,28 @@ export function getDesktopUpdateDisabledReason(
   );
 }
 
+/** What a failed manual check shows on the Settings Version row; the raw message stays secondary. */
+export function getDesktopUpdateCheckFailure(
+  state: DesktopUpdateState | null,
+  resolve: MessageResolver = m,
+): { summary: string; detail: string | null } | null {
+  if (
+    !state ||
+    state.status !== "error" ||
+    state.errorContext !== "check" ||
+    state.downloadedVersion !== null ||
+    state.trackMismatch !== undefined
+  ) {
+    return null;
+  }
+  return {
+    summary: state.noPublishedRelease
+      ? resolve(msg("No published release found yet."))
+      : resolve(msg("Could not check for updates.")),
+    detail: state.message?.trim() || null,
+  };
+}
+
 export function getDesktopUpdateIdleTooltip(
   state: DesktopUpdateState | null,
   managedDenial?: string,

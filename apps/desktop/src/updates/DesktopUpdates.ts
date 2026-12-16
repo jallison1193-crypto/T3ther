@@ -283,6 +283,10 @@ function summarizeCause(cause: unknown, depth: number): string {
   return `${errorTag(cause)}${code}${message}${nested}`;
 }
 
+function hasErrorCode(cause: unknown, code: string): boolean {
+  return typeof cause === "object" && cause !== null && "code" in cause && cause.code === code;
+}
+
 export function describeUpdateErrorCause(cause: unknown): string {
   try {
     return summarizeCause(cause, 0)
@@ -651,7 +655,13 @@ export const make = Effect.gen(function* () {
               // A failed check does not withdraw the offer an earlier check found.
               current.status === "available"
                 ? { ...current, checkedAt: failedAt }
-                : reduceDesktopUpdateStateOnCheckFailure(current, error.message, failedAt),
+                : reduceDesktopUpdateStateOnCheckFailure(
+                    current,
+                    error.message,
+                    failedAt,
+                    undefined,
+                    hasErrorCode(error.cause, "ERR_UPDATER_NO_PUBLISHED_VERSIONS"),
+                  ),
             );
             yield* logUpdaterError(error.message, {
               errorTag: error._tag,

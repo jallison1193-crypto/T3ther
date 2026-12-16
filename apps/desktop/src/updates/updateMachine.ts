@@ -14,6 +14,7 @@ function nextStatusAfterDownloadFailure(
 // A mismatch describes only the check that found it.
 function withoutTrackMismatch({
   trackMismatch: _trackMismatch,
+  noPublishedRelease: _noPublishedRelease,
   ...state
 }: DesktopUpdateState): DesktopUpdateState {
   return state;
@@ -71,6 +72,7 @@ export function reduceDesktopUpdateStateOnCheckFailure(
   message: string,
   checkedAt: string,
   trackMismatch?: DesktopUpdateState["trackMismatch"],
+  noPublishedRelease?: boolean,
 ): DesktopUpdateState {
   if (state.downloadedVersion !== null) {
     return {
@@ -93,6 +95,7 @@ export function reduceDesktopUpdateStateOnCheckFailure(
     errorContext: "check",
     canRetry: true,
     ...(trackMismatch === undefined ? {} : { trackMismatch }),
+    ...(noPublishedRelease === true ? { noPublishedRelease: true as const } : {}),
   };
 }
 
