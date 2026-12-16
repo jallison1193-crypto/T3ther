@@ -177,23 +177,6 @@ export function libraryArtifactKey(
   return JSON.stringify([entry.environmentId, libraryEntryArtifactId(entry)]);
 }
 
-/**
- * The newest already-loaded version after `current`, in the same project. Finding none does not
- * mean there is none: the lists may be filtered, partial or stale, so the server has to be asked.
- */
-export function newerLoadedVersion(
-  entries: readonly HtmlLibraryEntry[],
-  current: HtmlLibraryEntry,
-): HtmlLibraryEntry | null {
-  const newer = entries.filter(
-    (entry) =>
-      libraryArtifactKey(entry) === libraryArtifactKey(current) &&
-      entry.projectId === current.projectId &&
-      isNewerVersion(entry, current),
-  );
-  return newer.sort(comparePosition)[0] ?? null;
-}
-
 export function isNewerVersion(entry: HtmlLibraryEntry, current: HtmlLibraryEntry) {
   return entry.attachmentId !== current.attachmentId && comparePosition(entry, current) < 0;
 }
