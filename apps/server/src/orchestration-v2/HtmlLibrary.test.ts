@@ -1,4 +1,10 @@
-import { ProjectId, ThreadId, TurnItemId, WORK_MODE_TAG } from "@t3tools/contracts";
+import {
+  type OrchestrationV2ListHtmlLibraryInput,
+  ProjectId,
+  ThreadId,
+  TurnItemId,
+  WORK_MODE_TAG,
+} from "@t3tools/contracts";
 import { assert, describe, it } from "@effect/vitest";
 import type { HtmlRenderReference } from "@t3tools/shared/htmlRender";
 import * as Effect from "effect/Effect";
@@ -88,6 +94,9 @@ describe("published HTML library", () => {
         const library = yield* HtmlLibrary.HtmlLibrary;
         const source = referenceFor("Thread:Source");
         const local = referenceFor("fork");
+        const rolledBack = referenceFor("Thread:Source");
+        const deleted = referenceFor("deleted");
+        const removedProject = referenceFor("removed-project");
         yield* addProject("project", { archived: true });
         yield* addProject("other");
         yield* addProject("removed", { deleted: true });
@@ -123,14 +132,14 @@ describe("published HTML library", () => {
         yield* addCandidate(
           "w-rollback",
           "Thread:Source",
-          { htmlRender: referenceFor("Thread:Source") },
+          { htmlRender: rolledBack },
           {
             runId: "rollback",
           },
         );
-        yield* addCandidate("v-deleted", "deleted", { htmlRender: referenceFor("deleted") });
+        yield* addCandidate("v-deleted", "deleted", { htmlRender: deleted });
         yield* addCandidate("u-removed", "removed-project", {
-          htmlRender: referenceFor("removed-project"),
+          htmlRender: removedProject,
         });
         yield* addCandidate("t-error", "fork", {
           is_error: true,
@@ -196,6 +205,43 @@ describe("published HTML library", () => {
           entries: [],
           nextCursor: null,
         });
+        const sourceExact = {
+          threadId: ThreadId.make("Thread:Source"),
+          itemId: TurnItemId.make("z-source"),
+          attachmentId: source.attachmentId,
+        };
+        assert.deepEqual(
+          yield* library.list({
+            exact: sourceExact,
+            mode: "work",
+            projectIds: [ProjectId.make("project")],
+          }),
+          { entries: all.entries.slice(0, 1), nextCursor: null },
+        );
+        const empty = { entries: [], nextCursor: null };
+        for (const filters of [
+          { projectIds: [] },
+          { projectIds: [ProjectId.make("other")] },
+          { mode: "code" },
+        ] satisfies ReadonlyArray<OrchestrationV2ListHtmlLibraryInput>) {
+          assert.deepEqual(yield* library.list({ ...filters, exact: sourceExact }), empty);
+        }
+        for (const [threadId, itemId, attachmentId] of [
+          ["fork", "z-source", source.attachmentId],
+          ["Thread:Source", "missing", source.attachmentId],
+          ["Thread:Source", "z-source", rolledBack.attachmentId],
+          ["fork", "x-foreign", source.attachmentId],
+          ["Thread:Source", "w-rollback", rolledBack.attachmentId],
+          ["deleted", "v-deleted", deleted.attachmentId],
+          ["removed-project", "u-removed", removedProject.attachmentId],
+        ] as const) {
+          const exact = {
+            threadId: ThreadId.make(threadId),
+            itemId: TurnItemId.make(itemId),
+            attachmentId,
+          };
+          assert.deepEqual(yield* library.list({ exact }), empty, itemId);
+        }
         yield* sql`UPDATE orchestration_v2_projection_threads SET payload_json = '{"tags":["mode:work"]}'
         WHERE thread_id = 'fork'`;
         assert.deepEqual(
@@ -245,6 +291,21 @@ describe("published HTML library", () => {
           ["a-3", "a-1"],
         );
         assert.deepEqual(next.nextCursor, { updatedAt: at, itemId: TurnItemId.make("a-1") });
+        const exactItem = TurnItemId.make("a-2");
+        const exact = yield* library.list({
+          limit: 1,
+          cursor: next.nextCursor!,
+          exact: {
+            threadId: ThreadId.make("source"),
+            itemId: exactItem,
+            attachmentId: first.attachmentId,
+          },
+        });
+        assert.deepEqual(
+          exact.entries.map((entry) => [entry.itemId, entry.attachmentId]),
+          [[exactItem, first.attachmentId]],
+        );
+        assert.isNull(exact.nextCursor);
         const last = yield* library.list({ limit: 2, cursor: next.nextCursor! });
         assert.deepEqual(
           last.entries.map((entry) => entry.itemId),
@@ -254,35 +315,55 @@ describe("published HTML library", () => {
       }).pipe(Effect.provide(layerTest)),
   );
 
-  it.effect("uses the partial index for the initial scan and keyset seek without sorting", () =>
-    Effect.gen(function* () {
-      const library = yield* HtmlLibrary.HtmlLibrary;
-      const sql = yield* SqlClient.SqlClient;
-      for (const { input, bindings, access } of [
-        { input: {}, bindings: [101], access: "SCAN item" },
-        {
-          input: {
-            projectIds: [ProjectId.make("other")],
-            cursor: { updatedAt: at, itemId: TurnItemId.make("item") },
+  it.effect(
+    "uses indexes for the initial scan, keyset seek, and exact lookup without sorting",
+    () =>
+      Effect.gen(function* () {
+        const library = yield* HtmlLibrary.HtmlLibrary;
+        const sql = yield* SqlClient.SqlClient;
+        for (const { input, bindings, access } of [
+          {
+            input: {},
+            bindings: [101],
+            access: "SCAN item USING INDEX orchestration_v2_projection_turn_items_html_library_idx",
           },
-          bindings: ["other", at, "item", 101],
-          access: "SEARCH item",
-        },
-      ]) {
-        const trace = traceSqlRouting();
-        yield* trace.trace(library.list(input));
-        assert.lengthOf(trace.queries, 1);
-        const plan = yield* sql.unsafe<{ detail: string }>(
-          `EXPLAIN QUERY PLAN ${trace.queries[0]!.query}`,
-          bindings,
-        );
-        assert.include(
-          plan[0]?.detail,
-          `${access} USING INDEX orchestration_v2_projection_turn_items_html_library_idx`,
-        );
-        assert.notInclude(plan.map((row) => row.detail).join("\n"), "TEMP B-TREE");
-      }
-    }).pipe(Effect.provide(layerTest)),
+          {
+            input: {
+              projectIds: [ProjectId.make("other")],
+              cursor: { updatedAt: at, itemId: TurnItemId.make("item") },
+            },
+            bindings: ["other", at, "item", 101],
+            access:
+              "SEARCH item USING INDEX orchestration_v2_projection_turn_items_html_library_idx",
+          },
+          {
+            input: {
+              exact: {
+                threadId: ThreadId.make("source"),
+                itemId: TurnItemId.make("item"),
+                attachmentId: referenceFor("source").attachmentId,
+              },
+            },
+            bindings: ["item", "source"],
+            access:
+              "SEARCH item USING INDEX sqlite_autoindex_orchestration_v2_projection_turn_items_1",
+          },
+        ] satisfies ReadonlyArray<{
+          input: OrchestrationV2ListHtmlLibraryInput;
+          bindings: ReadonlyArray<string | number>;
+          access: string;
+        }>) {
+          const trace = traceSqlRouting();
+          yield* trace.trace(library.list(input));
+          assert.lengthOf(trace.queries, 1);
+          const plan = yield* sql.unsafe<{ detail: string }>(
+            `EXPLAIN QUERY PLAN ${trace.queries[0]!.query}`,
+            bindings,
+          );
+          assert.include(plan[0]?.detail, access);
+          assert.notInclude(plan.map((row) => row.detail).join("\n"), "TEMP B-TREE");
+        }
+      }).pipe(Effect.provide(layerTest)),
   );
 
   it.effect(
@@ -420,6 +501,28 @@ describe("published HTML library", () => {
           pinnedWork.entries.map((entry) => entry.itemId),
           [TurnItemId.make("item-older")],
         );
+        assert.deepEqual(
+          yield* library.list({
+            pinned: true,
+            exact: {
+              threadId: ThreadId.make("work-thread"),
+              itemId: TurnItemId.make("item-older"),
+              attachmentId: olderPin.attachmentId,
+            },
+          }),
+          pinnedWork,
+        );
+        assert.deepEqual(
+          yield* library.list({
+            pinned: true,
+            exact: {
+              threadId: ThreadId.make("code-thread"),
+              itemId: TurnItemId.make("item-renamed"),
+              attachmentId: renamedOnly.attachmentId,
+            },
+          }),
+          { entries: [], nextCursor: null },
+        );
         const pinnedOther = yield* library.list({
           pinned: true,
           projectIds: [ProjectId.make("other")],
@@ -429,5 +532,249 @@ describe("published HTML library", () => {
           [TurnItemId.make("item-newer")],
         );
       }).pipe(Effect.provide(layerTest)),
+  );
+});
+
+describe("HTML library artifact versions", () => {
+  const addVersion = Effect.fn("HtmlLibraryTest.addVersion")(function* (
+    id: string,
+    thread: string,
+    reference: HtmlRenderReference,
+    updatedAt: string,
+    runId?: string,
+  ) {
+    const sql = yield* SqlClient.SqlClient;
+    yield* sql`
+      INSERT INTO orchestration_v2_projection_turn_items
+        (turn_item_id, thread_id, run_id, ordinal, type, status, updated_at, payload_json, inline_work_output)
+      VALUES (${id}, ${thread}, ${runId ?? null}, 1, 'dynamic_tool', 'completed', ${updatedAt},
+        ${JSON.stringify({ toolName: "html_render", output: { htmlRender: reference } })}, 1)
+    `;
+  });
+  const exactFor = (entry: { threadId: string; itemId: string; attachmentId: string }) => ({
+    threadId: ThreadId.make(entry.threadId),
+    itemId: TurnItemId.make(entry.itemId),
+    attachmentId: entry.attachmentId,
+  });
+  const day = (hour: number) => `2026-11-22T${String(hour).padStart(2, "0")}:00:00.000Z`;
+
+  it.effect("keeps the old version link while latest follows a republish", () =>
+    Effect.gen(function* () {
+      const library = yield* HtmlLibrary.HtmlLibrary;
+      yield* addProject("a");
+      yield* addThread("t1", { projectId: "a" });
+      yield* addThread("t2", { projectId: "a" });
+      const v1 = referenceFor("t1");
+      const v2 = { ...referenceFor("t2"), artifactId: v1.attachmentId, title: "Page v2" };
+      yield* addVersion("item-v1", "t1", v1, day(1));
+      yield* addVersion("item-v2", "t2", v2, day(2));
+
+      const exactV1 = yield* library.list({
+        exact: exactFor({ threadId: "t1", itemId: "item-v1", attachmentId: v1.attachmentId }),
+      });
+      assert.deepEqual(
+        exactV1.entries.map((entry) => entry.itemId),
+        [TurnItemId.make("item-v1")],
+      );
+      const latest = yield* library.list({ latest: { artifactId: v1.attachmentId } });
+      assert.deepEqual(
+        latest.entries.map((entry) => [entry.itemId, entry.title, entry.artifactId]),
+        [[TurnItemId.make("item-v2"), "Page v2", v1.attachmentId]],
+      );
+      assert.isNull(latest.nextCursor);
+      // A page published before the field existed is its own artifact.
+      yield* addThread("legacy", { projectId: "a" });
+      const legacy = referenceFor("legacy");
+      yield* addVersion("item-legacy", "legacy", legacy, day(3));
+      const lone = yield* library.list({ latest: { artifactId: legacy.attachmentId } });
+      assert.deepEqual(
+        lone.entries.map((entry) => [entry.itemId, entry.artifactId]),
+        [[TurnItemId.make("item-legacy"), undefined]],
+      );
+    }).pipe(Effect.provide(layerTest)),
+  );
+
+  it.effect("scopes lookups to the project and ignores an id copied into another project", () =>
+    Effect.gen(function* () {
+      const library = yield* HtmlLibrary.HtmlLibrary;
+      yield* addProject("a");
+      yield* addProject("b");
+      yield* addThread("ta", { projectId: "a" });
+      yield* addThread("tb", { projectId: "b" });
+      const original = referenceFor("ta");
+      const forged = { ...referenceFor("tb"), artifactId: original.attachmentId };
+      yield* addVersion("item-a", "ta", original, day(1));
+      yield* addVersion("item-b", "tb", forged, day(2));
+      const projectA = ProjectId.make("a");
+      const projectB = ProjectId.make("b");
+
+      const inA = yield* library.list({
+        projectIds: [projectA],
+        latest: { artifactId: original.attachmentId },
+      });
+      assert.deepEqual(
+        inA.entries.map((entry) => entry.itemId),
+        [TurnItemId.make("item-a")],
+      );
+      // Searching both projects still answers with the page's own lineage.
+      const both = yield* library.list({
+        projectIds: [projectA, projectB],
+        latest: { artifactId: original.attachmentId },
+      });
+      assert.deepEqual(
+        both.entries.map((entry) => entry.itemId),
+        [TurnItemId.make("item-a")],
+      );
+      const global = yield* library.list({ latest: { artifactId: original.attachmentId } });
+      assert.deepEqual(
+        global.entries.map((entry) => entry.itemId),
+        [TurnItemId.make("item-a")],
+      );
+      const wrongProject = {
+        projectIds: [projectB],
+        exact: exactFor({ threadId: "ta", itemId: "item-a", attachmentId: original.attachmentId }),
+      };
+      assert.deepEqual((yield* library.list(wrongProject)).entries, []);
+    }).pipe(Effect.provide(layerTest)),
+  );
+
+  it.effect("falls back to the previous version when the newest is rolled back or deleted", () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      const library = yield* HtmlLibrary.HtmlLibrary;
+      yield* addProject("a");
+      yield* addThread("t1", { projectId: "a" });
+      yield* addThread("t2", { projectId: "a" });
+      yield* addThread("t3", { projectId: "a" });
+      yield* sql`
+        INSERT INTO orchestration_v2_projection_runs
+          (run_id, thread_id, ordinal, provider, status, requested_at, payload_json)
+        VALUES ('rolled', 't2', 1, 'codex', 'rolled_back', ${at}, '{}')
+      `;
+      const v1 = referenceFor("t1");
+      yield* addVersion("item-v1", "t1", v1, day(1));
+      yield* addVersion(
+        "item-v2",
+        "t2",
+        { ...referenceFor("t2"), artifactId: v1.attachmentId },
+        day(2),
+        "rolled",
+      );
+      const latest = { latest: { artifactId: v1.attachmentId } };
+      assert.deepEqual(
+        (yield* library.list(latest)).entries.map((entry) => entry.itemId),
+        [TurnItemId.make("item-v1")],
+      );
+
+      yield* addVersion(
+        "item-v3",
+        "t3",
+        { ...referenceFor("t3"), artifactId: v1.attachmentId },
+        day(3),
+      );
+      assert.deepEqual(
+        (yield* library.list(latest)).entries.map((entry) => entry.itemId),
+        [TurnItemId.make("item-v3")],
+      );
+      yield* sql`UPDATE orchestration_v2_projection_threads SET deleted_at = ${at} WHERE thread_id = 't3'`;
+      assert.deepEqual(
+        (yield* library.list(latest)).entries.map((entry) => entry.itemId),
+        [TurnItemId.make("item-v1")],
+      );
+
+      // Deleting the thread that holds v1 empties its version link but not the newer ones.
+      yield* sql`UPDATE orchestration_v2_projection_threads SET deleted_at = NULL WHERE thread_id = 't3'`;
+      yield* sql`UPDATE orchestration_v2_projection_threads SET deleted_at = ${at} WHERE thread_id = 't1'`;
+      assert.deepEqual(
+        (yield* library.list({
+          exact: exactFor({ threadId: "t1", itemId: "item-v1", attachmentId: v1.attachmentId }),
+        })).entries,
+        [],
+      );
+      assert.deepEqual(
+        (yield* library.list(latest)).entries.map((entry) => entry.itemId),
+        [TurnItemId.make("item-v3")],
+      );
+    }).pipe(Effect.provide(layerTest)),
+  );
+
+  it.effect("finds an artifact among more than a page of newer unrelated rows", () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      const library = yield* HtmlLibrary.HtmlLibrary;
+      yield* addProject("a");
+      yield* addThread("old", { projectId: "a" });
+      yield* addThread("busy", { projectId: "a" });
+      const old = referenceFor("old");
+      yield* addVersion("item-old", "old", old, day(1));
+      for (let index = 0; index < 150; index++) {
+        yield* addVersion(
+          `item-noise-${String(index).padStart(3, "0")}`,
+          "busy",
+          referenceFor("busy"),
+          day(2),
+        );
+      }
+      const found = yield* library.list({ latest: { artifactId: old.attachmentId } });
+      assert.deepEqual(
+        found.entries.map((entry) => entry.itemId),
+        [TurnItemId.make("item-old")],
+      );
+      // LIKE wildcards in an id match nothing extra.
+      for (const artifactId of ["%", "_", "item-%", "\\"]) {
+        assert.deepEqual((yield* library.list({ latest: { artifactId } })).entries, [], artifactId);
+      }
+      assert.isAbove(
+        (yield* sql<{
+          count: number;
+        }>`SELECT COUNT(*) AS count FROM orchestration_v2_projection_turn_items`)[0]!.count,
+        100,
+      );
+    }).pipe(Effect.provide(layerTest)),
+  );
+
+  it.effect("keeps a version's pin and rename across a republish", () =>
+    Effect.gen(function* () {
+      const library = yield* HtmlLibrary.HtmlLibrary;
+      yield* addProject("a");
+      yield* addThread("t1", { projectId: "a" });
+      yield* addThread("t2", { projectId: "a" });
+      const v1 = referenceFor("t1");
+      yield* addVersion("item-v1", "t1", v1, day(1));
+      yield* library.updateEntry({
+        action: "pin",
+        threadId: ThreadId.make("t1"),
+        itemId: TurnItemId.make("item-v1"),
+      });
+      yield* library.updateEntry({
+        action: "rename",
+        threadId: ThreadId.make("t1"),
+        itemId: TurnItemId.make("item-v1"),
+        title: "Quarterly",
+      });
+      yield* addVersion(
+        "item-v2",
+        "t2",
+        { ...referenceFor("t2"), artifactId: v1.attachmentId },
+        day(2),
+      );
+
+      const exact = yield* library.list({
+        exact: exactFor({ threadId: "t1", itemId: "item-v1", attachmentId: v1.attachmentId }),
+      });
+      assert.deepEqual(
+        exact.entries.map((entry) => [entry.title, entry.pinned]),
+        [["Quarterly", true]],
+      );
+      const latest = yield* library.list({ latest: { artifactId: v1.attachmentId } });
+      assert.deepEqual(
+        latest.entries.map((entry) => [entry.itemId, entry.pinned]),
+        [[TurnItemId.make("item-v2"), false]],
+      );
+      assert.deepEqual(
+        (yield* library.list({ pinned: true })).entries.map((entry) => entry.itemId),
+        [TurnItemId.make("item-v1")],
+      );
+    }).pipe(Effect.provide(layerTest)),
   );
 });

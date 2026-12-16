@@ -37,6 +37,7 @@ const DEFAULT_PAGE_SIZE = 25;
 const DEFAULT_READ_LIMIT = 20;
 const MAX_READ_BATCHES = 10;
 const PINNED_LOOKUP_BATCH_SIZE = 500;
+const LATEST_CANDIDATE_LIMIT = 500;
 
 export class HtmlLibraryEntryNotFoundError extends Schema.TaggedError<HtmlLibraryEntryNotFoundError>()(
   "HtmlLibraryEntryNotFoundError",
@@ -186,15 +187,73 @@ const make = Effect.gen(function* () {
     LEFT JOIN orchestration_v2_projection_runs AS run ON run.run_id = item.run_id
   `;
 
+  const selectExactCandidate = Effect.fn("HtmlLibrary.selectExactCandidate")(function* (
+    threadId: ThreadId,
+    itemId: TurnItemId,
+    projectIds?: ReadonlyArray<ProjectId>,
+  ) {
+    const rows = yield* sql<Candidate>`
+      ${selectCandidates(projectIds)}
+      WHERE item.turn_item_id = ${itemId}
+        AND item.thread_id = ${threadId}
+        AND item.type = 'dynamic_tool' AND item.status = 'completed' AND item.inline_work_output = 1
+      LIMIT 1
+    `.pipe(NodeSqliteClient.readOnly);
+    return rows[0];
+  });
+
   const list = Effect.fn("HtmlLibrary.list")(function* ({
     projectIds,
     mode = "all",
     limit = DEFAULT_PAGE_SIZE,
     cursor,
     pinned,
+    exact,
+    latest,
   }: OrchestrationV2ListHtmlLibraryInput) {
     if (projectIds?.length === 0) return { entries: [], nextCursor: null };
     const { htmlLibraryEntries } = yield* serverSettings.getSettings;
+
+    if (exact !== undefined) {
+      const row = yield* selectExactCandidate(exact.threadId, exact.itemId, projectIds);
+      const entry =
+        row === undefined ? null : toLibraryEntry(row, mode, new Set(), htmlLibraryEntries);
+      if (
+        entry === null ||
+        entry.attachmentId !== exact.attachmentId ||
+        (pinned && !entry.pinned)
+      ) {
+        return { entries: [], nextCursor: null };
+      }
+      return { entries: [entry], nextCursor: null };
+    }
+
+    if (latest !== undefined) {
+      // A substring scan narrows the rows without paging; the match itself is checked on the
+      // decoded reference. `instr` takes the id as a bound value, so no wildcard needs escaping.
+      const rows = yield* sql<Candidate>`
+        ${selectCandidates(projectIds)}
+        WHERE item.type = 'dynamic_tool' AND item.status = 'completed' AND item.inline_work_output = 1
+          AND instr(item.payload_json, ${latest.artifactId}) > 0
+        ORDER BY item.updated_at DESC, item.turn_item_id DESC
+        LIMIT ${LATEST_CANDIDATE_LIMIT}
+      `.pipe(NodeSqliteClient.readOnly);
+      const seen = new Set<string>();
+      const versions = rows.flatMap((row) => {
+        const entry = toLibraryEntry(row, mode, seen, htmlLibraryEntries);
+        return entry !== null && (entry.artifactId ?? entry.attachmentId) === latest.artifactId
+          ? [entry]
+          : [];
+      });
+      // A page belongs to the project of its oldest surviving version, so an id copied into
+      // another project's page cannot take over this page's latest.
+      const origin = versions.at(-1)?.projectId;
+      const newest = versions.find((entry) => entry.projectId === origin);
+      return {
+        entries: newest === undefined || (pinned && !newest.pinned) ? [] : [newest],
+        nextCursor: null,
+      };
+    }
 
     if (pinned) {
       const itemIds = [
@@ -315,14 +374,7 @@ const make = Effect.gen(function* () {
     }
     return yield* updateSemaphore.withPermits(1)(
       Effect.gen(function* () {
-        const rows = yield* sql<Candidate>`
-          ${selectCandidates(undefined)}
-          WHERE item.turn_item_id = ${input.itemId}
-            AND item.thread_id = ${input.threadId}
-            AND item.type = 'dynamic_tool' AND item.status = 'completed' AND item.inline_work_output = 1
-          LIMIT 1
-        `.pipe(NodeSqliteClient.readOnly);
-        const row = rows[0];
+        const row = yield* selectExactCandidate(input.threadId, input.itemId);
         const { htmlLibraryEntries } = yield* serverSettings.getSettings;
         const current =
           row === undefined ? null : toLibraryEntry(row, "all", new Set(), htmlLibraryEntries);

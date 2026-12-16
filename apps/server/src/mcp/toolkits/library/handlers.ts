@@ -12,6 +12,7 @@ import { LibraryToolkit } from "./tools.ts";
 type LibraryEntry = OrchestrationV2ListHtmlLibraryResult["entries"][number];
 
 const toLibraryPage = (entry: LibraryEntry) => ({
+  artifactId: entry.artifactId ?? entry.attachmentId,
   title: entry.title,
   threadId: entry.threadId,
   threadTitle: entry.threadTitle,

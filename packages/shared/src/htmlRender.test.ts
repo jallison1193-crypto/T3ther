@@ -3,13 +3,15 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   htmlRenderFileName,
   htmlRenderFrameHeight,
+  htmlRenderReferencesEqual,
   injectHtmlRenderBootstrap,
   readHtmlRenderImageRequest,
   readHtmlRenderLinkRequest,
+  readHtmlRenderReference,
   htmlRenderTheme,
 } from "./htmlRender.ts";
 import { T3_CODE_DARK_THEME_COLORS } from "./themePalettes.ts";
-import { htmlRenderFromToolItem } from "./toolOutput.ts";
+import { compactDynamicToolOutput, htmlRenderFromToolItem } from "./toolOutput.ts";
 
 const reference = { attachmentId: "thread-abc-123.html", title: "Chart", height: 420 };
 
@@ -268,6 +270,27 @@ function contrastRatio(a: string, b: string): number {
   const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
   return (hi! + 0.05) / (lo! + 0.05);
 }
+
+describe("HtmlRenderReference artifactId", () => {
+  it("round-trips through the reader and survives tool output compaction", () => {
+    const versioned = { ...reference, artifactId: "thread-abc-1.html" };
+    expect(readHtmlRenderReference(versioned)).toEqual(versioned);
+    expect(readHtmlRenderReference(reference)).toEqual(reference);
+    expect(compactDynamicToolOutput({ htmlRender: versioned })?.htmlRender).toEqual(versioned);
+  });
+
+  it("rejects an empty or over-long artifactId", () => {
+    expect(readHtmlRenderReference({ ...reference, artifactId: "a".repeat(256) })).toBeDefined();
+    expect(readHtmlRenderReference({ ...reference, artifactId: "a".repeat(257) })).toBeUndefined();
+    expect(readHtmlRenderReference({ ...reference, artifactId: "" })).toBeUndefined();
+    expect(readHtmlRenderReference({ ...reference, artifactId: 7 })).toBeUndefined();
+  });
+
+  it("compares artifactId when deciding whether two references are equal", () => {
+    expect(htmlRenderReferencesEqual(reference, { ...reference, artifactId: "other" })).toBe(false);
+    expect(htmlRenderReferencesEqual(reference, { ...reference })).toBe(true);
+  });
+});
 
 describe("htmlRenderTheme", () => {
   it("keeps accent-based graphic colors visible on the canvas when the theme accent is dark", () => {

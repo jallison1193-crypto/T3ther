@@ -5,14 +5,23 @@ import {
   askForChangesPrompt,
   globalLibrarySources,
   htmlLibraryEntryOverrideChange,
+  libraryArtifactKey,
+  libraryArtifactKeyFromSearch,
+  libraryDirectOpenKey,
   libraryEntriesSignature,
   libraryEntryKey,
+  libraryEntryLink,
   libraryOpenKeyFromSearch,
   libraryPageView,
   librarySources,
+  libraryUrlWithArtifact,
   libraryUrlWithOpen,
+  loadDirectLibraryEntry,
+  loadLatestLibraryEntry,
   loadLibraryPages,
   loadPinnedLibraryEntries,
+  parseLibraryArtifactKey,
+  parseLibraryOpenKey,
   startLibrary,
 } from "./htmlLibraryPages";
 
@@ -227,4 +236,284 @@ it("reads and updates the open search param without losing view, mode, or hash, 
     { environmentId: second, serverConfig: null },
   ]);
   expect(after).not.toBe(before);
+});
+
+const linkEntry = {
+  environmentId: first,
+  attachmentId: "att:1",
+  threadId,
+  itemId: TurnItemId.make("item-1"),
+};
+
+it("builds a four-part open key, keeps the two-part one for deduplication, and reads both", () => {
+  const key = libraryDirectOpenKey(linkEntry);
+  expect(key).toBe(JSON.stringify([first, "att:1", threadId, "item-1"]));
+  expect(libraryEntryKey(linkEntry)).toBe(JSON.stringify([first, "att:1"]));
+  expect(parseLibraryOpenKey(key)).toEqual({ kind: "direct", target: linkEntry });
+  expect(parseLibraryOpenKey(libraryEntryKey(linkEntry))).toEqual({ kind: "legacy" });
+  for (const bad of [
+    "",
+    "not json",
+    "{}",
+    JSON.stringify([first]),
+    JSON.stringify([first, "att", threadId]),
+    JSON.stringify([first, "", threadId, "item-1"]),
+    JSON.stringify([first, "att", threadId, 7]),
+    JSON.stringify([first, "att", threadId, "item-1", "extra"]),
+  ]) {
+    expect(parseLibraryOpenKey(bad)).toEqual({ kind: "invalid" });
+  }
+});
+
+it("links to the current library path with only the open key, over http only on the web", () => {
+  const key = libraryDirectOpenKey(linkEntry);
+  const entry = { ...linkEntry, title: "Plan" };
+  const local = new URL(
+    libraryEntryLink({
+      pathname: "/library",
+      entry,
+      currentOrigin: "https://app.example",
+      desktop: false,
+    })!,
+  );
+  expect(local.origin + local.pathname).toBe("https://app.example/library");
+  expect([...local.searchParams]).toEqual([["open", key]]);
+  expect(local.hash).toBe("");
+  expect(
+    libraryEntryLink({
+      pathname: "/library",
+      entry,
+      currentOrigin: "t3code://app",
+      desktop: false,
+    }),
+  ).toBeNull();
+});
+
+it("copies a safe app-relative Markdown link on desktop, never the hosted app", () => {
+  const entry = { ...linkEntry, attachmentId: "a(b)c", title: "Q3 [plan](https://evil.test) *x*" };
+  for (const currentOrigin of ["t3code://app", "http://localhost:5733"]) {
+    const link = libraryEntryLink({
+      pathname: "/projects/my%20app/library",
+      entry,
+      currentOrigin,
+      desktop: true,
+    })!;
+    expect(link).not.toContain("app.t3.codes");
+    const match = /^\[((?:\\.|[^\]\\])*)\]\(([^()\s]+)\)$/.exec(link);
+    expect(match).not.toBeNull();
+    expect(match![2]!.startsWith("/projects/my%20app/library?open=")).toBe(true);
+    const url = new URL(match![2]!, "http://x");
+    expect([...url.searchParams.keys()]).toEqual(["open"]);
+    expect(parseLibraryOpenKey(url.searchParams.get("open")!)).toEqual({
+      kind: "direct",
+      target: { ...entry, title: undefined },
+    });
+    expect(match![1]).toContain("\\[plan\\]\\(https://evil");
+  }
+});
+
+it("copies links for project keys that contain slashes, as the router encodes them", () => {
+  const entry = { ...linkEntry, title: "Plan" };
+  for (const pathname of [
+    "/projects/github.com%2Facme%2Fapp/library",
+    "/projects/github.com/acme/app/library",
+  ]) {
+    const link = libraryEntryLink({
+      pathname,
+      entry,
+      currentOrigin: "t3code://app",
+      desktop: true,
+    });
+    expect(link).toMatch(/^\[Plan\]\(\/projects\/github\.com%2Facme%2Fapp\/library\?open=/);
+    const web = libraryEntryLink({
+      pathname,
+      entry,
+      currentOrigin: "https://app.example",
+      desktop: false,
+    });
+    expect(web).toMatch(
+      /^https:\/\/app\.example\/projects\/github\.com%2Facme%2Fapp\/library\?open=/,
+    );
+  }
+});
+
+it("refuses to build a link for a route that is not a Library page", () => {
+  const entry = { ...linkEntry, title: "Plan" };
+  for (const pathname of [
+    "/settings",
+    "/library/../settings",
+    "/projects/../library",
+    "/projects/%2e%2e/library",
+    "//evil.test/library",
+    "/library?x=1",
+  ]) {
+    expect(
+      libraryEntryLink({ pathname, entry, currentOrigin: "https://app.example", desktop: false }),
+    ).toBeNull();
+    expect(
+      libraryEntryLink({ pathname, entry, currentOrigin: "t3code://app", desktop: true }),
+    ).toBeNull();
+  }
+});
+
+it("looks a linked page up exactly, with the source's project IDs, and trusts only a full match", async () => {
+  const target = {
+    environmentId: second,
+    attachmentId: "old",
+    threadId,
+    itemId: TurnItemId.make("old-item"),
+  };
+  const exact = { threadId, itemId: target.itemId, attachmentId: "old" };
+  const sources = librarySources([
+    { environmentId: first, id: projectId },
+    { environmentId: second, id: projectId },
+  ]);
+  const read = vi.fn<Parameters<typeof loadDirectLibraryEntry>[2]>();
+
+  // An unpinned page far past the first page is found in one request, and nothing else is read.
+  read.mockResolvedValueOnce({
+    entries: [entry(1, "old-item", "old")],
+    nextCursor: candidate(1, "x"),
+  });
+  const found = await loadDirectLibraryEntry(sources, target, read);
+  expect(found).toMatchObject({
+    status: "found",
+    entry: { environmentId: second, attachmentId: "old", pinned: false },
+  });
+  expect(read.mock.calls).toEqual([[second, { mode: "all", projectIds: [projectId], exact }]]);
+
+  // An older server ignores `exact`: a row that differs in any part is not the page.
+  for (const other of [
+    entry(1, "old-item", "different"),
+    entry(1, "different", "old"),
+    { ...entry(1, "old-item", "old"), threadId: ThreadId.make("other-thread") },
+    { ...entry(1, "old-item", "old"), projectId: ProjectId.make("other-project") },
+  ]) {
+    read.mockResolvedValueOnce({ entries: [other], nextCursor: null });
+    expect(await loadDirectLibraryEntry(sources, target, read)).toEqual({ status: "missing" });
+  }
+
+  // A page whose environment has no source, such as one from another account, is never requested.
+  read.mockClear();
+  expect(
+    await loadDirectLibraryEntry(sources, { ...target, environmentId: offline }, read),
+  ).toEqual({ status: "missing" });
+  expect(read).not.toHaveBeenCalled();
+
+  // An unreachable environment is unavailable, not missing, and a global source sends no project IDs.
+  read.mockRejectedValueOnce(new Error("Environment offline"));
+  expect(await loadDirectLibraryEntry([{ environmentId: second }], target, read)).toEqual({
+    status: "unavailable",
+  });
+  expect(read).toHaveBeenLastCalledWith(second, { mode: "all", exact });
+});
+
+it("parses a two-part artifact key and builds artifact links apart from version links", () => {
+  const key = libraryArtifactKey({ environmentId: first, attachmentId: "att-1" });
+  expect(key).toBe(JSON.stringify([first, "att-1"]));
+  // A page with an artifactId groups by it; one without is its own artifact.
+  expect(
+    libraryArtifactKey({ environmentId: first, attachmentId: "att-2", artifactId: "att-1" }),
+  ).toBe(key);
+  expect(parseLibraryArtifactKey(key)).toEqual({ environmentId: first, artifactId: "att-1" });
+  for (const bad of [
+    "not-json",
+    "[]",
+    JSON.stringify([first]),
+    JSON.stringify([first, ""]),
+    JSON.stringify([first, "a".repeat(257)]),
+    JSON.stringify([first, "att-1", "thread", "item"]),
+  ]) {
+    expect(parseLibraryArtifactKey(bad), bad).toBeNull();
+  }
+  expect(parseLibraryOpenKey(key).kind).toBe("legacy");
+
+  const url = libraryUrlWithArtifact("/library", "?view=pages&open=x", "#top", key);
+  const search = url.slice(url.indexOf("?"), url.indexOf("#"));
+  expect(libraryArtifactKeyFromSearch(search)).toBe(key);
+  expect(libraryOpenKeyFromSearch(search)).toBeNull();
+  expect(libraryArtifactKeyFromSearch("?artifact=")).toBeNull();
+  expect(libraryUrlWithArtifact("/library", search, "#top", null)).toBe("/library?view=pages#top");
+  // Opening a version drops an artifact parameter the same way.
+  const reopened = libraryUrlWithOpen("/library", search, "", libraryDirectOpenKey(entryRef()));
+  expect(libraryArtifactKeyFromSearch(reopened.slice(reopened.indexOf("?")))).toBeNull();
+
+  const link = (kind: "version" | "latest" | undefined) =>
+    libraryEntryLink({
+      pathname: "/library",
+      entry: { ...entryRef(), title: "Chart" },
+      currentOrigin: "http://localhost:3773",
+      desktop: false,
+      ...(kind === undefined ? {} : { kind }),
+    });
+  expect(new URL(link("latest")!).searchParams.get("artifact")).toBe(
+    JSON.stringify([first, "att-1"]),
+  );
+  expect(new URL(link("latest")!).searchParams.has("open")).toBe(false);
+  expect(new URL(link("version")!).searchParams.has("artifact")).toBe(false);
+  expect(link(undefined)).toBe(link("version"));
+
+  function entryRef() {
+    return {
+      environmentId: first,
+      attachmentId: "att-1",
+      threadId,
+      itemId: TurnItemId.make("item-1"),
+    };
+  }
+});
+
+it("looks a page's latest version up, and reports a mismatch from an older server as missing", async () => {
+  const target = { environmentId: second, artifactId: "page" };
+  const sources = librarySources([
+    { environmentId: first, id: projectId },
+    { environmentId: second, id: projectId },
+  ]);
+  const read = vi.fn<Parameters<typeof loadLatestLibraryEntry>[2]>();
+
+  read.mockResolvedValueOnce({
+    entries: [{ ...entry(2, "v2", "att-2"), artifactId: "page" }],
+    nextCursor: null,
+  });
+  expect(await loadLatestLibraryEntry(sources, target, read)).toMatchObject({
+    status: "found",
+    entry: { environmentId: second, itemId: "v2" },
+  });
+  expect(read.mock.calls).toEqual([
+    [second, { mode: "all", projectIds: [projectId], latest: { artifactId: "page" } }],
+  ]);
+
+  // An old page that never had the field is its own artifact.
+  read.mockResolvedValueOnce({ entries: [entry(1, "only", "page")], nextCursor: null });
+  expect(await loadLatestLibraryEntry(sources, target, read)).toMatchObject({
+    status: "found",
+    entry: { itemId: "only" },
+  });
+
+  // An older server ignores `latest` and answers with its first page: only this artifact counts.
+  read.mockResolvedValueOnce({
+    entries: [entry(3, "unrelated", "att-9"), { ...entry(2, "other", "att-8"), artifactId: "x" }],
+    nextCursor: candidate(1, "z"),
+  });
+  expect(await loadLatestLibraryEntry(sources, target, read)).toEqual({ status: "missing" });
+
+  // Another project's row is not this source's page, and an unreachable environment is not missing.
+  read.mockResolvedValueOnce({
+    entries: [
+      { ...entry(2, "v2", "att-2"), artifactId: "page", projectId: ProjectId.make("other") },
+    ],
+    nextCursor: null,
+  });
+  expect(await loadLatestLibraryEntry(sources, target, read)).toEqual({ status: "missing" });
+  read.mockRejectedValueOnce(new Error("Environment offline"));
+  expect(await loadLatestLibraryEntry([{ environmentId: second }], target, read)).toEqual({
+    status: "unavailable",
+  });
+  expect(read).toHaveBeenLastCalledWith(second, { mode: "all", latest: { artifactId: "page" } });
+
+  read.mockClear();
+  expect(
+    await loadLatestLibraryEntry(sources, { ...target, environmentId: offline }, read),
+  ).toEqual({ status: "missing" });
+  expect(read).not.toHaveBeenCalled();
 });

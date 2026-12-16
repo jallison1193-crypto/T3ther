@@ -4,18 +4,46 @@ Base: upstream `pingdotgg/t3code` @ `ecb295516f` (2026-11-17). Research by two G
 
 ## Current release roadmap
 
+T3ther aims to bring Claude Desktop's project-centered workflow and Codex's coding workspace together. Keep the project, conversation, files, and agent activity in reach while working. Project context, delegation, review, and approvals belong to T3ther so a project can use multiple providers.
+
 ### Where T3ther stands
 
-- The [website](https://jallison1193-crypto.github.io/T3ther/) and [README](../../README.md) use the approved Convergent Clasp brand. Their overlapping app screenshots are placeholders.
-- Windows alpha 1 shipped as 0.1.13. The 0.1.16 alpha 2 candidate combines the 0.1.15 Windows background service fix with removal of the Dev and Nightly badges and artwork.
-- Linux desktop is on the roadmap. The existing [desktop packaging script](../../scripts/build-desktop-artifact.ts) supports an x64 AppImage build, and the Linux executable and software-center metadata still carry upstream identifiers.
+- Project instructions, memory and knowledge, a coordinator thread, and Work mode form the project foundation. Agents can already publish HTML in chat, and the Library can list published HTML globally or by project. Clickable cards that open HTML beside the conversation are in progress.
+- Windows alpha 1 shipped as 0.1.13. The 0.1.16 alpha 2 candidate combines the Windows background service fix with removal of inherited Dev and Nightly badges and artwork. Fresh install, upgrade, and reboot with the service enabled remain the Windows release gate.
+- The website and README use the Convergent Clasp and placeholder app screenshots. Linux has an x64 AppImage build path, with T3ther package identity and clean-machine checks still ahead. [Website](https://jallison1193-crypto.github.io/T3ther/), [README](../../README.md), [desktop packaging script](../../scripts/build-desktop-artifact.ts).
+- Desktop and web already offer a dictation dictionary and cleanup settings. The quiet-speech fix at `8dc3fda23ad` is on a local branch and passed focused synthetic tests. Real microphone and phone checks, merge, and release are pending. OpenWhispr's local model catalogue was verified. Local transcription through the bridge still needs an end-to-end test.
 
-### What comes next
+### Reliability in parallel
 
-1. **Prepare the next desktop candidate.** Confirm fresh install, upgrade and reboot with the Windows service enabled before public rollout. Apply the Convergent Clasp to the in-app header, desktop icons, and installer assets. Make Check for Updates show progress and a clear result, including a failed check.
-2. **Build a Linux x64 alpha.** Start with the AppImage on a Linux runner. Give the package, executable, app metadata, and icons a consistent T3ther identity. Verify that the app launches on a clean Linux desktop, can start a thread and pair a browser, and keeps its data separate from T3 Code. Check the Linux update feed and add a Debian download once its install path is verified.
-3. **Refresh the release screenshots.** Capture the branded app in light and dark mode with sample threads. Use the new captures on the website and in the README. Publish each platform once its install and launch checks pass and the release has approval.
-4. **Keep the other work visible.** Carry the unfinished upstream sync and coordinator quota reporting as separate reliability tasks. A Projects experience for iPhone remains a separate milestone.
+- **Voice recovery.** Review and integrate the quiet-speech fix after replaying quiet and normal speech, silence, and background noise through buffered and live paths. Test the desktop mic and an iPhone using the Windows host. Keep a failed or empty recording available to retry or discard, and verify that retry preserves the draft and inserts the transcript once.
+- **Windows startup and updates.** Run fresh install, upgrade from the public build, and reboot with the Windows service enabled. Verify that the app reconnects to the correct service and keeps existing chats and settings. Show progress and clear results for Check for Updates. Exercise up to date, update available, downloaded, and failed checks.
+- **Coordinator quota and agent recovery.** Show which provider and account is limited, when it resets if known, and whether the value is stale or unavailable. Expose the affected runs and let the user choose a different model or retry. Reconcile orphaned agents after interruption, restart, or reconnect. Verify that the coordinator can recover a child result or mark the child interrupted without duplicate launches or completion messages.
+- **Upstream sync.** Finish the pending sync and keep merges small. Run `vp run check:changed` and exercise project context, delegation, artifact rendering, dictation, and startup on the merged candidate.
+
+### 1. Artifacts beside the conversation
+
+1. **Clickable HTML cards first.** Reuse the chat renderer and existing artifact data. Keep inline HTML working in existing and new threads, and give each published artifact a clear way to open in a pane beside the conversation. On smaller screens and mobile, open the artifact in a full-screen view or a compatible authenticated link. Verify that opening, switching, and closing artifacts preserves the draft and scroll position, including on a remote connection.
+2. **Library, links, and versions.** Extend the existing Library with clear ways to find an artifact, reopen it beside chat, and jump to its source. Give each artifact a stable link and each saved version a link that reopens that exact version. Apply project and environment access checks to both. Test a direct link to an older unpinned artifact beyond the first page in a fresh session. It should open without clicking Load more. Verify that a saved version link still opens its original version after republishing and that a different project cannot read it.
+3. **Edit, preview, export, and review.** Let a user or authorized agent propose an edit, preview against the saved version, and save it as a new version. Allow export of the selected version and review comments tied to it. Show the user or agent, source thread, and version history, and let the coordinator assign a review across providers. Verify that comments survive reconnect, read-only access cannot mutate an artifact, and competing edits preserve both proposals for review.
+
+### 2. Dictation for project work
+
+1. **OpenWhispr locally first.** Transcribe the same clips with OpenWhispr and the current local engine and compare accuracy and response time. Verify that the local route works offline after setup and reports bridge or model failures without losing audio. Add optional cloud transcription only behind an explicit choice that shows the destination.
+2. **Profiles and editing.** Add project-default profiles with a per-recording override, spoken punctuation and formatting, reusable snippets, and corrections that the user can review and undo. Add voice edits to the existing draft and preserve recordings for recovery when transcription fails. Verify that a project switch applies the right defaults, ordinary phrases survive dictionary corrections, and undo restores the original draft.
+3. **Mobile parity.** Carry the chosen profile, dictionary, formatting, and retry controls to native mobile. Prove that the same project can use its intended dictation route and preferences from desktop and phone.
+
+### 3. A workspace that resumes where you left off
+
+- **Workspace tabs and resume.** Keep threads and artifacts open as tabs, remember the layout and active work per project, and make it easy to return to a running agent after restart. Verify drafts, selected versions, and active runs survive reopen and reconnect.
+- **Rich documents, visual feedback, and branching.** Add rich document editing and comments on a selected passage or area of a visual. Give users a way to branch from a conversation or artifact version to try an idea. Verify the source stays reachable and a branch carries the intended project context and permissions.
+- **Search, capture, and activity.** Add universal search across accessible projects, threads, and artifacts, quick capture into a chosen project, and a project activity overview that surfaces work ready for review, actions waiting on the user, and failures. Verify results and status updates across two connected clients.
+- **Model comparisons and preferences.** Compare the same task across providers inside a project and show the model, effort, and available usage for each result. Let users keep project defaults and personal workspace preferences. Verify that switching providers retains the project context and review trail, that preferences persist, and that unavailable usage is shown as unknown.
+
+### Branding and platform work in parallel
+
+- Apply the Convergent Clasp to the in-app header, desktop icon, and installer. Capture the branded app with sample projects in light and dark mode and replace the placeholder website and README images.
+- In parallel, build and test macOS packages and the Linux x64 AppImage with distinct T3ther branding, app identifiers, and data directories. On clean desktops, verify install, launch, starting a thread, browser pairing, and the update path. Verify a Debian install before adding that download. Publish each platform once its checks pass and the release has approval.
+- Follow with a native mobile Projects workspace for activity, artifact review, and dictation. Keep the existing T3 Code mobile connection compatible during the rollout.
 
 ## Ground rules
 
@@ -24,7 +52,8 @@ Base: upstream `pingdotgg/t3code` @ `ecb295516f` (2026-11-17). Research by two G
 - No numbered DB migrations in the fork. Upstream owns the next ids, and a recorded fork name at an upstream id stops the server from starting. Use settings overrides, server settings, or an idempotent `CREATE ... IF NOT EXISTS` in the owning service (see `HtmlLibrary.ts`).
 - Hit every surface (repo `AGENTS.md`): web, desktop, mobile, MCP tools for agents, contracts, i18n, reverse states.
 - Check: `vp run check:changed` plus focused `vp test run <files>`. No repo-wide checks.
-- Models (Josh 2026-11-26): Claude Opus orchestrates and reviews; Gemini 4 Neon builds through `delegate_task` (antigravity, `gemini-4-neon`, `thought_level` high). When Claude's weekly limit runs out, Codex `gpt-6.2-astra` orchestrates and reviews, still with Neon builders. When Antigravity runs out too, Codex `gpt-6.2-sol` is the main builder and `gpt-6.1-terra` takes well-scoped tasks. Josh switches the orchestrator himself. The orchestrator reads every builder diff itself; for Gemini workers it applies the "Gemini-isms (fork)" checks in `AGENTS.md`.
+- Models (Josh 2026-12-15). Josh chooses the coordinator, which orchestrates work and reviews results. Subagents implement. Choose the best available model for each task across providers, including Claude. Use medium effort for most tasks, high for harder work, and xhigh only when needed. Xhigh is the ceiling.
+- Historical model rotation (Josh 2026-11-26). Claude Opus coordinated and reviewed, with Gemini 4 Neon (`gemini-4-neon`, high effort) building through Antigravity. Codex `gpt-6.2-astra` took over coordination at Claude's weekly limit. With Antigravity also limited, `gpt-6.2-sol` was the main builder and `gpt-6.1-terra` took well-scoped tasks. Josh switched coordinators, and coordinators reviewed builder diffs and applied the Gemini review checks in `AGENTS.md`.
 
 ## Milestone 1: Project Instructions (no DB migration)
 

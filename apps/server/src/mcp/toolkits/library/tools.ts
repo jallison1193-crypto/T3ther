@@ -15,6 +15,7 @@ import * as ThreadManagementService from "../../../orchestration-v2/ThreadManage
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
 
 const LibraryPage = Schema.Struct({
+  artifactId: Schema.String,
   title: Schema.String,
   threadId: ThreadId,
   threadTitle: Schema.String,
@@ -39,7 +40,7 @@ const shared = {
 const LibraryReadTool = Tool.make("t3_library_read", {
   ...shared,
   description:
-    "List HTML Library pages on this server, optionally filtered by `projectId` or `pinned: true`. Default `limit` is 20 (max 100).",
+    "List HTML Library pages on this server, optionally filtered by `projectId` or `pinned: true`. Default `limit` is 20 (max 100). Pass a page's `artifactId` to html_render to publish a new version of it.",
   parameters: Schema.Struct({
     environmentId: OrchestratorMcpEnvironmentTarget,
     projectId: Schema.optional(ProjectId),

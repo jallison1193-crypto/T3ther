@@ -296,6 +296,7 @@ describe("HtmlRender", () => {
 
       expect(reference).toEqual({
         attachmentId: expect.any(String),
+        artifactId: reference.attachmentId,
         title: "Revenue",
         height: 2_000,
       });
@@ -345,6 +346,54 @@ describe("HtmlRender", () => {
       yield* htmlRender.publish({ threadId, ...page });
       yield* mcpSessions.clear(threadId);
       expect(yield* mcpSessions.takeHtmlRender(threadId, page)).toBe(undefined);
+    }).pipe(Effect.provide(layerTest)),
+  );
+
+  it.effect("publishes a new version under the same artifact and leaves the old file alone", () =>
+    Effect.gen(function* () {
+      const fileSystem = yield* FileSystem.FileSystem;
+      const config = yield* ServerConfig.ServerConfig;
+      const htmlRender = yield* HtmlRender.HtmlRender;
+      const threadId = ThreadId.make("thread-html-render-versions");
+      const first = yield* htmlRender.publish({
+        threadId,
+        html: "<p>Version one</p>",
+        title: "Report",
+        height: 300,
+      });
+      expect(first.artifactId).toBe(first.attachmentId);
+      const pathOf = (attachmentId: string) =>
+        resolveAttachmentPathById({ attachmentsDir: config.attachmentsDir, attachmentId }) ?? "";
+      const before = yield* fileSystem.readFileString(pathOf(first.attachmentId));
+
+      const second = yield* htmlRender.publish({
+        threadId,
+        html: "<p>Version two</p>",
+        title: "Report",
+        height: 300,
+        artifactId: first.artifactId,
+      });
+      expect(second.artifactId).toBe(first.attachmentId);
+      expect(second.attachmentId).not.toBe(first.attachmentId);
+      expect(yield* fileSystem.readFileString(pathOf(first.attachmentId))).toBe(before);
+      expect(yield* fileSystem.readFileString(pathOf(second.attachmentId))).toContain(
+        "Version two",
+      );
+    }).pipe(Effect.provide(layerTest)),
+  );
+
+  it.effect("recovers each republish of identical HTML by the artifact it asked for", () =>
+    Effect.gen(function* () {
+      const htmlRender = yield* HtmlRender.HtmlRender;
+      const mcpSessions = yield* McpProviderSessions.McpProviderSessions;
+      const threadId = ThreadId.make("thread-html-render-replay");
+      const page = { html: "<p>Same</p>", title: "Report", height: 300 };
+      const fresh = yield* htmlRender.publish({ threadId, ...page });
+      const revision = yield* htmlRender.publish({ threadId, ...page, artifactId: "earlier-page" });
+      expect(
+        yield* mcpSessions.takeHtmlRender(threadId, { ...page, artifactId: "earlier-page" }),
+      ).toEqual(revision);
+      expect(yield* mcpSessions.takeHtmlRender(threadId, page)).toEqual(fresh);
     }).pipe(Effect.provide(layerTest)),
   );
 
