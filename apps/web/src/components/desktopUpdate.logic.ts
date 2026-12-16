@@ -173,6 +173,7 @@ export function getDesktopUpdateButtonTooltip(
         }),
       );
     }
+    if (state.noPublishedRelease) return resolve(msg("No published release found yet."));
     return state.message ?? resolve(msg("Update failed"));
   }
   // The updater discards every release of the other track, so "up to date" would be false here.

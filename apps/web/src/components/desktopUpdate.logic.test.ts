@@ -192,6 +192,9 @@ describe("desktop update check failure", () => {
       summary: "No published release found yet.",
       detail: failed.message,
     });
+    expect(getDesktopUpdateButtonTooltip({ ...failed, noPublishedRelease: true })).toBe(
+      "No published release found yet.",
+    );
   });
 
   it("uses a generic summary for other check errors and none otherwise", () => {

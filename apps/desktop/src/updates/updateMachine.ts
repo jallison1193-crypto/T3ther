@@ -11,8 +11,8 @@ function nextStatusAfterDownloadFailure(
   return currentState.availableVersion ? "available" : "error";
 }
 
-// A mismatch describes only the check that found it.
-function withoutTrackMismatch({
+// A mismatch or missing release describes only the check that found it.
+function withoutCheckFlags({
   trackMismatch: _trackMismatch,
   noPublishedRelease: _noPublishedRelease,
   ...state
@@ -55,7 +55,7 @@ export function reduceDesktopUpdateStateOnCheckStart(
 ): DesktopUpdateState {
   const hasDownloadedUpdate = state.downloadedVersion !== null;
   return {
-    ...withoutTrackMismatch(state),
+    ...withoutCheckFlags(state),
     status: "checking",
     checkedAt,
     releaseNotes: hasDownloadedUpdate ? state.releaseNotes : [],
@@ -76,7 +76,7 @@ export function reduceDesktopUpdateStateOnCheckFailure(
 ): DesktopUpdateState {
   if (state.downloadedVersion !== null) {
     return {
-      ...withoutTrackMismatch(state),
+      ...withoutCheckFlags(state),
       status: "downloaded",
       message: null,
       checkedAt,
@@ -87,7 +87,7 @@ export function reduceDesktopUpdateStateOnCheckFailure(
   }
 
   return {
-    ...withoutTrackMismatch(state),
+    ...withoutCheckFlags(state),
     status: "error",
     message,
     checkedAt,
@@ -109,7 +109,7 @@ export function reduceDesktopUpdateStateOnUpdateAvailable(
   const isDownloadedVersion = state.downloadedVersion === version;
   const preserveReleaseNotes = isDownloadedVersion && releaseNotes.length === 0;
   return {
-    ...withoutTrackMismatch(state),
+    ...withoutCheckFlags(state),
     status: isDownloadedVersion ? "downloaded" : "available",
     availableVersion: version,
     downloadedVersion: isDownloadedVersion ? version : null,
@@ -129,7 +129,7 @@ export function reduceDesktopUpdateStateOnNoUpdate(
 ): DesktopUpdateState {
   if (state.downloadedVersion !== null) {
     return {
-      ...withoutTrackMismatch(state),
+      ...withoutCheckFlags(state),
       status: "downloaded",
       availableVersion: state.downloadedVersion,
       downloadPercent: 100,
@@ -141,7 +141,7 @@ export function reduceDesktopUpdateStateOnNoUpdate(
   }
 
   return {
-    ...withoutTrackMismatch(state),
+    ...withoutCheckFlags(state),
     status: "up-to-date",
     availableVersion: null,
     downloadedVersion: null,
@@ -159,7 +159,7 @@ export function reduceDesktopUpdateStateOnDownloadStart(
   state: DesktopUpdateState,
 ): DesktopUpdateState {
   return {
-    ...withoutTrackMismatch(state),
+    ...withoutCheckFlags(state),
     status: "downloading",
     downloadPercent: 0,
     message: null,
@@ -173,7 +173,7 @@ export function reduceDesktopUpdateStateOnDownloadFailure(
   message: string,
 ): DesktopUpdateState {
   return {
-    ...withoutTrackMismatch(state),
+    ...withoutCheckFlags(state),
     status: nextStatusAfterDownloadFailure(state),
     message,
     downloadPercent: null,
@@ -187,7 +187,7 @@ export function reduceDesktopUpdateStateOnDownloadProgress(
   percent: number,
 ): DesktopUpdateState {
   return {
-    ...withoutTrackMismatch(state),
+    ...withoutCheckFlags(state),
     status: "downloading",
     downloadPercent: percent,
     message: null,
@@ -201,7 +201,7 @@ export function reduceDesktopUpdateStateOnDownloadComplete(
   version: string,
 ): DesktopUpdateState {
   return {
-    ...withoutTrackMismatch(state),
+    ...withoutCheckFlags(state),
     status: "downloaded",
     availableVersion: version,
     downloadedVersion: version,
@@ -217,7 +217,7 @@ export function reduceDesktopUpdateStateOnDownloadLost(
 ): DesktopUpdateState {
   if (state.downloadedVersion === null) return state;
   return {
-    ...withoutTrackMismatch(state),
+    ...withoutCheckFlags(state),
     status: "available",
     availableVersion: state.downloadedVersion,
     downloadedVersion: null,
@@ -233,7 +233,7 @@ export function reduceDesktopUpdateStateOnInstallFailure(
   message: string,
 ): DesktopUpdateState {
   return {
-    ...withoutTrackMismatch(state),
+    ...withoutCheckFlags(state),
     status: "downloaded",
     message,
     errorContext: "install",
