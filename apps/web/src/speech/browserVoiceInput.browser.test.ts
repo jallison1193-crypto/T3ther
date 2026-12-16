@@ -8,7 +8,7 @@ import {
 import { decodeSpeechPcmRequest } from "@t3tools/shared/speech";
 import { expect, it, vi } from "vite-plus/test";
 
-import { stubGlobal } from "../../test/render";
+import { fakeTimers, stubGlobal } from "../../test/render";
 import { resolveAppleSpeechLocale } from "./appleSpeech";
 import { createBrowserPcmCapture } from "./browserPcmCapture";
 import {
@@ -206,13 +206,9 @@ it.each(["buffered", "stream disconnect", "stream setup failure", "stop timeout"
     expect(requests).toHaveLength(0);
     let stop: Promise<void>;
     if (failure === "stop timeout") {
-      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-      try {
-        stop = controller.stop();
-        await vi.advanceTimersByTimeAsync(5_000);
-      } finally {
-        vi.useRealTimers();
-      }
+      using _timers = fakeTimers();
+      stop = controller.stop();
+      await vi.advanceTimersByTimeAsync(5_000);
     } else {
       stop = controller.stop();
     }
