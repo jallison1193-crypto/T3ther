@@ -46,7 +46,10 @@ export default function ThreadBesidePane(props: {
   return (
     // The side chat marker keeps the coordinator's shortcuts and focus out of this chat.
     <div data-side-chat-pane={threadId} className="flex h-full min-h-0 flex-col">
-      <div className="flex h-9 shrink-0 items-center gap-1 border-b border-border pr-1 pl-3">
+      <div
+        data-thread-beside-header=""
+        className="flex h-9 shrink-0 items-center gap-1 border-b border-border pr-1 pl-3 max-sm:in-data-right-panel-sheet:hidden"
+      >
         <span className="flex min-w-0 flex-1 items-center gap-1 text-xs">
           <span className="shrink-0 text-muted-foreground">
             <T>Threads</T>
