@@ -182,7 +182,14 @@ it("loads on opening, keeps partial results, and resolves the preview on its sou
   // The Library's filter is its own: the sidebar's stays where it was.
   expect(getClientSettings()).toMatchObject({ appMode: "work", sidebarModeFilter: "all" });
   await expect.element(screen.getByText("Nothing matches this filter")).toBeVisible();
-  expect(mocks.read.mock.calls.slice(5).map(([target]) => target.input)).toEqual([
+  // Opening the row asked for a newer version. This host ignores `latest`, like an older
+  // server, so the lookup followed its cursor to the second page.
+  const latest = { artifactId: "attachment" };
+  expect(mocks.read.mock.calls.slice(5, 7).map(([target]) => target)).toEqual([
+    { environmentId: remote, input: { mode: "all", latest } },
+    { environmentId: remote, input: { mode: "all", latest, cursor } },
+  ]);
+  expect(mocks.read.mock.calls.slice(7).map(([target]) => target.input)).toEqual([
     { mode: "work" },
     { mode: "work" },
     { mode: "work", pinned: true },
@@ -869,4 +876,69 @@ it("copies a link to the latest version beside the version link", async () => {
   expect(copied.pathname).toBe("/library");
   expect([...copied.searchParams]).toEqual([["artifact", linkedArtifactKey()]]);
   expect(copied.hash).toBe("");
+});
+
+it("shows the newer-version note on an older version opened from its row", async () => {
+  using _settings = setup();
+  let listed: (typeof linkedEntry)[] = [newerEntry, linkedEntry];
+  let latestSignal: AbortSignal | undefined;
+  mocks.read.mockImplementation(async ({ environmentId, input }, options) => {
+    if (input.latest) latestSignal = options.signal;
+    // The newest version is not answered until asked for when the list does not hold it.
+    const entries = input.latest ? [newerEntry] : input.pinned ? [] : listed;
+    return {
+      _tag: "Success",
+      value: { entries: environmentId === remote ? entries : [], nextCursor: null },
+    };
+  });
+  mocks.asset.mockReturnValue({
+    _tag: "Success",
+    url: "https://build-machine.test/page.html",
+    expiresAt: Number.MAX_SAFE_INTEGER,
+  });
+  const latestCalls = () => mocks.read.mock.calls.filter(([target]) => target.input.latest);
+  const older = page.getByRole("dialog", { name: "Expanded Older report preview" });
+
+  {
+    await using screen = await render(
+      <SidebarProvider>
+        <HtmlLibraryPage />
+      </SidebarProvider>,
+      { router: "/library" },
+    );
+    await userEvent.click(screen.getByRole("button", { name: /Older report/ }));
+    await expect.element(older.getByText("A newer version exists.")).toBeVisible();
+    // The list already holds the newer version, so the server is not asked.
+    expect(latestCalls()).toHaveLength(0);
+    await userEvent.click(older.getByRole("button", { name: "Close" }));
+    await userEvent.click(screen.getByRole("button", { name: /Newer report/ }));
+    const newest = page.getByRole("dialog", { name: "Expanded Newer report preview" });
+    await expect.element(newest).toBeVisible();
+    await vi.waitFor(() => expect(latestCalls()).toHaveLength(1));
+    expect(page.getByText("A newer version exists.").elements()).toHaveLength(0);
+  }
+
+  mocks.read.mockClear();
+  listed = [linkedEntry];
+  await using screen = await render(
+    <SidebarProvider>
+      <HtmlLibraryPage />
+    </SidebarProvider>,
+    { router: "/library" },
+  );
+  await userEvent.click(screen.getByRole("button", { name: /Older report/ }));
+  await expect.element(older.getByText("A newer version exists.")).toBeVisible();
+  expect(latestCalls()).toHaveLength(1);
+  await userEvent.click(older.getByRole("button", { name: "Close" }));
+  await expect.element(older).not.toBeInTheDocument();
+  expect(latestSignal?.aborted).toBe(true);
+
+  await userEvent.click(screen.getByRole("button", { name: /Older report/ }));
+  await userEvent.click(older.getByRole("button", { name: "Open latest" }));
+  await expect
+    .element(page.getByRole("dialog", { name: "Expanded Newer report preview" }))
+    .toBeVisible();
+  expect(new URLSearchParams(screen.router?.state.location.searchStr).get("artifact")).toBe(
+    linkedArtifactKey(),
+  );
 });

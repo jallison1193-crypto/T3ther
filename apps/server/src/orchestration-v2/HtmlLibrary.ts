@@ -138,6 +138,10 @@ export class HtmlLibrary extends Context.Service<
     readonly list: (
       input: OrchestrationV2ListHtmlLibraryInput,
     ) => Effect.Effect<OrchestrationV2ListHtmlLibraryResult, SqlError | ServerSettingsError>;
+    /** The project an artifact belongs to, or undefined when no version of it survives. */
+    readonly originProject: (
+      artifactId: string,
+    ) => Effect.Effect<ProjectId | undefined, SqlError | ServerSettingsError>;
     readonly read: (input: {
       readonly projectId?: ProjectId | undefined;
       readonly pinned?: boolean | undefined;
@@ -202,6 +206,38 @@ const make = Effect.gen(function* () {
     return rows[0];
   });
 
+  // A page belongs to the project of its oldest surviving version, so no view filters here:
+  // every view must agree on it, and an id copied into another project cannot take the page over.
+  const selectArtifactVersions = Effect.fn("HtmlLibrary.selectArtifactVersions")(function* (
+    artifactId: string,
+    overrides: Readonly<Record<string, HtmlLibraryEntryOverride>>,
+  ) {
+    // A substring scan narrows the rows without paging; the match itself is checked on the
+    // decoded reference. `instr` takes the id as a bound value, so no wildcard needs escaping.
+    const rows = yield* sql<Candidate>`
+      ${selectCandidates(undefined)}
+      WHERE item.type = 'dynamic_tool' AND item.status = 'completed' AND item.inline_work_output = 1
+        AND instr(item.payload_json, ${artifactId}) > 0
+      ORDER BY item.updated_at DESC, item.turn_item_id DESC
+      LIMIT ${LATEST_CANDIDATE_LIMIT}
+    `.pipe(NodeSqliteClient.readOnly);
+    const seen = new Set<string>();
+    const versions = rows.flatMap((row) => {
+      const entry = toLibraryEntry(row, "all", seen, overrides);
+      return entry !== null && (entry.artifactId ?? entry.attachmentId) === artifactId
+        ? [entry]
+        : [];
+    });
+    const origin = versions.at(-1)?.projectId;
+    return versions.filter((entry) => entry.projectId === origin);
+  });
+
+  const originProject = Effect.fn("HtmlLibrary.originProject")(function* (artifactId: string) {
+    const { htmlLibraryEntries } = yield* serverSettings.getSettings;
+    const versions = yield* selectArtifactVersions(artifactId, htmlLibraryEntries);
+    return versions[0]?.projectId;
+  });
+
   const list = Effect.fn("HtmlLibrary.list")(function* ({
     projectIds,
     mode = "all",
@@ -229,30 +265,15 @@ const make = Effect.gen(function* () {
     }
 
     if (latest !== undefined) {
-      // A substring scan narrows the rows without paging; the match itself is checked on the
-      // decoded reference. `instr` takes the id as a bound value, so no wildcard needs escaping.
-      const rows = yield* sql<Candidate>`
-        ${selectCandidates(projectIds)}
-        WHERE item.type = 'dynamic_tool' AND item.status = 'completed' AND item.inline_work_output = 1
-          AND instr(item.payload_json, ${latest.artifactId}) > 0
-        ORDER BY item.updated_at DESC, item.turn_item_id DESC
-        LIMIT ${LATEST_CANDIDATE_LIMIT}
-      `.pipe(NodeSqliteClient.readOnly);
-      const seen = new Set<string>();
-      const versions = rows.flatMap((row) => {
-        const entry = toLibraryEntry(row, mode, seen, htmlLibraryEntries);
-        return entry !== null && (entry.artifactId ?? entry.attachmentId) === latest.artifactId
-          ? [entry]
-          : [];
-      });
-      // A page belongs to the project of its oldest surviving version, so an id copied into
-      // another project's page cannot take over this page's latest.
-      const origin = versions.at(-1)?.projectId;
-      const newest = versions.find((entry) => entry.projectId === origin);
-      return {
-        entries: newest === undefined || (pinned && !newest.pinned) ? [] : [newest],
-        nextCursor: null,
-      };
+      const versions = yield* selectArtifactVersions(latest.artifactId, htmlLibraryEntries);
+      const newest = versions.find(
+        (entry) => mode === "all" || mode === "bots" || entry.mode === mode,
+      );
+      const hidden =
+        newest === undefined ||
+        (pinned && !newest.pinned) ||
+        (projectIds !== undefined && !projectIds.includes(newest.projectId));
+      return { entries: hidden ? [] : [newest], nextCursor: null };
     }
 
     if (pinned) {
@@ -409,7 +430,7 @@ const make = Effect.gen(function* () {
     );
   });
 
-  return HtmlLibrary.of({ list, read, updateEntry });
+  return HtmlLibrary.of({ list, originProject, read, updateEntry });
 });
 
 export const layer = Layer.effect(HtmlLibrary, make);
