@@ -88,6 +88,7 @@ import {
   globalLibrarySources,
   htmlLibraryEntryOverrideChange,
   htmlLibraryPatchApplied,
+  isNewerVersion,
   isValidLibraryEntryTitle,
   libraryArtifactKey,
   libraryArtifactKeyFromSearch,
@@ -104,6 +105,7 @@ import {
   loadLatestLibraryEntry,
   loadLibraryPages,
   loadPinnedLibraryEntries,
+  newerLoadedVersion,
   parseLibraryArtifactKey,
   parseLibraryOpenKey,
   startLibrary,
@@ -822,9 +824,15 @@ function LibraryResults({
                     ? null
                     : directResult.status
                 : null;
+  // A version opened by its link or its row; an artifact link already shows the newest.
+  const versionEntry = openEntry ?? (latestEntry === null ? selected : null);
+  const loadedNewer =
+    versionEntry === null
+      ? null
+      : newerLoadedVersion([...pinnedEntries, ...pages.entries], versionEntry);
   const watchedArtifactKey =
-    openKey !== null && openEntry !== null && !linkConflict ? libraryArtifactKey(openEntry) : null;
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a version link asks the server whether the page has a newer version, and the request is cancelled when the link is closed or changed
+    versionEntry === null || loadedNewer !== null ? null : libraryArtifactKey(versionEntry);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- an open version asks the server whether the page has a newer one, and the request is cancelled when the preview is closed or changed
   useEffect(() => {
     if (watchedArtifactKey === null) return;
     const target = parseLibraryArtifactKey(watchedArtifactKey);
@@ -840,13 +848,14 @@ function LibraryResults({
   }, [watchedArtifactKey, resolveLatest]);
 
   const newerEntry =
-    openEntry !== null &&
+    loadedNewer ??
+    (versionEntry !== null &&
     newer !== null &&
     newer.key === watchedArtifactKey &&
     newer.result.status === "found" &&
-    newer.result.entry.itemId !== openEntry.itemId
+    isNewerVersion(newer.result.entry, versionEntry)
       ? newer.result.entry
-      : null;
+      : null);
   const closeSelected = () => {
     setSelected(null);
     setDirect(null);
@@ -982,7 +991,9 @@ function LibraryResults({
                 <Button
                   size="sm"
                   variant="overlay"
-                  onClick={() =>
+                  onClick={() => {
+                    // A version opened from its row must not stay behind the link.
+                    setSelected(null);
                     void navigate({
                       href: libraryUrlWithArtifact(
                         pathname,
@@ -990,8 +1001,8 @@ function LibraryResults({
                         hash,
                         libraryArtifactKey(newerEntry),
                       ),
-                    })
-                  }
+                    });
+                  }}
                 >
                   <T>Open latest</T>
                 </Button>

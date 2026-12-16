@@ -638,6 +638,33 @@ describe("HTML library artifact versions", () => {
     }).pipe(Effect.provide(layerTest)),
   );
 
+  it.effect("answers a page's origin project the same way from every view", () =>
+    Effect.gen(function* () {
+      const library = yield* HtmlLibrary.HtmlLibrary;
+      yield* addProject("a");
+      yield* addProject("b");
+      yield* addThread("ta", { projectId: "a" });
+      yield* addThread("tb", { projectId: "b" });
+      const original = referenceFor("ta");
+      const revisedElsewhere = { ...referenceFor("tb"), artifactId: original.attachmentId };
+      yield* addVersion("item-a", "ta", original, day(1));
+      yield* addVersion("item-b", "tb", revisedElsewhere, day(2));
+      const latest = { artifactId: original.attachmentId };
+
+      assert.deepEqual(
+        (yield* library.list({ latest })).entries.map((entry) => entry.itemId),
+        [TurnItemId.make("item-a")],
+      );
+      // Project B's Library must not answer the same link with its own revision.
+      assert.deepEqual(
+        (yield* library.list({ projectIds: [ProjectId.make("b")], latest })).entries,
+        [],
+      );
+      assert.strictEqual(yield* library.originProject(original.attachmentId), ProjectId.make("a"));
+      assert.isUndefined(yield* library.originProject("never-published"));
+    }).pipe(Effect.provide(layerTest)),
+  );
+
   it.effect("falls back to the previous version when the newest is rolled back or deleted", () =>
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;

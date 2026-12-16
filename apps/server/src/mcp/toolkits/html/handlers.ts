@@ -2,6 +2,7 @@ import { OrchestratorMcpFailure } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 
 import * as HtmlRender from "../../../htmlRender/HtmlRender.ts";
+import * as HtmlLibrary from "../../../orchestration-v2/HtmlLibrary.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
 import * as McpToolAccess from "../../McpToolAccess.ts";
 import { loadCaller } from "../../threadAccess.ts";
@@ -47,6 +48,15 @@ const pageSource = Effect.fn("HtmlToolkit.pageSource")(function* (input: {
   return { path: input.path } satisfies HtmlRender.HtmlRenderSource;
 });
 
+// A page stays in the project that first published it: an id from elsewhere starts a new page.
+const belongsElsewhere = Effect.fn("HtmlToolkit.belongsElsewhere")(function* (artifactId: string) {
+  const htmlLibrary = yield* HtmlLibrary.HtmlLibrary;
+  const origin = yield* htmlLibrary.originProject(artifactId).pipe(Effect.mapError(toFailure));
+  if (origin === undefined) return false;
+  const { caller } = yield* loadCaller();
+  return caller !== undefined && caller.projectId !== origin;
+});
+
 const handlers = {
   // Local-file access limits this host browser to T3-launched agents.
   html_preview: McpToolAccess.readsAsCaller((input) =>
@@ -79,6 +89,8 @@ const handlers = {
       const { thread } = yield* McpInvocationContext.requireThreadScope(scope, "html_render");
       const htmlRender = yield* HtmlRender.HtmlRender;
       const source = yield* pageSource(input);
+      const newPage =
+        input.artifactId === undefined ? false : yield* belongsElsewhere(input.artifactId);
       const reference = yield* htmlRender
         .publish({
           ...source,
@@ -86,6 +98,7 @@ const handlers = {
           title: input.title,
           height: input.height,
           artifactId: input.artifactId,
+          newPage,
         })
         .pipe(Effect.mapError(toFailure));
       return {

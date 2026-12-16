@@ -18,6 +18,8 @@ export {
 
 type Cursor = NonNullable<OrchestrationV2ListHtmlLibraryInput["cursor"]>;
 
+const MAX_LATEST_BATCHES = 10;
+
 export type HtmlLibraryEntry = OrchestrationV2ListHtmlLibraryResult["entries"][number] & {
   readonly environmentId: EnvironmentId;
 };
@@ -173,6 +175,27 @@ export function libraryArtifactKey(
   entry: Pick<HtmlLibraryEntry, "environmentId" | "artifactId" | "attachmentId">,
 ) {
   return JSON.stringify([entry.environmentId, libraryEntryArtifactId(entry)]);
+}
+
+/**
+ * The newest already-loaded version after `current`, in the same project. Finding none does not
+ * mean there is none: the lists may be filtered, partial or stale, so the server has to be asked.
+ */
+export function newerLoadedVersion(
+  entries: readonly HtmlLibraryEntry[],
+  current: HtmlLibraryEntry,
+): HtmlLibraryEntry | null {
+  const newer = entries.filter(
+    (entry) =>
+      libraryArtifactKey(entry) === libraryArtifactKey(current) &&
+      entry.projectId === current.projectId &&
+      isNewerVersion(entry, current),
+  );
+  return newer.sort(comparePosition)[0] ?? null;
+}
+
+export function isNewerVersion(entry: HtmlLibraryEntry, current: HtmlLibraryEntry) {
+  return entry.attachmentId !== current.attachmentId && comparePosition(entry, current) < 0;
 }
 
 export function libraryEntryMatchesTarget(entry: HtmlLibraryEntry, target: LibraryDirectTarget) {
@@ -470,7 +493,8 @@ export async function loadDirectLibraryEntry(
 
 /**
  * Like `loadDirectLibraryEntry`, for a page's newest version. An older server ignores `latest` and
- * answers with its first page, so a row counts only when it belongs to the artifact asked for.
+ * lists every page newest first, so a row counts only when it belongs to the artifact asked for,
+ * and its cursor is followed until the page's first version settles which project it belongs to.
  */
 export async function loadLatestLibraryEntry(
   sources: readonly Source[],
@@ -484,19 +508,30 @@ export async function loadLatestLibraryEntry(
   const results = await Promise.all(
     matching.map(async (source) => {
       try {
-        const page = await readPage(source.environmentId, {
-          mode: "all",
-          ...(source.projectIds === undefined ? {} : { projectIds: source.projectIds }),
-          latest: { artifactId: target.artifactId },
-        });
-        const found = page.entries
-          .map((entry) => ({ ...entry, environmentId: source.environmentId }))
-          .find(
-            (entry) =>
-              libraryEntryArtifactId(entry) === target.artifactId &&
-              (source.projectIds === undefined || source.projectIds.includes(entry.projectId)),
+        const versions: HtmlLibraryEntry[] = [];
+        let cursor: Cursor | null = null;
+        for (let batch = 0; batch < MAX_LATEST_BATCHES; batch++) {
+          const page: OrchestrationV2ListHtmlLibraryResult = await readPage(source.environmentId, {
+            mode: "all",
+            ...(source.projectIds === undefined ? {} : { projectIds: source.projectIds }),
+            latest: { artifactId: target.artifactId },
+            ...(cursor === null ? {} : { cursor }),
+          });
+          versions.push(
+            ...page.entries
+              .map((entry) => ({ ...entry, environmentId: source.environmentId }))
+              .filter(
+                (entry) =>
+                  libraryEntryArtifactId(entry) === target.artifactId &&
+                  (source.projectIds === undefined || source.projectIds.includes(entry.projectId)),
+              ),
           );
-        return found ?? ("missing" as const);
+          cursor = page.nextCursor;
+          if (cursor === null) break;
+          if (versions.some((entry) => entry.attachmentId === target.artifactId)) break;
+        }
+        const origin = versions.at(-1)?.projectId;
+        return versions.find((entry) => entry.projectId === origin) ?? ("missing" as const);
       } catch {
         return "unavailable" as const;
       }

@@ -493,7 +493,7 @@ it("looks a page's latest version up, and reports a mismatch from an older serve
   // An older server ignores `latest` and answers with its first page: only this artifact counts.
   read.mockResolvedValueOnce({
     entries: [entry(3, "unrelated", "att-9"), { ...entry(2, "other", "att-8"), artifactId: "x" }],
-    nextCursor: candidate(1, "z"),
+    nextCursor: null,
   });
   expect(await loadLatestLibraryEntry(sources, target, read)).toEqual({ status: "missing" });
 
@@ -516,4 +516,50 @@ it("looks a page's latest version up, and reports a mismatch from an older serve
     await loadLatestLibraryEntry(sources, { ...target, environmentId: offline }, read),
   ).toEqual({ status: "missing" });
   expect(read).not.toHaveBeenCalled();
+});
+
+it("follows an older server's pages to find a linked page, within a bound", async () => {
+  const target = { environmentId: second, artifactId: "page" };
+  const source = [{ environmentId: second }];
+  const read = vi.fn<Parameters<typeof loadLatestLibraryEntry>[2]>();
+  const cursor = candidate(2, "m");
+
+  // The older server ignores `latest` and lists newest first, so the page is on a later batch.
+  read
+    .mockResolvedValueOnce({ entries: [entry(3, "unrelated", "att-9")], nextCursor: cursor })
+    .mockResolvedValueOnce({
+      entries: [entry(1, "linked", "page")],
+      nextCursor: candidate(1, "a"),
+    });
+  expect(await loadLatestLibraryEntry(source, target, read)).toMatchObject({
+    status: "found",
+    entry: { itemId: "linked" },
+  });
+  expect(read.mock.calls).toEqual([
+    [second, { mode: "all", latest: { artifactId: "page" } }],
+    [second, { mode: "all", latest: { artifactId: "page" }, cursor }],
+  ]);
+
+  // A newer match from another project loses to the project of the page's first version.
+  read.mockReset();
+  read
+    .mockResolvedValueOnce({
+      entries: [
+        { ...entry(3, "foreign", "att-3"), artifactId: "page", projectId: ProjectId.make("b") },
+      ],
+      nextCursor: cursor,
+    })
+    .mockResolvedValueOnce({
+      entries: [{ ...entry(2, "own", "att-2"), artifactId: "page" }, entry(1, "first", "page")],
+      nextCursor: null,
+    });
+  expect(await loadLatestLibraryEntry(source, target, read)).toMatchObject({
+    status: "found",
+    entry: { itemId: "own" },
+  });
+
+  read.mockReset();
+  read.mockResolvedValue({ entries: [], nextCursor: cursor });
+  expect(await loadLatestLibraryEntry(source, target, read)).toEqual({ status: "missing" });
+  expect(read).toHaveBeenCalledTimes(10);
 });
