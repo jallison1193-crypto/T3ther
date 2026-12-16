@@ -25,6 +25,7 @@ const RPC_AGGREGATES = {
   [ORCHESTRATION_V2_WS_METHODS.saveHtmlLibraryVersion]: "orchestration",
   [ORCHESTRATION_V2_WS_METHODS.getHtmlLibraryHistory]: "orchestration",
   [ORCHESTRATION_V2_WS_METHODS.subscribeHtmlLibraryReview]: "orchestration",
+  [ORCHESTRATION_V2_WS_METHODS.subscribeHtmlLibraryHistory]: "orchestration",
   [ORCHESTRATION_V2_WS_METHODS.updateHtmlLibraryReview]: "orchestration",
   [ORCHESTRATION_V2_WS_METHODS.listLibraryFiles]: "orchestration",
   [ORCHESTRATION_V2_WS_METHODS.searchThread]: "orchestration",

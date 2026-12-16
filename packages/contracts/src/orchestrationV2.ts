@@ -4320,6 +4320,7 @@ export const ORCHESTRATION_V2_WS_METHODS = {
   listHtmlLibrary: "orchestration.listHtmlLibrary",
   saveHtmlLibraryVersion: "orchestration.saveHtmlLibraryVersion",
   getHtmlLibraryHistory: "orchestration.getHtmlLibraryHistory",
+  subscribeHtmlLibraryHistory: "orchestration.subscribeHtmlLibraryHistory",
   subscribeHtmlLibraryReview: "orchestration.subscribeHtmlLibraryReview",
   updateHtmlLibraryReview: "orchestration.updateHtmlLibraryReview",
   listLibraryFiles: "orchestration.listLibraryFiles",

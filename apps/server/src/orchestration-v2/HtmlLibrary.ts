@@ -32,6 +32,7 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as PubSub from "effect/PubSub";
+import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 import * as SqlClient from "effect/sql/SqlClient";
@@ -43,6 +44,7 @@ import {
   toSafeThreadAttachmentSegment,
 } from "../attachmentStore.ts";
 import * as ServerSettings from "../serverSettings.ts";
+import * as OrchestrationEventStore from "../persistence/OrchestrationEventStore.ts";
 import {
   createHtmlLibraryCommentsTable,
   listHtmlLibraryComments,
@@ -179,6 +181,9 @@ export class HtmlLibrary extends Context.Service<
     readonly history: (
       version: HtmlLibraryVersionRef,
     ) => Effect.Effect<OrchestrationV2ListHtmlLibraryResult, HtmlLibraryReviewError>;
+    readonly subscribeHistory: (
+      version: HtmlLibraryVersionRef,
+    ) => Stream.Stream<null, HtmlLibraryReviewError>;
     readonly readReview: (
       version: HtmlLibraryVersionRef,
     ) => Effect.Effect<HtmlLibraryReview, HtmlLibraryReviewError>;
@@ -228,8 +233,13 @@ const make = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
   const random = yield* SecureRandom.SecureRandom;
   const serverSettings = yield* ServerSettings.ServerSettingsService;
+  const applicationEvents = yield* OrchestrationEventStore.OrchestrationEventStore;
   const updateSemaphore = yield* Semaphore.make(1);
   const reviewChanges = yield* PubSub.unbounded<HtmlLibraryVersionRef>();
+  const historyChanges = yield* PubSub.unbounded<{
+    readonly artifactId: string;
+    readonly version: HtmlLibraryVersionRef;
+  }>();
   // Fork-only index: a numbered migration would collide with upstream's next migration id.
   yield* sql`
     CREATE INDEX IF NOT EXISTS orchestration_v2_projection_turn_items_html_library_idx
@@ -238,6 +248,30 @@ const make = Effect.gen(function* () {
   `;
   yield* createHtmlLibraryUserVersionsTable(sql);
   yield* createHtmlLibraryCommentsTable(sql);
+
+  const notifyHistory = (version: HtmlLibraryVersionRef, reference: HtmlRenderReference) =>
+    PubSub.publish(historyChanges, {
+      version: { threadId: version.threadId, itemId: version.itemId },
+      artifactId: reference.artifactId ?? reference.attachmentId,
+    });
+
+  // The render attachment can exist before the completed tool item is committed to history.
+  const committed = yield* applicationEvents.subscribeCommitted;
+  yield* committed.pipe(
+    Stream.filterMap((stored) => {
+      if (!("event" in stored) || stored.event.type !== "turn-item.updated") {
+        return Result.failVoid;
+      }
+      const item = stored.event.payload;
+      if (item.type !== "dynamic_tool" || item.status !== "completed") return Result.failVoid;
+      const reference = htmlRenderFromToolItem(item);
+      return reference === undefined
+        ? Result.failVoid
+        : Result.succeed({ version: { threadId: item.threadId, itemId: item.id }, reference });
+    }),
+    Stream.runForEach(({ version, reference }) => notifyHistory(version, reference)),
+    Effect.forkScoped,
+  );
 
   const selectCandidates = (projectIds: ReadonlyArray<ProjectId> | undefined) => sql`
     SELECT
@@ -530,6 +564,7 @@ const make = Effect.gen(function* () {
             itemId: input.itemId,
           });
         }
+        yield* notifyHistory(input, updated);
         return updated;
       }),
     );
@@ -575,6 +610,30 @@ const make = Effect.gen(function* () {
       nextCursor: null,
     };
   });
+
+  const subscribeHistory = (version: HtmlLibraryVersionRef) =>
+    Stream.unwrap(
+      Effect.gen(function* () {
+        const subscription = yield* PubSub.subscribe(historyChanges);
+        const entry = yield* requireVersion(version);
+        const artifactId = entry.artifactId ?? entry.attachmentId;
+        // The initial notice lets the client read after the watch is in place, including on reconnect.
+        return Stream.concat(
+          Stream.make(null),
+          Stream.fromSubscription(subscription).pipe(
+            Stream.filter((changed) => changed.artifactId === artifactId),
+            Stream.filterEffect(({ version: changed }) =>
+              Effect.map(history(version), ({ entries }) =>
+                entries.some(
+                  (entry) => entry.threadId === changed.threadId && entry.itemId === changed.itemId,
+                ),
+              ),
+            ),
+            Stream.as(null),
+          ),
+        );
+      }),
+    );
 
   const loadComments = (version: HtmlLibraryVersionRef) =>
     listHtmlLibraryComments(sql, version).pipe(
@@ -658,12 +717,14 @@ const make = Effect.gen(function* () {
       RETURNING turn_item_id
     `;
     if (inserted.length === 0) return yield* new HtmlLibraryEntryNotFoundError(input);
-  });
+    yield* notifyHistory(input, input.reference);
+  }, Effect.uninterruptible);
 
   return HtmlLibrary.of({
     list,
     findVersion,
     history,
+    subscribeHistory,
     readReview,
     subscribeReview,
     updateReview,

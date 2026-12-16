@@ -2539,6 +2539,16 @@ const WsGetHtmlLibraryHistoryRpc = Rpc.make(ORCHESTRATION_V2_WS_METHODS.getHtmlL
   error: htmlLibraryReviewRpcError,
 });
 
+const WsSubscribeHtmlLibraryHistoryRpc = Rpc.make(
+  ORCHESTRATION_V2_WS_METHODS.subscribeHtmlLibraryHistory,
+  {
+    payload: HtmlLibraryVersionRef,
+    success: Schema.Null,
+    error: htmlLibraryReviewRpcError,
+    stream: true,
+  },
+);
+
 const WsSubscribeHtmlLibraryReviewRpc = Rpc.make(
   ORCHESTRATION_V2_WS_METHODS.subscribeHtmlLibraryReview,
   {
@@ -3226,6 +3236,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsOrchestrationV2ListHtmlLibraryRpc,
   WsOrchestrationV2SaveHtmlLibraryVersionRpc,
   WsGetHtmlLibraryHistoryRpc,
+  WsSubscribeHtmlLibraryHistoryRpc,
   WsSubscribeHtmlLibraryReviewRpc,
   WsUpdateHtmlLibraryReviewRpc,
   WsOrchestrationV2ListLibraryFilesRpc,
