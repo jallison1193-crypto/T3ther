@@ -12,6 +12,7 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 
 import * as ServerConfig from "../config.ts";
+import { resolveAttachmentPathById } from "../attachmentStore.ts";
 import { storeEditedHtmlPage } from "../htmlRender/HtmlRender.ts";
 import * as HtmlLibrary from "./HtmlLibrary.ts";
 
@@ -61,28 +62,41 @@ const make = Effect.gen(function* () {
             .entries[0];
     if (home === undefined) return yield* notFound();
 
-    const reference = yield* storeEditedHtmlPage({
-      attachmentsDir: config.attachmentsDir,
-      threadId: home.threadId,
-      artifactId,
-      title: base.title,
-      height: base.height,
-      html: input.html,
-    }).pipe(
-      Effect.provideService(FileSystem.FileSystem, fileSystem),
-      Effect.mapError((error) =>
-        error._tag === "HtmlRenderStoreError"
-          ? failed(error)
-          : new OrchestrationV2SaveHtmlLibraryVersionError({ detail: error.message }),
-      ),
-    );
     const itemId = TurnItemId.make(
       `html-edit:${yield* random.uuidV4().pipe(Effect.mapError(failed))}`,
     );
     const updatedAt = DateTime.formatIso(yield* DateTime.now);
-    yield* library
-      .addUserVersion({ threadId: home.threadId, itemId, updatedAt, reference })
-      .pipe(Effect.mapError(failed));
+    yield* Effect.gen(function* () {
+      const reference = yield* storeEditedHtmlPage({
+        attachmentsDir: config.attachmentsDir,
+        threadId: home.threadId,
+        artifactId,
+        title: base.title,
+        height: base.height,
+        html: input.html,
+      }).pipe(
+        Effect.provideService(FileSystem.FileSystem, fileSystem),
+        Effect.mapError((error) =>
+          error._tag === "HtmlRenderStoreError"
+            ? failed(error)
+            : new OrchestrationV2SaveHtmlLibraryVersionError({ detail: error.message }),
+        ),
+      );
+      yield* library.addUserVersion({ threadId: home.threadId, itemId, updatedAt, reference }).pipe(
+        Effect.onError(() => {
+          const path = resolveAttachmentPathById({
+            attachmentsDir: config.attachmentsDir,
+            attachmentId: reference.attachmentId,
+          });
+          return path === null
+            ? Effect.void
+            : fileSystem.remove(path, { force: true }).pipe(Effect.ignore);
+        }),
+        Effect.mapError((error) =>
+          error._tag === "HtmlLibraryEntryNotFoundError" ? notFound() : failed(error),
+        ),
+      );
+    }).pipe(Effect.uninterruptible);
     const entry = yield* library
       .findVersion({ threadId: home.threadId, itemId })
       .pipe(Effect.mapError(failed));

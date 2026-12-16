@@ -1,8 +1,16 @@
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import {
+  type HtmlLibraryCommentAuthor,
   type HtmlLibraryEntryOverride,
+  type HtmlLibraryReview,
+  HtmlLibraryReviewError,
+  type HtmlLibraryReviewUpdate,
+  type HtmlLibraryVersionRef,
   type OrchestrationV2ListHtmlLibraryInput,
   type OrchestrationV2ListHtmlLibraryResult,
   ProjectId,
+  ProviderInstanceId,
+  RunId,
   type ServerSettingsError,
   type SidebarModeFilter,
   StoredThreadTags,
@@ -18,20 +26,28 @@ import {
 import type { HtmlRenderReference } from "@t3tools/shared/htmlRender";
 import { htmlRenderFromToolItem } from "@t3tools/shared/toolOutput";
 import * as Context from "effect/Context";
+import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as PubSub from "effect/PubSub";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 import * as SqlClient from "effect/sql/SqlClient";
 import type { SqlError } from "effect/sql/SqlError";
+import * as Stream from "effect/Stream";
 
 import {
   parseThreadSegmentFromAttachmentId,
   toSafeThreadAttachmentSegment,
 } from "../attachmentStore.ts";
 import * as ServerSettings from "../serverSettings.ts";
+import {
+  createHtmlLibraryCommentsTable,
+  listHtmlLibraryComments,
+  writeHtmlLibraryComment,
+} from "./htmlLibraryComments.ts";
 import { createHtmlLibraryUserVersionsTable } from "./htmlLibraryUserVersions.ts";
 
 const CANDIDATE_LIMIT = 100;
@@ -39,7 +55,6 @@ const DEFAULT_PAGE_SIZE = 25;
 const DEFAULT_READ_LIMIT = 20;
 const MAX_READ_BATCHES = 10;
 const PINNED_LOOKUP_BATCH_SIZE = 500;
-const LATEST_CANDIDATE_LIMIT = 500;
 
 export class HtmlLibraryEntryNotFoundError extends Schema.TaggedError<HtmlLibraryEntryNotFoundError>()(
   "HtmlLibraryEntryNotFoundError",
@@ -82,6 +97,8 @@ interface Candidate {
   readonly tags: string | null;
   readonly payload: string | null;
   readonly userVersion: number;
+  readonly runId: string | null;
+  readonly providerInstanceId: string | null;
 }
 
 type LibraryEntry = OrchestrationV2ListHtmlLibraryResult["entries"][number];
@@ -137,6 +154,10 @@ function toLibraryEntry(
     projectTitle: row.projectTitle,
     mode: threadMode,
     ...(row.userVersion === 1 ? { editedByUser: true } : {}),
+    ...(row.runId === null ? {} : { runId: RunId.make(row.runId) }),
+    ...(row.providerInstanceId === null
+      ? {}
+      : { providerInstanceId: ProviderInstanceId.make(row.providerInstanceId) }),
   };
 }
 
@@ -151,13 +172,26 @@ export class HtmlLibrary extends Context.Service<
       readonly threadId: ThreadId;
       readonly itemId: TurnItemId;
     }) => Effect.Effect<LibraryEntry | undefined, SqlError | ServerSettingsError>;
+    readonly history: (
+      version: HtmlLibraryVersionRef,
+    ) => Effect.Effect<OrchestrationV2ListHtmlLibraryResult, HtmlLibraryReviewError>;
+    readonly readReview: (
+      version: HtmlLibraryVersionRef,
+    ) => Effect.Effect<HtmlLibraryReview, HtmlLibraryReviewError>;
+    readonly subscribeReview: (
+      version: HtmlLibraryVersionRef,
+    ) => Stream.Stream<HtmlLibraryReview, HtmlLibraryReviewError>;
+    readonly updateReview: (
+      input: HtmlLibraryReviewUpdate,
+      author: HtmlLibraryCommentAuthor,
+    ) => Effect.Effect<HtmlLibraryReview, HtmlLibraryReviewError>;
     /** Records an already stored page as a version the user saved. */
     readonly addUserVersion: (input: {
       readonly threadId: ThreadId;
       readonly itemId: TurnItemId;
       readonly updatedAt: string;
       readonly reference: HtmlRenderReference;
-    }) => Effect.Effect<void, SqlError>;
+    }) => Effect.Effect<void, SqlError | HtmlLibraryEntryNotFoundError>;
     /** The project an artifact belongs to, or undefined when no version of it survives. */
     readonly originProject: (
       artifactId: string,
@@ -187,8 +221,10 @@ export class HtmlLibrary extends Context.Service<
 
 const make = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
+  const random = yield* SecureRandom.SecureRandom;
   const serverSettings = yield* ServerSettings.ServerSettingsService;
   const updateSemaphore = yield* Semaphore.make(1);
+  const reviewChanges = yield* PubSub.unbounded<HtmlLibraryVersionRef>();
   // Fork-only index: a numbered migration would collide with upstream's next migration id.
   yield* sql`
     CREATE INDEX IF NOT EXISTS orchestration_v2_projection_turn_items_html_library_idx
@@ -196,6 +232,7 @@ const make = Effect.gen(function* () {
     WHERE type = 'dynamic_tool' AND status = 'completed' AND inline_work_output = 1
   `;
   yield* createHtmlLibraryUserVersionsTable(sql);
+  yield* createHtmlLibraryCommentsTable(sql);
 
   const selectCandidates = (projectIds: ReadonlyArray<ProjectId> | undefined) => sql`
     SELECT
@@ -206,7 +243,7 @@ const make = Effect.gen(function* () {
         AND project.project_id IS NOT NULL AND run.status IS NOT 'rolled_back'
         ${projectIds === undefined ? sql`` : sql`AND project.project_id IN ${sql.in(projectIds)}`}
         THEN item.payload_json END AS payload,
-      0 AS userVersion
+      0 AS userVersion, item.run_id AS runId, run.provider_instance_id AS providerInstanceId
     FROM orchestration_v2_projection_turn_items AS item
     LEFT JOIN orchestration_v2_projection_threads AS thread ON thread.thread_id = item.thread_id
     LEFT JOIN projection_projects AS project ON project.project_id = thread.project_id
@@ -223,7 +260,7 @@ const make = Effect.gen(function* () {
         AND project.project_id IS NOT NULL
         ${projectIds === undefined ? sql`` : sql`AND project.project_id IN ${sql.in(projectIds)}`}
         THEN item.payload_json END AS payload,
-      1 AS userVersion
+      1 AS userVersion, NULL AS runId, NULL AS providerInstanceId
     FROM html_library_user_versions AS item
     LEFT JOIN orchestration_v2_projection_threads AS thread ON thread.thread_id = item.thread_id
     LEFT JOIN projection_projects AS project ON project.project_id = thread.project_id
@@ -262,13 +299,11 @@ const make = Effect.gen(function* () {
       WHERE item.type = 'dynamic_tool' AND item.status = 'completed' AND item.inline_work_output = 1
         AND instr(item.payload_json, ${artifactId}) > 0
       ORDER BY item.updated_at DESC, item.turn_item_id DESC
-      LIMIT ${LATEST_CANDIDATE_LIMIT}
     `.pipe(NodeSqliteClient.readOnly);
     const saved = yield* sql<Candidate>`
       ${selectUserCandidates(undefined)}
       WHERE instr(item.payload_json, ${artifactId}) > 0
       ORDER BY item.updated_at DESC, item.turn_item_id DESC
-      LIMIT ${LATEST_CANDIDATE_LIMIT}
     `.pipe(NodeSqliteClient.readOnly);
     const seen = new Set<string>();
     const versions = [...rows, ...saved].toSorted(newestFirst).flatMap((row) => {
@@ -506,6 +541,94 @@ const make = Effect.gen(function* () {
       : (toLibraryEntry(row, "all", new Set(), htmlLibraryEntries) ?? undefined);
   });
 
+  const reviewUnavailable = (cause: unknown) =>
+    new HtmlLibraryReviewError({ reason: "unavailable", cause });
+  const requireVersion = Effect.fn("HtmlLibrary.requireVersion")(function* (
+    version: HtmlLibraryVersionRef,
+  ) {
+    const entry = yield* findVersion(version).pipe(Effect.mapError(reviewUnavailable));
+    if (entry === undefined)
+      return yield* new HtmlLibraryReviewError({ reason: "version-not-found" });
+    return entry;
+  });
+
+  const history = Effect.fn("HtmlLibrary.history")(function* (version: HtmlLibraryVersionRef) {
+    const entry = yield* requireVersion(version);
+    const { htmlLibraryEntries } = yield* serverSettings.getSettings.pipe(
+      Effect.mapError(reviewUnavailable),
+    );
+    const versions = yield* selectArtifactVersions(
+      entry.artifactId ?? entry.attachmentId,
+      htmlLibraryEntries,
+    ).pipe(Effect.mapError(reviewUnavailable));
+    return {
+      entries: versions.some(
+        (candidate) => candidate.threadId === entry.threadId && candidate.itemId === entry.itemId,
+      )
+        ? versions
+        : [entry],
+      nextCursor: null,
+    };
+  });
+
+  const loadComments = (version: HtmlLibraryVersionRef) =>
+    listHtmlLibraryComments(sql, version).pipe(
+      Effect.map((comments) => ({ version, comments })),
+      Effect.mapError(reviewUnavailable),
+    );
+
+  const readReview = Effect.fn("HtmlLibrary.readReview")(
+    function* (version: HtmlLibraryVersionRef) {
+      yield* requireVersion(version);
+      return yield* loadComments(version);
+    },
+    (effect) =>
+      NodeSqliteClient.readOnly(sql.withTransaction(effect)).pipe(
+        Effect.catchTags({ SqlError: (cause) => Effect.fail(reviewUnavailable(cause)) }),
+      ),
+  );
+
+  const subscribeReview = (version: HtmlLibraryVersionRef) =>
+    Stream.unwrap(
+      Effect.gen(function* () {
+        const subscription = yield* PubSub.subscribe(reviewChanges);
+        const initial = yield* readReview(version);
+        return Stream.concat(
+          Stream.make(initial),
+          Stream.fromSubscription(subscription).pipe(
+            Stream.filter(
+              (changed) =>
+                changed.threadId === version.threadId && changed.itemId === version.itemId,
+            ),
+            Stream.mapEffect(() => readReview(version)),
+          ),
+        );
+      }),
+    );
+
+  const updateReview = Effect.fn("HtmlLibrary.updateReview")(function* (
+    input: HtmlLibraryReviewUpdate,
+    author: HtmlLibraryCommentAuthor,
+  ) {
+    const review = yield* sql
+      .withTransaction(
+        Effect.gen(function* () {
+          yield* requireVersion(input.version);
+          yield* writeHtmlLibraryComment(sql, input, author).pipe(
+            Effect.provideService(SecureRandom.SecureRandom, random),
+          );
+          return yield* loadComments(input.version);
+        }),
+      )
+      .pipe(
+        Effect.mapError((cause) =>
+          cause._tag === "HtmlLibraryReviewError" ? cause : reviewUnavailable(cause),
+        ),
+      );
+    yield* PubSub.publish(reviewChanges, input.version);
+    return review;
+  }, Effect.uninterruptible);
+
   const addUserVersion = Effect.fn("HtmlLibrary.addUserVersion")(function* (input: {
     readonly threadId: ThreadId;
     readonly itemId: TurnItemId;
@@ -516,15 +639,25 @@ const make = Effect.gen(function* () {
       toolName: "html_render",
       output: { htmlRender: input.reference },
     });
-    yield* sql`
+    const inserted = yield* sql`
       INSERT INTO html_library_user_versions (turn_item_id, thread_id, updated_at, payload_json)
-      VALUES (${input.itemId}, ${input.threadId}, ${input.updatedAt}, ${payload})
+      SELECT ${input.itemId}, ${input.threadId}, ${input.updatedAt}, ${payload}
+      FROM orchestration_v2_projection_threads AS thread
+      JOIN projection_projects AS project ON project.project_id = thread.project_id
+      WHERE thread.thread_id = ${input.threadId} AND thread.deleted_at IS NULL
+        AND project.deleted_at IS NULL
+      RETURNING turn_item_id
     `;
+    if (inserted.length === 0) return yield* new HtmlLibraryEntryNotFoundError(input);
   });
 
   return HtmlLibrary.of({
     list,
     findVersion,
+    history,
+    readReview,
+    subscribeReview,
+    updateReview,
     addUserVersion,
     originProject,
     read,
@@ -532,4 +665,4 @@ const make = Effect.gen(function* () {
   });
 });
 
-export const layer = Layer.effect(HtmlLibrary, make);
+export const layer = Layer.effect(HtmlLibrary, make).pipe(Layer.provide(NodeCrypto.layer));

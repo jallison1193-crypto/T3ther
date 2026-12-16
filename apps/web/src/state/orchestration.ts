@@ -3,6 +3,7 @@ import { createOrchestrationEnvironmentAtoms } from "@t3tools/client-runtime/sta
 import {
   createEnvironmentRpcCommand,
   createEnvironmentRpcQueryAtomFamily,
+  createEnvironmentRpcSubscriptionAtomFamily,
 } from "@t3tools/client-runtime/state/runtime";
 
 import { connectionAtomRuntime } from "../connection/runtime";
@@ -15,6 +16,24 @@ export const orchestrationEnvironment = createOrchestrationEnvironmentAtoms(conn
 export const saveHtmlLibraryVersion = createEnvironmentRpcCommand(connectionAtomRuntime, {
   label: "environment-data:orchestration:html-library-save-version",
   tag: ORCHESTRATION_V2_WS_METHODS.saveHtmlLibraryVersion,
+});
+
+export const htmlLibraryHistory = createEnvironmentRpcQueryAtomFamily(connectionAtomRuntime, {
+  label: "environment-data:orchestration:html-library-history",
+  tag: ORCHESTRATION_V2_WS_METHODS.getHtmlLibraryHistory,
+  staleTimeMs: 0,
+  idleTtlMs: 0,
+});
+
+export const htmlLibraryReview = createEnvironmentRpcSubscriptionAtomFamily(connectionAtomRuntime, {
+  label: "environment-data:orchestration:html-library-review",
+  tag: ORCHESTRATION_V2_WS_METHODS.subscribeHtmlLibraryReview,
+  idleTtlMs: 0,
+});
+
+export const updateHtmlLibraryReview = createEnvironmentRpcCommand(connectionAtomRuntime, {
+  label: "environment-data:orchestration:html-library-update-review",
+  tag: ORCHESTRATION_V2_WS_METHODS.updateHtmlLibraryReview,
 });
 
 export const threadTitlesRead = createEnvironmentRpcCommand(connectionAtomRuntime, {

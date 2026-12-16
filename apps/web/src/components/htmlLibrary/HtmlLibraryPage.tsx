@@ -56,6 +56,7 @@ import { readPreparedConnection, useEnvironmentsWithScope } from "~/state/sessio
 import { useAtomCommand } from "~/state/use-atom-command";
 import { useAtomQueryRunner } from "~/state/use-atom-query-runner";
 import { HtmlRenderDialog } from "../chat/HtmlRenderDialog";
+import { HtmlPageReview } from "./HtmlPageReview";
 import { downloadHtmlPage, readHtmlPage } from "../media/mediaContent";
 import { ProjectViewHeader } from "../projectHome/ProjectViewHeader";
 import { RelativeTime } from "../RelativeTime";
@@ -160,7 +161,7 @@ const libraryPageResource = (entry: HtmlLibraryEntry) => ({
 });
 
 function LibraryPreview({
-  entry,
+  entry: initialEntry,
   close,
   onAskForChanges,
   onSaved,
@@ -173,43 +174,77 @@ function LibraryPreview({
   readonly notice?: ReactNode;
 }) {
   const gt = useGT();
+  const [reviewOpen, setReviewOpen] = useState(false);
+  const [viewedVersion, setViewedVersion] = useState<HtmlLibraryEntry | null>(null);
+  const entry = viewedVersion ?? initialEntry;
   const connected = useConnectedEnvironmentIds().includes(entry.environmentId);
   const asset = useLongLivedAssetUrl(
     connected ? entry.environmentId : null,
     libraryPageResource(entry),
   );
   const maySave = useAtomValue(saveHtmlLibraryVersion.permissionAtom(entry.environmentId));
-  // The page's source while it is being edited.
-  const [source, setSource] = useState<string | null>(null);
+  const [editing, setEditing] = useState<{
+    readonly entry: HtmlLibraryEntry;
+    readonly source: string;
+  } | null>(null);
   const edit = (src: string) =>
     void readHtmlPage(src).then(
-      (html) => setSource(stripHtmlRenderBootstrap(html)),
+      (html) => setEditing({ entry, source: stripHtmlRenderBootstrap(html) }),
       (cause: unknown) => {
         console.error(cause);
         toastManager.add({ type: "error", title: gt`Could not open the page for editing.` });
       },
     );
   // Ahead of the asset state: losing the connection must not unmount unsaved edits.
-  if (source !== null) {
+  if (editing !== null) {
     return (
       <HtmlPageEditor
-        entry={entry}
-        source={source}
-        onCancel={() => setSource(null)}
+        entry={editing.entry}
+        source={editing.source}
+        onCancel={() => setEditing(null)}
         onSaved={onSaved}
       />
     );
   }
-  if (asset._tag === "Success") {
+  if (asset._tag === "Success" || reviewOpen) {
+    const src = asset._tag === "Success" ? asset.url : undefined;
     return (
       <HtmlRenderDialog
-        src={asset.url}
+        src={src}
         htmlRender={entry}
         threadRef={scopeThreadRef(entry.environmentId, entry.threadId)}
         onClose={close}
         onAskForChanges={() => onAskForChanges(entry)}
-        onEdit={maySave ? () => edit(asset.url) : undefined}
-        notice={notice}
+        onEdit={maySave && src ? () => edit(src) : undefined}
+        notice={viewedVersion === null ? notice : null}
+        toolbarAction={
+          <Button
+            size="sm"
+            variant="overlay"
+            aria-expanded={reviewOpen}
+            onClick={() => setReviewOpen((open) => !open)}
+          >
+            <T>Review</T>
+          </Button>
+        }
+        panel={
+          reviewOpen ? (
+            <HtmlPageReview
+              initialEntry={initialEntry}
+              entry={entry}
+              onOpenVersion={setViewedVersion}
+            />
+          ) : null
+        }
+        placeholder={
+          <p role="status" className="text-sm text-muted-foreground">
+            {connected && asset._tag !== "Failure" ? (
+              <T>Loading preview…</T>
+            ) : (
+              <T>Page unavailable</T>
+            )}
+          </p>
+        }
       />
     );
   }

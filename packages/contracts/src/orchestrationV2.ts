@@ -4319,6 +4319,9 @@ export const ORCHESTRATION_V2_WS_METHODS = {
   searchThreads: "orchestration.searchThreads",
   listHtmlLibrary: "orchestration.listHtmlLibrary",
   saveHtmlLibraryVersion: "orchestration.saveHtmlLibraryVersion",
+  getHtmlLibraryHistory: "orchestration.getHtmlLibraryHistory",
+  subscribeHtmlLibraryReview: "orchestration.subscribeHtmlLibraryReview",
+  updateHtmlLibraryReview: "orchestration.updateHtmlLibraryReview",
   listLibraryFiles: "orchestration.listLibraryFiles",
   searchThread: "orchestration.searchThread",
   searchThreadStream: "orchestration.searchThreadStream",
@@ -4947,6 +4950,8 @@ export const HtmlLibraryEntry = Schema.Struct({
   pinnedAt: Schema.optionalKey(IsoDateTime),
   // A version the user saved from the Library, not one an agent published.
   editedByUser: Schema.optionalKey(Schema.Boolean),
+  providerInstanceId: Schema.optionalKey(ProviderInstanceId),
+  runId: Schema.optionalKey(RunId),
 });
 
 export const OrchestrationV2ListHtmlLibraryResult = Schema.Struct({

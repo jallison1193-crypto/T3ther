@@ -10,6 +10,7 @@ import { DownloadIcon, MinusIcon, PencilIcon, PlusIcon, XIcon } from "lucide-rea
 import { useRef, useState, type ReactNode } from "react";
 
 import { observeResize } from "~/lib/observeResize";
+import { cn } from "~/lib/utils";
 
 import { HtmlRenderDocument } from "../files/BrowserDocumentFrame";
 import { downloadHtmlPage } from "../media/mediaContent";
@@ -18,16 +19,20 @@ import { Dialog, DialogPopup, DialogTitle } from "../ui/dialog";
 import { toastManager } from "../ui/toast";
 
 export function HtmlRenderDialog(props: {
-  readonly src: string;
+  readonly src?: string | undefined;
   readonly htmlRender: HtmlRenderReference;
   readonly threadRef?: ScopedThreadRef | undefined;
   readonly onClose: () => void;
   readonly onAskForChanges?: (() => void) | undefined;
   readonly onEdit?: (() => void) | undefined;
   readonly notice?: ReactNode;
+  readonly toolbarAction?: ReactNode;
+  readonly panel?: ReactNode;
+  readonly placeholder?: ReactNode;
 }) {
   const gt = useGT();
   const { title } = props.htmlRender;
+  const { src } = props;
   const [zoom, setZoom] = useState(1);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const [width, setWidth] = useState(HTML_RENDER_COLUMN_WIDTH);
@@ -43,11 +48,13 @@ export function HtmlRenderDialog(props: {
   // Zoom divides the page's layout width, so the page reflows to fill the card
   // at every level, and the frame is as tall as the page so only the card scrolls.
   const height = htmlRenderFrameHeight(props.htmlRender, width / zoom, contentHeight);
-  const download = () =>
-    void downloadHtmlPage(props.src, htmlRenderFileName(title)).catch((cause: unknown) => {
+  const download = () => {
+    if (!src) return;
+    void downloadHtmlPage(src, htmlRenderFileName(title)).catch((cause: unknown) => {
       console.error(cause);
       toastManager.add({ type: "error", title: gt`Could not download the page.` });
     });
+  };
   return (
     <Dialog open onOpenChange={(open) => !open && props.onClose()}>
       <DialogPopup
@@ -70,18 +77,36 @@ export function HtmlRenderDialog(props: {
           >
             <XIcon />
           </Button>
-          <div className="max-h-[min(86vh,calc(100vh-160px))] overflow-y-auto overscroll-contain rounded-lg bg-background p-4 shadow-2xl ring-1 ring-border/70">
-            <div ref={measureBox}>
-              <div style={{ zoom, height }}>
-                <HtmlRenderDocument
-                  src={props.src}
-                  title={title}
-                  threadRef={props.threadRef}
-                  className="block size-full"
-                  onContentHeight={setContentHeight}
-                />
+          <div
+            className={cn(
+              "max-h-[min(86vh,calc(100dvh-160px))] overflow-hidden rounded-lg bg-background shadow-2xl ring-1 ring-border/70",
+              props.panel &&
+                "grid h-[min(86vh,calc(100dvh-160px))] grid-rows-[minmax(0,2fr)_minmax(0,3fr)] lg:grid-cols-[minmax(0,1fr)_21rem] lg:grid-rows-1",
+            )}
+          >
+            <div className="max-h-[min(86vh,calc(100dvh-160px))] min-w-0 overflow-y-auto overscroll-contain p-4">
+              <div ref={measureBox}>
+                {src ? (
+                  <div style={{ zoom, height }}>
+                    <HtmlRenderDocument
+                      key={src}
+                      src={src}
+                      title={title}
+                      threadRef={props.threadRef}
+                      className="block size-full"
+                      onContentHeight={setContentHeight}
+                    />
+                  </div>
+                ) : (
+                  props.placeholder
+                )}
               </div>
             </div>
+            {props.panel ? (
+              <div className="min-w-0 overflow-y-auto overscroll-contain border-t lg:border-s lg:border-t-0">
+                {props.panel}
+              </div>
+            ) : null}
           </div>
           {props.notice ? (
             <div
@@ -98,7 +123,7 @@ export function HtmlRenderDialog(props: {
                 aria-label={gt`Zoom out`}
                 size="icon-sm"
                 variant="overlay"
-                disabled={zoom === 0.5}
+                disabled={!src || zoom === 0.5}
                 onClick={() => setZoom((value) => value - 0.25)}
               >
                 <MinusIcon />
@@ -107,6 +132,7 @@ export function HtmlRenderDialog(props: {
                 aria-label={gt`Reset zoom`}
                 size="sm"
                 variant="overlay"
+                disabled={!src}
                 onClick={() => setZoom(1)}
               >
                 {Math.round(zoom * 100)}%
@@ -115,12 +141,12 @@ export function HtmlRenderDialog(props: {
                 aria-label={gt`Zoom in`}
                 size="icon-sm"
                 variant="overlay"
-                disabled={zoom === 2}
+                disabled={!src || zoom === 2}
                 onClick={() => setZoom((value) => value + 0.25)}
               >
                 <PlusIcon />
               </Button>
-              <Button size="sm" variant="overlay" onClick={download}>
+              <Button size="sm" variant="overlay" disabled={!src} onClick={download}>
                 <DownloadIcon />
                 <T>Download HTML</T>
               </Button>
@@ -135,6 +161,7 @@ export function HtmlRenderDialog(props: {
                   <T>Ask for changes</T>
                 </Button>
               ) : null}
+              {props.toolbarAction}
             </div>
           </div>
         </div>

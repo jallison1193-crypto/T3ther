@@ -147,6 +147,36 @@ const makeHarness = Effect.fn("LibraryToolkitTest.makeHarness")(function* () {
 });
 
 describe("library MCP toolkit handlers", () => {
+  it.effect("lets agents review a version and limits read-only clients to reading", () =>
+    Effect.gen(function* () {
+      const { call } = yield* makeHarness();
+      const version = { threadId: THREAD_A, itemId: ITEM_1 };
+      const added = yield* call("t3_library_update", {
+        ...version,
+        action: "addComment",
+        body: "Check the heading.",
+      });
+      expect(added).toMatchObject({
+        review: {
+          version,
+          comments: [{ body: "Check the heading.", author: { kind: "agent", threadId: THREAD_A } }],
+        },
+      });
+      const readOnly = clientScope("read-only");
+      expect(yield* call("t3_library_read", { version }, readOnly)).toMatchObject({
+        pages: [expect.objectContaining(version)],
+        review: { version, comments: [{ body: "Check the heading." }] },
+      });
+      expect(
+        yield* call(
+          "t3_library_update",
+          { ...version, action: "addComment", body: "Should be refused" },
+          readOnly,
+        ),
+      ).toMatchObject({ code: "capability_denied" });
+    }).pipe(Effect.scoped),
+  );
+
   it.effect(
     "reads with project, pinned, and limit filters; pins, unpins, renames, and resets",
     () =>
