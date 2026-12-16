@@ -117,6 +117,7 @@ function DialogPopup({
   variant = "default",
   aboveMedia = false,
   mediaControlsPlacement = "outside",
+  fullscreenOnMobile = false,
   ...props
 }: DialogPrimitive.Popup.Props & {
   showCloseButton?: boolean;
@@ -125,6 +126,7 @@ function DialogPopup({
   variant?: "default" | "media";
   aboveMedia?: boolean;
   mediaControlsPlacement?: "inside" | "outside";
+  fullscreenOnMobile?: boolean;
 }) {
   const gt = useGT();
   const { popupRef, initialFocus } = useDialogActionInitialFocus();
@@ -137,6 +139,8 @@ function DialogPopup({
           "row-start-2 text-popover-foreground",
           variant === "default" && "max-h-full max-w-lg",
           bottomStickOnMobile && DIALOG_MOBILE_SHEET_CLASS,
+          fullscreenOnMobile &&
+            "sidebar-mobile:h-[calc(var(--app-height)+env(safe-area-inset-top))] sidebar-mobile:max-h-none sidebar-mobile:w-full sidebar-mobile:max-w-none sidebar-mobile:overflow-hidden sidebar-mobile:rounded-none sidebar-mobile:border-0",
           className,
         )}
         data-slot="dialog-popup"
@@ -173,6 +177,8 @@ function DialogPopup({
           variant === "media" &&
             mediaControlsPlacement === "inside" &&
             "pt-[min(calc(var(--media-dialog-titlebar-height,0px)+1.5rem),50dvh)]",
+          fullscreenOnMobile &&
+            "sidebar-mobile:top-[var(--visual-viewport-top,0px)] sidebar-mobile:flex sidebar-mobile:items-start sidebar-mobile:p-0",
         )}
         style={
           variant === "media"
