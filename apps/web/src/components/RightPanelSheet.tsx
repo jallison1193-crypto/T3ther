@@ -37,7 +37,7 @@ export function RightPanelSheet(props: {
         </SheetHeader>
         <div
           data-right-panel-sheet=""
-          className="flex h-full min-h-0 min-w-0 flex-1 flex-col bg-background pt-safe pb-safe pr-safe max-sm:pl-safe"
+          className="flex h-full min-h-0 min-w-0 flex-1 flex-col bg-background pt-safe pb-safe pr-safe max-sm:pl-safe [--app-safe-bottom:0px]"
         >
           <div className="flex shrink-0 items-center border-b border-border/60 px-2 py-0.5 sm:hidden">
             <Button variant="ghost" size="sm-touch" onClick={props.onClose}>
