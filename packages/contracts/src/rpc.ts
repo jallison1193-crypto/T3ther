@@ -5,6 +5,11 @@ import {
   OrchestrationV2SearchThreadsInput,
   OrchestrationV2SearchThreadsResult,
 } from "./orchestrationV2.ts";
+import {
+  OrchestrationV2SaveHtmlLibraryVersionError,
+  OrchestrationV2SaveHtmlLibraryVersionInput,
+  OrchestrationV2SaveHtmlLibraryVersionResult,
+} from "./htmlLibraryEdit.ts";
 import { OrchestrationDispatchCommandError } from "./orchestrationDispatch.ts";
 import { AgentToolsList, AgentToolsListError, AgentToolsListInput } from "./agentTools.ts";
 import {
@@ -2505,6 +2510,18 @@ const WsOrchestrationV2ListHtmlLibraryRpc = Rpc.make(ORCHESTRATION_V2_WS_METHODS
   error: Schema.Union([OrchestrationV2ListHtmlLibraryError, EnvironmentAuthorizationError]),
 });
 
+const WsOrchestrationV2SaveHtmlLibraryVersionRpc = Rpc.make(
+  ORCHESTRATION_V2_WS_METHODS.saveHtmlLibraryVersion,
+  {
+    payload: OrchestrationV2SaveHtmlLibraryVersionInput,
+    success: OrchestrationV2SaveHtmlLibraryVersionResult,
+    error: Schema.Union([
+      OrchestrationV2SaveHtmlLibraryVersionError,
+      EnvironmentAuthorizationError,
+    ]),
+  },
+);
+
 const WsOrchestrationV2ListLibraryFilesRpc = Rpc.make(
   ORCHESTRATION_V2_WS_METHODS.listLibraryFiles,
   {
@@ -3174,6 +3191,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsOrchestrationV2GetFullThreadDiffRpc,
   WsOrchestrationV2SearchThreadsRpc,
   WsOrchestrationV2ListHtmlLibraryRpc,
+  WsOrchestrationV2SaveHtmlLibraryVersionRpc,
   WsOrchestrationV2ListLibraryFilesRpc,
   WsOrchestrationV2SearchThreadRpc,
   WsOrchestrationV2SearchThreadStreamRpc,

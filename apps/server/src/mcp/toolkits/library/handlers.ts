@@ -22,6 +22,7 @@ const toLibraryPage = (entry: LibraryEntry) => ({
   pinned: entry.pinned,
   ...(entry.pinnedAt === undefined ? {} : { pinnedAt: entry.pinnedAt }),
   updatedAt: entry.updatedAt,
+  ...(entry.editedByUser === undefined ? {} : { editedByUser: entry.editedByUser }),
 });
 
 export const layer = McpToolAccess.toLayer(LibraryToolkit, {

@@ -113,6 +113,7 @@ import {
   JAVASCRIPT_TRIM_WHITESPACE,
 } from "./deferredCommandMessage.ts";
 import { readableSearchText } from "./messageSearchIndex.ts";
+import { htmlLibraryUserVersionAttachmentIds } from "./htmlLibraryUserVersions.ts";
 import {
   isFoldableWorkItem,
   isThreadHistoryHumanUserMessage,
@@ -7353,6 +7354,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
             )),
             ...guestFiles.map((row) => row.id),
             ...released.flat(),
+            ...(yield* htmlLibraryUserVersionAttachmentIds(sql, threadId)),
           ]),
         ];
       },

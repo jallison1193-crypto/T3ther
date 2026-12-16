@@ -1,6 +1,6 @@
 import type { EnvironmentId, OrchestrationV2ListHtmlLibraryInput } from "@t3tools/contracts";
 import { Link, useLocation, useNavigate } from "@tanstack/react-router";
-import { T } from "gt-react";
+import { T, useGT } from "gt-react";
 import { FileTextIcon, LibraryIcon, PinIcon } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 
@@ -50,7 +50,10 @@ function LibraryDrawerRow({
   readonly isActive: boolean;
   readonly onSelect: (entry: HtmlLibraryEntry) => void;
 }) {
-  const subtitle = libraryDrawerRowSubtitle(entry);
+  const gt = useGT();
+  const subtitle = libraryDrawerRowSubtitle(
+    entry.editedByUser ? { ...entry, threadTitle: gt`Edited by you` } : entry,
+  );
   return (
     <SidebarMenuItem>
       <SidebarMenuButton
