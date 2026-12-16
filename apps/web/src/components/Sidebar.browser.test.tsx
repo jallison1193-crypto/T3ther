@@ -320,6 +320,39 @@ function threadShell(projectId: ProjectId, index: number): EnvironmentThreadShel
   });
 }
 
+it("shows the limited status on the thread row until the run recovers", async () => {
+  const parent = project("limits");
+  const thread = threadShell(parent.id, 1);
+  vi.mocked(useProjects).mockReturnValue([parent]);
+  vi.mocked(useThreadRouteTarget).mockReturnValue(null);
+  vi.mocked(useQuietThreadShells).mockReturnValue([
+    {
+      ...thread,
+      runtime: {
+        status: "failed",
+        activeRunId: null,
+        providerInstanceId: thread.modelSelection.instanceId,
+        providerName: "codex",
+        lastError: "Usage limit reached",
+        lastErrorClass: "usage_limit",
+        updatedAt: thread.updatedAt,
+      },
+    },
+  ]);
+  const renderSidebar = () => (
+    <SidebarProvider>
+      <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+    </SidebarProvider>
+  );
+  await using screen = await render(renderSidebar());
+  const row = screen.getByRole("button", { name: /Thread 1/ });
+  await expect.element(row.getByText("Limited", { exact: true })).toBeVisible();
+
+  vi.mocked(useQuietThreadShells).mockReturnValue([thread]);
+  await screen.rerender(renderSidebar());
+  await expect.element(row.getByText("Limited", { exact: true })).not.toBeInTheDocument();
+});
+
 it("shows 30 recent threads from a long history and reveals the next 30 in place", async () => {
   const parent = project("recents");
   const threads = Array.from({ length: 100 }, (_, index) => {
