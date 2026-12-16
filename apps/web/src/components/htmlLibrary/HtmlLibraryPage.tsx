@@ -1,3 +1,4 @@
+import { useAtomValue } from "@effect/atom-react";
 import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import {
@@ -18,10 +19,11 @@ import {
   type OrchestrationV2ListHtmlLibraryInput,
   type OrchestrationV2ListLibraryFilesInput,
 } from "@t3tools/contracts";
-import { htmlRenderFileName } from "@t3tools/shared/htmlRender";
+import { htmlRenderFileName, stripHtmlRenderBootstrap } from "@t3tools/shared/htmlRender";
 import { msg, T, useGT, useMessages, Var } from "gt-react";
 import {
   ArrowUpRightIcon,
+  DownloadIcon,
   EllipsisIcon,
   FileTextIcon,
   FilterXIcon,
@@ -35,6 +37,7 @@ import {
 } from "lucide-react";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 
+import { resolveAssetUrl } from "~/assets/assetUrls";
 import { useLongLivedAssetUrl } from "~/assets/longLivedAssetUrls";
 import { useComposerDraftStore } from "~/composerDraftStore";
 import { connectionAtomRuntime } from "~/connection/runtime";
@@ -44,16 +47,20 @@ import { writeTextToClipboard } from "~/hooks/useCopyToClipboard";
 import { useStableCallback } from "~/hooks/useStableCallback";
 import { dispatchSnapShotComposerFocus } from "~/lib/desktopSnapShot";
 import { useRightPanelStore } from "~/rightPanelStore";
+import { assetEnvironment } from "~/state/assets";
 import { useProjects, useQuietThreadShells } from "~/state/entities";
 import { useConnectedEnvironmentIds, useEnvironments } from "~/state/environments";
+import { saveHtmlLibraryVersion } from "~/state/orchestration";
 import { serverEnvironment } from "~/state/server";
-import { useEnvironmentsWithScope } from "~/state/session";
+import { readPreparedConnection, useEnvironmentsWithScope } from "~/state/session";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { useAtomQueryRunner } from "~/state/use-atom-query-runner";
 import { HtmlRenderDialog } from "../chat/HtmlRenderDialog";
+import { downloadHtmlPage, readHtmlPage } from "../media/mediaContent";
 import { ProjectViewHeader } from "../projectHome/ProjectViewHeader";
 import { RelativeTime } from "../RelativeTime";
 import { useSettingsProjectGroups } from "../settings/useSettingsProjectGroups";
+import { HtmlPageEditor } from "./HtmlPageEditor";
 import { Button } from "../ui/button";
 import {
   Dialog,
@@ -144,25 +151,55 @@ const listLibraryFiles = createEnvironmentRpcQueryAtomFamily(connectionAtomRunti
   idleTtlMs: 0,
 });
 
+const libraryPageResource = (entry: HtmlLibraryEntry) => ({
+  _tag: "attachment" as const,
+  attachmentId: entry.attachmentId,
+  fileName: htmlRenderFileName(entry.title),
+  mimeType: "text/html",
+  disposition: "inline" as const,
+});
+
 function LibraryPreview({
   entry,
   close,
   onAskForChanges,
+  onSaved,
   notice,
 }: {
   readonly entry: HtmlLibraryEntry;
   readonly close: () => void;
   readonly onAskForChanges: (entry: HtmlLibraryEntry) => void;
+  readonly onSaved: (entry: HtmlLibraryEntry) => void;
   readonly notice?: ReactNode;
 }) {
+  const gt = useGT();
   const connected = useConnectedEnvironmentIds().includes(entry.environmentId);
-  const asset = useLongLivedAssetUrl(connected ? entry.environmentId : null, {
-    _tag: "attachment",
-    attachmentId: entry.attachmentId,
-    fileName: htmlRenderFileName(entry.title),
-    mimeType: "text/html",
-    disposition: "inline",
-  });
+  const asset = useLongLivedAssetUrl(
+    connected ? entry.environmentId : null,
+    libraryPageResource(entry),
+  );
+  const maySave = useAtomValue(saveHtmlLibraryVersion.permissionAtom(entry.environmentId));
+  // The page's source while it is being edited.
+  const [source, setSource] = useState<string | null>(null);
+  const edit = (src: string) =>
+    void readHtmlPage(src).then(
+      (html) => setSource(stripHtmlRenderBootstrap(html)),
+      (cause: unknown) => {
+        console.error(cause);
+        toastManager.add({ type: "error", title: gt`Could not open the page for editing.` });
+      },
+    );
+  // Ahead of the asset state: losing the connection must not unmount unsaved edits.
+  if (source !== null) {
+    return (
+      <HtmlPageEditor
+        entry={entry}
+        source={source}
+        onCancel={() => setSource(null)}
+        onSaved={onSaved}
+      />
+    );
+  }
   if (asset._tag === "Success") {
     return (
       <HtmlRenderDialog
@@ -171,6 +208,7 @@ function LibraryPreview({
         threadRef={scopeThreadRef(entry.environmentId, entry.threadId)}
         onClose={close}
         onAskForChanges={() => onAskForChanges(entry)}
+        onEdit={maySave ? () => edit(asset.url) : undefined}
         notice={notice}
       />
     );
@@ -435,6 +473,7 @@ function LibraryEntryRow({
   onRename,
   onAskForChanges,
   onCopyLink,
+  onDownload,
 }: {
   readonly entry: HtmlLibraryEntry;
   readonly label: string | undefined;
@@ -445,12 +484,14 @@ function LibraryEntryRow({
   readonly onRename: (entry: HtmlLibraryEntry) => void;
   readonly onAskForChanges: (entry: HtmlLibraryEntry) => void;
   readonly onCopyLink: (entry: HtmlLibraryEntry, kind: "version" | "latest") => void;
+  readonly onDownload: (entry: HtmlLibraryEntry) => void;
 }) {
   const gt = useGT();
+  const author = entry.editedByUser ? gt`Edited by you` : entry.threadTitle;
   return (
     <LibraryRow
       title={entry.title}
-      source={[entry.projectTitle, entry.threadTitle, label].filter(Boolean).join(" · ")}
+      source={[entry.projectTitle, author, label].filter(Boolean).join(" · ")}
       updatedAt={entry.updatedAt}
       onSelect={() => onSelect(entry)}
       entry={entry}
@@ -486,6 +527,10 @@ function LibraryEntryRow({
             <MenuItem onClick={() => onCopyLink(entry, "latest")}>
               <LinkIcon />
               <T>Copy link to latest</T>
+            </MenuItem>
+            <MenuItem onClick={() => onDownload(entry)}>
+              <DownloadIcon />
+              <T>Download HTML</T>
             </MenuItem>
             <MenuItem onClick={() => onAskForChanges(entry)}>
               <MessageSquareIcon />
@@ -525,6 +570,10 @@ function LibraryResults({
   const editable = useEnvironmentsWithScope(environments, AuthSettingsWriteScope);
   const read = useAtomQueryRunner(listHtmlLibrary, { reportFailure: false, reportDefect: false });
   const updateSettings = useAtomCommand(serverEnvironment.updateSettings, { reportFailure: false });
+  const createAssetUrl = useAtomQueryRunner(assetEnvironment.createUrl, {
+    reportFailure: false,
+    refresh: true,
+  });
   const [initialPages] = useState(() => startLibrary(sources));
   const [pages, setPages] = useState(initialPages);
   const [pinnedEntries, setPinnedEntries] = useState<readonly HtmlLibraryEntry[]>([]);
@@ -747,6 +796,34 @@ function LibraryResults({
     },
   );
 
+  const handleDownload = useStableCallback(async (entry: HtmlLibraryEntry) => {
+    const downloaded = await settlePromise(async () => {
+      const connection = readPreparedConnection(entry.environmentId);
+      const result = await createAssetUrl({
+        environmentId: entry.environmentId,
+        input: { resource: libraryPageResource(entry) },
+      });
+      const url =
+        connection !== null && result._tag === "Success"
+          ? resolveAssetUrl(connection.httpBaseUrl, result.value.relativeUrl)
+          : null;
+      if (url === null) return false;
+      await downloadHtmlPage(url, htmlRenderFileName(entry.title));
+      return true;
+    });
+    if (downloaded._tag === "Failure" || !downloaded.value) {
+      toastManager.add({ type: "error", title: gt`Could not download the page.` });
+    }
+  });
+
+  const handleSaved = useStableCallback((entry: HtmlLibraryEntry) => {
+    setSelected(entry);
+    setDirect(null);
+    // A link names what was open before the save; the new version takes its place.
+    if (openKey !== null || artifactKey !== null) onClearOpen();
+    void refresh();
+  });
+
   const handleAskForChanges = useStableCallback((entry: HtmlLibraryEntry) => {
     setSelected(null);
     const threadRef = scopeThreadRef(entry.environmentId, entry.threadId);
@@ -907,6 +984,7 @@ function LibraryResults({
                 }}
                 onAskForChanges={handleAskForChanges}
                 onCopyLink={(target, kind) => void handleCopyLink(target, kind)}
+                onDownload={(target) => void handleDownload(target)}
               />
             ))}
           </ul>
@@ -938,6 +1016,7 @@ function LibraryResults({
                 }}
                 onAskForChanges={handleAskForChanges}
                 onCopyLink={(target, kind) => void handleCopyLink(target, kind)}
+                onDownload={(target) => void handleDownload(target)}
               />
             ))}
           </ul>
@@ -976,6 +1055,7 @@ function LibraryResults({
           entry={activeSelected}
           close={closeSelected}
           onAskForChanges={handleAskForChanges}
+          onSaved={handleSaved}
           notice={
             newerEntry === null ? null : (
               <>

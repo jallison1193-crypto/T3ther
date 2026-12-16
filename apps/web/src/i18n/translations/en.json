@@ -897,6 +897,7 @@
   "0a85b907cb9dc873": "Done",
   "0a8819ea096ec814": ["Searched ", ["query"], " in ", ["target"]],
   "0a88f7770070aeed": ["Terminal ", ["number"]],
+  "0a8a78b364125fd4": ["Preview of ", ["title"]],
   "0a8e9faa011e7f80": ["Reset ", ["title"], " to default"],
   "0a923bdf389555ac": "The environment credential does not grant the required access.",
   "0a9329ecdd07ae0d": "Saving...",
@@ -4061,6 +4062,7 @@
   "2f712bd044f73b7d": "Checking environments…",
   "2f7255bb3a8f19cc": "Microphone access is required for voice input.",
   "2f74dfe54d8347e3": "Full access skips approvals, but an ask rule in the agent's own settings matches this action, so it still asks. Remove or narrow that rule to stop these prompts.",
+  "2f78759dc795693f": "Could not open the page for editing.",
   "2f7b5572591cd41e": "Clear cache",
   "2f7cc468e7ae06d8": ["Changed ", ["fileName"]],
   "2f83677044ff3a39": ["Queued for ", ["pool"]],
@@ -4508,6 +4510,7 @@
   "346ee1f3b271675a": "ask before thread pinned section",
   "346fc193fe81816f": "companion window above other windows pin float",
   "3476687eaa175b32": "Nightly",
+  "347b9c1cabcd6fb3": "Could not download the page.",
   "347c1830c64f4364": [
     [
       "status",
@@ -5259,6 +5262,7 @@
   "3b5b767e7f5cb670": "Duration",
   "3b5beae9541e613b": "device hub simulator emulator ios android install start version",
   "3b5d8e9f36218fc6": "Idle minutes must be smaller than session minutes.",
+  "3b602bad7811fc26": "Edited by you",
   "3b60fb128c3c1e17": "Install relay client?",
   "3b6694c08c9f2258": ["Opens over SSH. Needs your key on ", ["environment"]],
   "3b6b67cac10b6869": [
@@ -6045,6 +6049,7 @@
   "4279c86ca606c933": "Failed to copy webhook URL",
   "427ae6ae4b00ea39": ["Value of header ", ["name"]],
   "427e93936e9b1b90": ["Use ", ["shortcut"], " from another app."],
+  "4288988216390ff4": "The new version could not be saved.",
   "4289aa2fe13992f5": "Language",
   "42939dde597c8912": "Fold device",
   "42a45d7d7b15a0df": [
@@ -9304,6 +9309,7 @@
     " from default ref?"
   ],
   "65b917d2bf3013e0": "Play Whoosh",
+  "65b96cc6987b62d0": "Discard your edits?",
   "65bbf3b7249632b8": "not started",
   "65bd4de1da736b95": "Click “Add environment” to pair another environment.",
   "65be55ab7a5695a0": "Labs",
@@ -10452,6 +10458,7 @@
   "7091b38857ecfc7b": "For dark mode",
   "7093490e3e3d7f13": "Most accurate",
   "70a1cf200c5e035f": "Not authenticated",
+  "70aa9e00b945bad4": "Page HTML",
   "70adb681adb3ebd4": [
     [
       "count",
@@ -15725,6 +15732,7 @@
   "a8f05727e4d69325": "Copied trace ID",
   "a8f1086a51ee475d": "Remove variable",
   "a8f30f631e2b010e": "Waiting to sync with its environment",
+  "a8f8e228d31dad99": "Download HTML",
   "a8fad08ceff4e04f": "Disabled tasks stay saved but do not run.",
   "a901983e4e48c1a4": ["Source control action '", ["action"], "' failed during execution."],
   "a907c8bc300025c5": "Red",
@@ -18754,6 +18762,7 @@
   "c920939b5c6dd8af": "Run both backends",
   "c92235c56e643800": [["provider"], " provider status"],
   "c92657bb7f2293ff": "Needs approval",
+  "c92a0417fbaf2fcf": "Your changes have not been saved.",
   "c92c71007261fb79": "Review submitted",
   "c92ee2b4eb62994b": ["This app downloaded nothing, not ", ["version"], " or newer."],
   "c935146ed628e321": "This preview exceeds the size limit. Changes shown are incomplete.",
@@ -23675,6 +23684,7 @@
   "fe36b9c792852ca1": "Where new threads start. Projects and their t3.json can override it.",
   "fe37795066feca8e": "No workflow runs yet",
   "fe3b3460786d3529": "Subagent of",
+  "fe3d53196b80c71b": "Save as new version",
   "fe4b289ff5686116": "Loading checkpoint diff...",
   "fe4d961437e66da1": "State",
   "fe4e834cd36123fe": "No mobile clients",

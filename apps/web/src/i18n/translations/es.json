@@ -891,6 +891,7 @@
   "0a85b907cb9dc873": "Terminado",
   "0a8819ea096ec814": ["Buscó ", ["query"], " en ", ["target"]],
   "0a88f7770070aeed": ["Terminal ", ["number"]],
+  "0a8a78b364125fd4": ["Vista previa de ", ["title"]],
   "0a8e9faa011e7f80": ["Restablecer ", ["title"], " al valor predeterminado"],
   "0a923bdf389555ac": "La credencial del entorno no concede el acceso necesario.",
   "0a9329ecdd07ae0d": "Guardando...",
@@ -4100,6 +4101,7 @@
   "2f712bd044f73b7d": "Comprobando entornos…",
   "2f7255bb3a8f19cc": "La entrada de voz necesita acceso al micrófono.",
   "2f74dfe54d8347e3": "El acceso completo omite las aprobaciones, pero una regla de preguntar en los ajustes del propio agente coincide con esta acción, así que sigue preguntando. Quita o restringe esa regla para dejar de ver estas solicitudes.",
+  "2f78759dc795693f": "No se pudo abrir la página para editarla.",
   "2f7b5572591cd41e": "Borrar caché",
   "2f7cc468e7ae06d8": ["Se cambió ", ["fileName"]],
   "2f83677044ff3a39": ["En cola para ", ["pool"]],
@@ -4546,6 +4548,7 @@
   "346ee1f3b271675a": "preguntar antes hilo sección fijados",
   "346fc193fe81816f": "ventana complementaria encima de otras ventanas fijar flotar",
   "3476687eaa175b32": "Nightly",
+  "347b9c1cabcd6fb3": "No se pudo descargar la página.",
   "347c1830c64f4364": [
     [
       "status",
@@ -5308,6 +5311,7 @@
   "3b5b767e7f5cb670": "Duración",
   "3b5beae9541e613b": "hub de dispositivos simulador emulador ios android instalar iniciar versión",
   "3b5d8e9f36218fc6": "Los minutos de inactividad deben ser menos que los minutos de sesión.",
+  "3b602bad7811fc26": "Editada por ti",
   "3b60fb128c3c1e17": "¿Instalar el cliente del relay?",
   "3b6694c08c9f2258": ["Se abre por SSH. Necesita tu clave en ", ["environment"]],
   "3b6b67cac10b6869": [
@@ -6114,6 +6118,7 @@
   "4279c86ca606c933": "No se pudo copiar la URL del webhook",
   "427ae6ae4b00ea39": ["Valor del encabezado ", ["name"]],
   "427e93936e9b1b90": ["Usa ", ["shortcut"], " desde otra app."],
+  "4288988216390ff4": "No se pudo guardar la nueva versión.",
   "4289aa2fe13992f5": "Idioma",
   "42939dde597c8912": "Plegar dispositivo",
   "42a45d7d7b15a0df": [
@@ -9414,6 +9419,7 @@
     " desde la ref predeterminada?"
   ],
   "65b917d2bf3013e0": "Reproducir Whoosh",
+  "65b96cc6987b62d0": "¿Descartar tus cambios?",
   "65bbf3b7249632b8": "sin empezar",
   "65bd4de1da736b95": "Haz clic en «Añadir entorno» para emparejar otro entorno.",
   "65be55ab7a5695a0": "Experimentos",
@@ -10585,6 +10591,7 @@
   "7091b38857ecfc7b": "Para el modo oscuro",
   "7093490e3e3d7f13": "Más preciso",
   "70a1cf200c5e035f": "No autenticado",
+  "70aa9e00b945bad4": "HTML de la página",
   "70adb681adb3ebd4": [
     [
       "count",
@@ -15911,6 +15918,7 @@
   "a8f05727e4d69325": "ID de traza copiado",
   "a8f1086a51ee475d": "Quitar variable",
   "a8f30f631e2b010e": "Esperando para sincronizar con su entorno",
+  "a8f8e228d31dad99": "Descargar HTML",
   "a8fad08ceff4e04f": "Las tareas desactivadas siguen guardadas, pero no se ejecutan.",
   "a901983e4e48c1a4": [
     "La acción de control de versiones '",
@@ -19002,6 +19010,7 @@
   "c920939b5c6dd8af": "Ejecutar ambos backends",
   "c92235c56e643800": ["Estado del proveedor ", ["provider"]],
   "c92657bb7f2293ff": "Necesita aprobación",
+  "c92a0417fbaf2fcf": "Tus cambios no se han guardado.",
   "c92c71007261fb79": "Revisión enviada",
   "c92ee2b4eb62994b": ["Esta app no descargó nada, ni ", ["version"], " ni una más reciente."],
   "c935146ed628e321": "Esta vista previa supera el límite de tamaño. Los cambios mostrados están incompletos.",
@@ -23966,6 +23975,7 @@
   "fe36b9c792852ca1": "Dónde empiezan los nuevos hilos. Los proyectos y su t3.json pueden anularlo.",
   "fe37795066feca8e": "Aún no hay ejecuciones de flujos de trabajo",
   "fe3b3460786d3529": "Subagente de",
+  "fe3d53196b80c71b": "Guardar como nueva versión",
   "fe4b289ff5686116": "Cargando el diff del punto de control...",
   "fe4d961437e66da1": "Estado",
   "fe4e834cd36123fe": "No hay clientes móviles",

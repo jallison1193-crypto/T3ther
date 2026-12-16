@@ -83,7 +83,20 @@ export async function readMediaBlob(src: string): Promise<Blob> {
 }
 
 export async function downloadMedia(src: string, name: string): Promise<void> {
-  const url = URL.createObjectURL(await readMediaBlob(src));
+  saveBlob(await readMediaBlob(src), name);
+}
+
+/** A published page's file, which `downloadMedia` refuses because it is HTML. */
+export async function downloadHtmlPage(src: string, name: string): Promise<void> {
+  saveBlob(await fetchMediaBlob(src), name);
+}
+
+export async function readHtmlPage(src: string): Promise<string> {
+  return (await fetchMediaBlob(src)).text();
+}
+
+function saveBlob(blob: Blob, name: string) {
+  const url = URL.createObjectURL(blob);
   try {
     const anchor = document.createElement("a");
     anchor.href = url;

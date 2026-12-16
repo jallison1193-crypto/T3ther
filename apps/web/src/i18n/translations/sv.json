@@ -888,6 +888,7 @@
   "0a85b907cb9dc873": "Klar",
   "0a8819ea096ec814": ["Sökte efter ", ["query"], " i ", ["target"]],
   "0a88f7770070aeed": ["Terminal ", ["number"]],
+  "0a8a78b364125fd4": ["Förhandsvisning av ", ["title"]],
   "0a8e9faa011e7f80": ["Återställ ", ["title"], " till standard"],
   "0a923bdf389555ac": "Miljöns autentiseringsuppgift ger inte den åtkomst som krävs.",
   "0a9329ecdd07ae0d": "Sparar...",
@@ -4080,6 +4081,7 @@
   "2f712bd044f73b7d": "Kontrollerar miljöer…",
   "2f7255bb3a8f19cc": "Mikrofonåtkomst krävs för röstinmatning.",
   "2f74dfe54d8347e3": "Full åtkomst hoppar över godkännanden, men en fråga-regel i agentens egna inställningar matchar den här åtgärden, så den frågar ändå. Ta bort eller begränsa regeln för att slippa de här frågorna.",
+  "2f78759dc795693f": "Det gick inte att öppna sidan för redigering.",
   "2f7b5572591cd41e": "Rensa cache",
   "2f7cc468e7ae06d8": ["Ändrade ", ["fileName"]],
   "2f83677044ff3a39": ["Köar för ", ["pool"]],
@@ -4527,6 +4529,7 @@
   "346ee1f3b271675a": "fråga före tråd fästa avsnitt",
   "346fc193fe81816f": "följefönster ovanför andra fönster fäst flyta",
   "3476687eaa175b32": "Nightly",
+  "347b9c1cabcd6fb3": "Det gick inte att ladda ned sidan.",
   "347c1830c64f4364": [
     [
       "status",
@@ -5271,6 +5274,7 @@
   "3b5b767e7f5cb670": "Varaktighet",
   "3b5beae9541e613b": "enhetshubb simulator emulator ios android installera starta version",
   "3b5d8e9f36218fc6": "Antalet inaktiva minuter måste vara mindre än sessionsminuterna.",
+  "3b602bad7811fc26": "Redigerad av dig",
   "3b60fb128c3c1e17": "Installera reläklienten?",
   "3b6694c08c9f2258": ["Öppnas via SSH. Kräver din nyckel på ", ["environment"]],
   "3b6b67cac10b6869": [
@@ -6062,6 +6066,7 @@
   "4279c86ca606c933": "Kunde inte kopiera webhook-URL:en",
   "427ae6ae4b00ea39": ["Värde för rubriken ", ["name"]],
   "427e93936e9b1b90": ["Använd ", ["shortcut"], " från en annan app."],
+  "4288988216390ff4": "Det gick inte att spara den nya versionen.",
   "4289aa2fe13992f5": "Språk",
   "42939dde597c8912": "Vik enheten",
   "42a45d7d7b15a0df": [
@@ -9345,6 +9350,7 @@
     " från standardref?"
   ],
   "65b917d2bf3013e0": "Spela Whoosh",
+  "65b96cc6987b62d0": "Kasta dina ändringar?",
   "65bbf3b7249632b8": "inte startad",
   "65bd4de1da736b95": "Klicka på ”Lägg till miljö” för att parkoppla en annan miljö.",
   "65be55ab7a5695a0": "Labs",
@@ -10504,6 +10510,7 @@
   "7091b38857ecfc7b": "För mörkt läge",
   "7093490e3e3d7f13": "Mest exakt",
   "70a1cf200c5e035f": "Inte autentiserad",
+  "70aa9e00b945bad4": "Sidans HTML",
   "70adb681adb3ebd4": [
     [
       "count",
@@ -15806,6 +15813,7 @@
   "a8f05727e4d69325": "Spårnings-id kopierat",
   "a8f1086a51ee475d": "Ta bort variabel",
   "a8f30f631e2b010e": "Väntar på synkronisering med sin miljö",
+  "a8f8e228d31dad99": "Ladda ned HTML",
   "a8fad08ceff4e04f": "Inaktiverade uppgifter sparas men körs inte.",
   "a901983e4e48c1a4": [
     "Versionshanteringsåtgärden ”",
@@ -18859,6 +18867,7 @@
   "c920939b5c6dd8af": "Kör båda backendarna",
   "c92235c56e643800": ["Status för leverantören ", ["provider"]],
   "c92657bb7f2293ff": "Behöver godkännande",
+  "c92a0417fbaf2fcf": "Dina ändringar har inte sparats.",
   "c92c71007261fb79": "Granskningen skickades",
   "c92ee2b4eb62994b": ["Appen laddade inte ned något, varken ", ["version"], " eller nyare."],
   "c935146ed628e321": "Den här förhandsvisningen överskrider storleksgränsen. Ändringarna som visas är ofullständiga.",
@@ -23811,6 +23820,7 @@
   "fe36b9c792852ca1": "Var nya trådar startar. Projekt och deras t3.json kan åsidosätta det.",
   "fe37795066feca8e": "Inga arbetsflödeskörningar än",
   "fe3b3460786d3529": "Subagent till",
+  "fe3d53196b80c71b": "Spara som ny version",
   "fe4b289ff5686116": "Läser in diff för kontrollpunkten...",
   "fe4d961437e66da1": "Status",
   "fe4e834cd36123fe": "Inga mobilklienter",

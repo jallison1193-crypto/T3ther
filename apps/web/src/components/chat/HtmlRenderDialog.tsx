@@ -1,18 +1,21 @@
 import type { ScopedThreadRef } from "@t3tools/contracts";
 import {
   HTML_RENDER_COLUMN_WIDTH,
+  htmlRenderFileName,
   htmlRenderFrameHeight,
   type HtmlRenderReference,
 } from "@t3tools/shared/htmlRender";
 import { T, useGT } from "gt-react";
-import { MinusIcon, PlusIcon, XIcon } from "lucide-react";
+import { DownloadIcon, MinusIcon, PencilIcon, PlusIcon, XIcon } from "lucide-react";
 import { useRef, useState, type ReactNode } from "react";
 
 import { observeResize } from "~/lib/observeResize";
 
 import { HtmlRenderDocument } from "../files/BrowserDocumentFrame";
+import { downloadHtmlPage } from "../media/mediaContent";
 import { Button } from "../ui/button";
 import { Dialog, DialogPopup, DialogTitle } from "../ui/dialog";
+import { toastManager } from "../ui/toast";
 
 export function HtmlRenderDialog(props: {
   readonly src: string;
@@ -20,6 +23,7 @@ export function HtmlRenderDialog(props: {
   readonly threadRef?: ScopedThreadRef | undefined;
   readonly onClose: () => void;
   readonly onAskForChanges?: (() => void) | undefined;
+  readonly onEdit?: (() => void) | undefined;
   readonly notice?: ReactNode;
 }) {
   const gt = useGT();
@@ -39,6 +43,11 @@ export function HtmlRenderDialog(props: {
   // Zoom divides the page's layout width, so the page reflows to fill the card
   // at every level, and the frame is as tall as the page so only the card scrolls.
   const height = htmlRenderFrameHeight(props.htmlRender, width / zoom, contentHeight);
+  const download = () =>
+    void downloadHtmlPage(props.src, htmlRenderFileName(title)).catch((cause: unknown) => {
+      console.error(cause);
+      toastManager.add({ type: "error", title: gt`Could not download the page.` });
+    });
   return (
     <Dialog open onOpenChange={(open) => !open && props.onClose()}>
       <DialogPopup
@@ -83,9 +92,9 @@ export function HtmlRenderDialog(props: {
               {props.notice}
             </div>
           ) : null}
-          <div className="mt-2 flex min-w-0 items-center justify-center gap-3 text-xs text-white/80">
-            <span className="truncate">{title}</span>
-            <div className="flex shrink-0 items-center gap-1">
+          <div className="mt-2 flex min-w-0 flex-wrap items-center justify-center gap-x-3 gap-y-1 text-xs text-white/80">
+            <span className="min-w-0 truncate">{title}</span>
+            <div className="flex flex-wrap items-center justify-center gap-1">
               <Button
                 aria-label={gt`Zoom out`}
                 size="icon-sm"
@@ -112,6 +121,16 @@ export function HtmlRenderDialog(props: {
               >
                 <PlusIcon />
               </Button>
+              <Button size="sm" variant="overlay" onClick={download}>
+                <DownloadIcon />
+                <T>Download HTML</T>
+              </Button>
+              {props.onEdit ? (
+                <Button size="sm" variant="overlay" onClick={props.onEdit}>
+                  <PencilIcon />
+                  <T>Edit</T>
+                </Button>
+              ) : null}
               {props.onAskForChanges ? (
                 <Button size="sm" variant="overlay" onClick={props.onAskForChanges}>
                   <T>Ask for changes</T>

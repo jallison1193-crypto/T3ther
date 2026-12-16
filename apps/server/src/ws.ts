@@ -227,6 +227,7 @@ import { dedupeSnapshotBodies } from "@t3tools/shared/orchestrationV2DedupedBodi
 import * as ProjectStore from "./orchestration-v2/ProjectStore.ts";
 import * as ThreadSearch from "./orchestration-v2/ThreadSearch.ts";
 import * as HtmlLibrary from "./orchestration-v2/HtmlLibrary.ts";
+import * as HtmlLibraryEdits from "./orchestration-v2/HtmlLibraryEdits.ts";
 import * as LibraryFiles from "./orchestration-v2/LibraryFiles.ts";
 import * as CompletionWakeService from "./orchestration-v2/CompletionWakeService.ts";
 import * as OrchestrationEventStore from "./persistence/OrchestrationEventStore.ts";
@@ -2112,6 +2113,7 @@ export const layerWsRpc = (
       const eventLoopMonitor = yield* EventLoopMonitor.EventLoopMonitor;
       const threadSearch = yield* ThreadSearch.ThreadSearch;
       const htmlLibrary = yield* HtmlLibrary.HtmlLibrary;
+      const htmlLibraryEdits = yield* HtmlLibraryEdits.HtmlLibraryEdits;
       const libraryFiles = yield* LibraryFiles.LibraryFiles;
       const completionWake = yield* CompletionWakeService.CompletionWakeService;
 
@@ -2871,6 +2873,8 @@ export const layerWsRpc = (
           htmlLibrary
             .list(input)
             .pipe(Effect.mapError((cause) => new OrchestrationV2ListHtmlLibraryError({ cause }))),
+        [ORCHESTRATION_V2_WS_METHODS.saveHtmlLibraryVersion]: (input) =>
+          htmlLibraryEdits.save(input),
         [ORCHESTRATION_V2_WS_METHODS.listLibraryFiles]: (input) =>
           libraryFiles
             .list(input)
@@ -4961,7 +4965,11 @@ export const layerWsRpc = (
         yield* OtherWsRpcGroup.toHandlers(otherHandlers),
       );
     }),
-  ).pipe(Layer.provide(HtmlLibrary.layer), Layer.provide(LibraryFiles.layer));
+  ).pipe(
+    Layer.provide(HtmlLibraryEdits.layer),
+    Layer.provide(HtmlLibrary.layer),
+    Layer.provide(LibraryFiles.layer),
+  );
 
 // Default socket-level Defect frames end every pending client request.
 export const WS_RPC_SERVER_OPTIONS = {

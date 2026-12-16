@@ -891,6 +891,7 @@
   "0a85b907cb9dc873": "Concluído",
   "0a8819ea096ec814": ["Pesquisou ", ["query"], " em ", ["target"]],
   "0a88f7770070aeed": ["Terminal ", ["number"]],
+  "0a8a78b364125fd4": ["Prévia de ", ["title"]],
   "0a8e9faa011e7f80": ["Redefinir ", ["title"], " para o padrão"],
   "0a923bdf389555ac": "A credencial do ambiente não concede o acesso necessário.",
   "0a9329ecdd07ae0d": "Salvando...",
@@ -4096,6 +4097,7 @@
   "2f712bd044f73b7d": "Verificando ambientes…",
   "2f7255bb3a8f19cc": "É necessário acesso ao microfone para a entrada de voz.",
   "2f74dfe54d8347e3": "O acesso total ignora as aprovações, mas uma regra de pergunta nas configurações do próprio agente corresponde a esta ação, então ele ainda pergunta. Remova ou restrinja essa regra para parar esses pedidos.",
+  "2f78759dc795693f": "Não foi possível abrir a página para edição.",
   "2f7b5572591cd41e": "Limpar cache",
   "2f7cc468e7ae06d8": [["fileName"], " alterado"],
   "2f83677044ff3a39": ["Na fila de ", ["pool"]],
@@ -4541,6 +4543,7 @@
   "346ee1f3b271675a": "perguntar antes thread seção de fixadas",
   "346fc193fe81816f": "janela complementar acima de outras janelas fixar flutuar",
   "3476687eaa175b32": "Nightly",
+  "347b9c1cabcd6fb3": "Não foi possível baixar a página.",
   "347c1830c64f4364": [
     [
       "status",
@@ -5299,6 +5302,7 @@
   "3b5b767e7f5cb670": "Duração",
   "3b5beae9541e613b": "dispositivo hub simulador emulador ios android instalar iniciar versão",
   "3b5d8e9f36218fc6": "Os minutos de inatividade devem ser menores que os minutos de sessão.",
+  "3b602bad7811fc26": "Editada por você",
   "3b60fb128c3c1e17": "Instalar o cliente do relay?",
   "3b6694c08c9f2258": ["Abre via SSH. Precisa da sua chave em ", ["environment"]],
   "3b6b67cac10b6869": [
@@ -6094,6 +6098,7 @@
   "4279c86ca606c933": "Falha ao copiar a URL do webhook",
   "427ae6ae4b00ea39": ["Valor do cabeçalho ", ["name"]],
   "427e93936e9b1b90": ["Use ", ["shortcut"], " a partir de outro app."],
+  "4288988216390ff4": "Não foi possível salvar a nova versão.",
   "4289aa2fe13992f5": "Idioma",
   "42939dde597c8912": "Dobrar o dispositivo",
   "42a45d7d7b15a0df": [
@@ -9392,6 +9397,7 @@
     " a partir da ref padrão?"
   ],
   "65b917d2bf3013e0": "Reproduzir Whoosh",
+  "65b96cc6987b62d0": "Descartar suas edições?",
   "65bbf3b7249632b8": "não iniciada",
   "65bd4de1da736b95": "Clique em “Adicionar ambiente” para parear outro ambiente.",
   "65be55ab7a5695a0": "Labs",
@@ -10569,6 +10575,7 @@
   "7091b38857ecfc7b": "Para o modo escuro",
   "7093490e3e3d7f13": "Mais precisos",
   "70a1cf200c5e035f": "Não autenticado",
+  "70aa9e00b945bad4": "HTML da página",
   "70adb681adb3ebd4": [
     [
       "count",
@@ -15913,6 +15920,7 @@
   "a8f05727e4d69325": "ID do trace copiado",
   "a8f1086a51ee475d": "Remover variável",
   "a8f30f631e2b010e": "Aguardando sincronização com o ambiente",
+  "a8f8e228d31dad99": "Baixar HTML",
   "a8fad08ceff4e04f": "Tarefas desativadas continuam salvas, mas não são executadas.",
   "a901983e4e48c1a4": [
     "A ação de controle de versão '",
@@ -18995,6 +19003,7 @@
   "c920939b5c6dd8af": "Executar os dois backends",
   "c92235c56e643800": ["Status do provedor ", ["provider"]],
   "c92657bb7f2293ff": "Precisa de aprovação",
+  "c92a0417fbaf2fcf": "Suas alterações não foram salvas.",
   "c92c71007261fb79": "Revisão enviada",
   "c92ee2b4eb62994b": ["Este app não baixou nada, nem ", ["version"], " nem mais recente."],
   "c935146ed628e321": "Esta pré-visualização excede o limite de tamanho. As alterações mostradas estão incompletas.",
@@ -23977,6 +23986,7 @@
   "fe36b9c792852ca1": "Onde as novas threads começam. Os projetos e o t3.json deles podem substituir isso.",
   "fe37795066feca8e": "Nenhuma execução de workflow ainda",
   "fe3b3460786d3529": "Subagente de",
+  "fe3d53196b80c71b": "Salvar como nova versão",
   "fe4b289ff5686116": "Carregando o diff do checkpoint...",
   "fe4d961437e66da1": "Estado",
   "fe4e834cd36123fe": "Nenhum cliente móvel",

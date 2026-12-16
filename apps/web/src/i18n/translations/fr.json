@@ -903,6 +903,7 @@
   "0a85b907cb9dc873": "Terminé",
   "0a8819ea096ec814": ["Recherche de ", ["query"], " dans ", ["target"]],
   "0a88f7770070aeed": ["Terminal ", ["number"]],
+  "0a8a78b364125fd4": ["Aperçu de ", ["title"]],
   "0a8e9faa011e7f80": ["Réinitialiser ", ["title"], " à la valeur par défaut"],
   "0a923bdf389555ac": "Les identifiants de l’environnement n’accordent pas l’accès requis.",
   "0a9329ecdd07ae0d": "Enregistrement...",
@@ -4115,6 +4116,7 @@
   "2f712bd044f73b7d": "Vérification des environnements…",
   "2f7255bb3a8f19cc": "L’accès au micro est nécessaire pour la saisie vocale.",
   "2f74dfe54d8347e3": "L’accès complet ignore les approbations, mais une règle « ask » dans les paramètres de l’agent correspond à cette action ; il demande donc quand même. Supprimez ou restreignez cette règle pour ne plus voir ces demandes.",
+  "2f78759dc795693f": "Impossible d’ouvrir la page pour la modifier.",
   "2f7b5572591cd41e": "Vider le cache",
   "2f7cc468e7ae06d8": [["fileName"], " modifié"],
   "2f83677044ff3a39": ["En attente de ", ["pool"]],
@@ -4560,6 +4562,7 @@
   "346ee1f3b271675a": "demander avant fil section épinglée",
   "346fc193fe81816f": "fenêtre compagnon au-dessus des autres fenêtres épingler flotter",
   "3476687eaa175b32": "Nightly",
+  "347b9c1cabcd6fb3": "Impossible de télécharger la page.",
   "347c1830c64f4364": [
     [
       "status",
@@ -5328,6 +5331,7 @@
   "3b5b767e7f5cb670": "Durée",
   "3b5beae9541e613b": "hub d’appareils simulateur émulateur ios android installer démarrer version",
   "3b5d8e9f36218fc6": "Les minutes d’inactivité doivent être inférieures aux minutes de session.",
+  "3b602bad7811fc26": "Modifiée par vous",
   "3b60fb128c3c1e17": "Installer le client relais ?",
   "3b6694c08c9f2258": ["S’ouvre via SSH. Nécessite votre clé sur ", ["environment"]],
   "3b6b67cac10b6869": [
@@ -6130,6 +6134,7 @@
   "4279c86ca606c933": "Impossible de copier l’URL du webhook",
   "427ae6ae4b00ea39": ["Valeur de l’en-tête ", ["name"]],
   "427e93936e9b1b90": ["Utilisez ", ["shortcut"], " depuis une autre app."],
+  "4288988216390ff4": "Impossible d’enregistrer la nouvelle version.",
   "4289aa2fe13992f5": "Langue",
   "42939dde597c8912": "Plier l’appareil",
   "42a45d7d7b15a0df": [
@@ -9450,6 +9455,7 @@
     " depuis la ref par défaut ?"
   ],
   "65b917d2bf3013e0": "Écouter Whoosh",
+  "65b96cc6987b62d0": "Abandonner vos modifications ?",
   "65bbf3b7249632b8": "pas commencée",
   "65bd4de1da736b95": "Cliquez sur « Ajouter un environnement » pour appairer un autre environnement.",
   "65be55ab7a5695a0": "Labs",
@@ -10626,6 +10632,7 @@
   "7091b38857ecfc7b": "Pour le mode sombre",
   "7093490e3e3d7f13": "Le plus précis",
   "70a1cf200c5e035f": "Non authentifié",
+  "70aa9e00b945bad4": "HTML de la page",
   "70adb681adb3ebd4": [
     [
       "count",
@@ -15972,6 +15979,7 @@
   "a8f05727e4d69325": "ID de trace copié",
   "a8f1086a51ee475d": "Retirer la variable",
   "a8f30f631e2b010e": "En attente de synchronisation avec son environnement",
+  "a8f8e228d31dad99": "Télécharger le HTML",
   "a8fad08ceff4e04f": "Les tâches désactivées restent enregistrées mais ne s’exécutent pas.",
   "a901983e4e48c1a4": [
     "L’action de gestion de versions « ",
@@ -19063,6 +19071,7 @@
   "c920939b5c6dd8af": "Exécuter les deux backends",
   "c92235c56e643800": ["Statut du fournisseur ", ["provider"]],
   "c92657bb7f2293ff": "Approbation requise",
+  "c92a0417fbaf2fcf": "Vos modifications n’ont pas été enregistrées.",
   "c92c71007261fb79": "Revue soumise",
   "c92ee2b4eb62994b": ["Cette app n’a rien téléchargé, ni ", ["version"], " ni plus récent."],
   "c935146ed628e321": "Cet aperçu dépasse la taille limite. Les modifications affichées sont incomplètes.",
@@ -24068,6 +24077,7 @@
   "fe36b9c792852ca1": "Où démarrent les nouveaux fils. Les projets et leur t3.json peuvent le remplacer.",
   "fe37795066feca8e": "Aucune exécution de workflow pour l’instant",
   "fe3b3460786d3529": "Sous-agent de",
+  "fe3d53196b80c71b": "Enregistrer comme nouvelle version",
   "fe4b289ff5686116": "Chargement du diff du point de contrôle...",
   "fe4d961437e66da1": "État",
   "fe4e834cd36123fe": "Aucun client mobile",

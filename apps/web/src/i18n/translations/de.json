@@ -892,6 +892,7 @@
   "0a85b907cb9dc873": "Fertig",
   "0a8819ea096ec814": [["query"], " in ", ["target"], " gesucht"],
   "0a88f7770070aeed": ["Terminal ", ["number"]],
+  "0a8a78b364125fd4": ["Vorschau von ", ["title"]],
   "0a8e9faa011e7f80": [["title"], " auf Standard zurücksetzen"],
   "0a923bdf389555ac": "Die Zugangsdaten der Umgebung gewähren nicht den erforderlichen Zugriff.",
   "0a9329ecdd07ae0d": "Wird gespeichert...",
@@ -4093,6 +4094,7 @@
   "2f712bd044f73b7d": "Umgebungen werden geprüft…",
   "2f7255bb3a8f19cc": "Für die Spracheingabe ist Mikrofonzugriff erforderlich.",
   "2f74dfe54d8347e3": "Vollzugriff überspringt Genehmigungen, aber eine Nachfrageregel in den Einstellungen des Agenten trifft auf diese Aktion zu, daher fragt er trotzdem. Entferne diese Regel oder schränke sie ein, um diese Nachfragen zu beenden.",
+  "2f78759dc795693f": "Die Seite konnte nicht zum Bearbeiten geöffnet werden.",
   "2f7b5572591cd41e": "Cache leeren",
   "2f7cc468e7ae06d8": [["fileName"], " geändert"],
   "2f83677044ff3a39": ["Wartet auf ", ["pool"]],
@@ -4544,6 +4546,7 @@
   "346ee1f3b271675a": "vorher fragen thread angeheftet bereich",
   "346fc193fe81816f": "begleitfenster vordergrund über anderen fenstern anheften schweben",
   "3476687eaa175b32": "Nightly",
+  "347b9c1cabcd6fb3": "Die Seite konnte nicht heruntergeladen werden.",
   "347c1830c64f4364": [
     [
       "status",
@@ -5300,6 +5303,7 @@
   "3b5b767e7f5cb670": "Dauer",
   "3b5beae9541e613b": "geräte-hub simulator emulator ios android installieren starten version",
   "3b5d8e9f36218fc6": "Leerlaufminuten müssen kleiner als die Sitzungsminuten sein.",
+  "3b602bad7811fc26": "Von dir bearbeitet",
   "3b60fb128c3c1e17": "Relay-Client installieren?",
   "3b6694c08c9f2258": ["Öffnet über SSH. Braucht deinen Schlüssel auf ", ["environment"]],
   "3b6b67cac10b6869": [
@@ -6127,6 +6131,7 @@
   "4279c86ca606c933": "Webhook-URL konnte nicht kopiert werden",
   "427ae6ae4b00ea39": ["Wert des Headers ", ["name"]],
   "427e93936e9b1b90": ["Verwende ", ["shortcut"], " aus einer anderen App."],
+  "4288988216390ff4": "Die neue Version konnte nicht gespeichert werden.",
   "4289aa2fe13992f5": "Sprache",
   "42939dde597c8912": "Gerät falten",
   "42a45d7d7b15a0df": [
@@ -9416,6 +9421,7 @@
     ]
   ],
   "65b917d2bf3013e0": "Whoosh abspielen",
+  "65b96cc6987b62d0": "Bearbeitungen verwerfen?",
   "65bbf3b7249632b8": "nicht gestartet",
   "65bd4de1da736b95": "Klicke auf „Umgebung hinzufügen“, um eine weitere Umgebung zu koppeln.",
   "65be55ab7a5695a0": "Labs",
@@ -10603,6 +10609,7 @@
   "7091b38857ecfc7b": "Für den dunklen Modus",
   "7093490e3e3d7f13": "Genaueste",
   "70a1cf200c5e035f": "Nicht authentifiziert",
+  "70aa9e00b945bad4": "HTML der Seite",
   "70adb681adb3ebd4": [
     [
       "count",
@@ -15934,6 +15941,7 @@
   "a8f05727e4d69325": "Trace-ID kopiert",
   "a8f1086a51ee475d": "Variable entfernen",
   "a8f30f631e2b010e": "Wartet auf die Synchronisierung mit seiner Umgebung",
+  "a8f8e228d31dad99": "HTML herunterladen",
   "a8fad08ceff4e04f": "Deaktivierte Aufgaben bleiben gespeichert, werden aber nicht ausgeführt.",
   "a901983e4e48c1a4": [
     "Die Versionskontrollaktion „",
@@ -19030,6 +19038,7 @@
   "c920939b5c6dd8af": "Beide Backends ausführen",
   "c92235c56e643800": ["Status des Anbieters ", ["provider"]],
   "c92657bb7f2293ff": "Genehmigung nötig",
+  "c92a0417fbaf2fcf": "Deine Änderungen wurden nicht gespeichert.",
   "c92c71007261fb79": "Review abgeschickt",
   "c92ee2b4eb62994b": ["Diese App hat nichts heruntergeladen, weder ", ["version"], " noch neuer."],
   "c935146ed628e321": "Diese Vorschau überschreitet das Größenlimit. Die angezeigten Änderungen sind unvollständig.",
@@ -24037,6 +24046,7 @@
   "fe36b9c792852ca1": "Wo neue Threads starten. Projekte und ihre t3.json können das überschreiben.",
   "fe37795066feca8e": "Noch keine Workflow-Ausführungen",
   "fe3b3460786d3529": "Subagent von",
+  "fe3d53196b80c71b": "Als neue Version speichern",
   "fe4b289ff5686116": "Checkpoint-Diff wird geladen...",
   "fe4d961437e66da1": "Status",
   "fe4e834cd36123fe": "Keine mobilen Clients",

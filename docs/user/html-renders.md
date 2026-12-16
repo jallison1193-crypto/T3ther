@@ -18,6 +18,10 @@ Select a page to open it full screen, or use **Open source thread** to return to
 
 Asking an agent to revise a page it already made publishes a new version of that page. Each version still appears in the library on its own. **Copy link** from a page's menu links to that exact version, and it keeps working after a revision. **Copy link to latest** always opens the newest version. When you open an older version, a note says a newer one exists, with a button to open it.
 
+**Download HTML**, in a page's menu or the full-screen preview, saves the version you are looking at as a `.html` file.
+
+To change a page yourself, open it from the library and choose **Edit**. The HTML sits beside a live preview. **Save as new version** keeps the version you started from and adds yours as the newest one, listed as **Edited by you**. The agent that made the page is not told about your edit, so a later revision from it starts from its own copy unless you tell it otherwise. Editing needs permission to operate the environment. In the desktop app, the preview may not load scripts or styles the page pulls from other websites; the saved page does.
+
 Switch to **Files** to browse files threads wrote or edited, newest first, across the same mode and project filters. Select a file to view it in its source thread's file viewer (a file outside the workspace opens the thread instead), or use **Open source thread** to jump to the conversation.
 
 ## MCP apps

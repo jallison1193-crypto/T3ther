@@ -942,6 +942,7 @@
   "0a85b907cb9dc873": "Gotowe",
   "0a8819ea096ec814": ["Przeszukano ", ["query"], " w ", ["target"]],
   "0a88f7770070aeed": ["Terminal ", ["number"]],
+  "0a8a78b364125fd4": ["Podgląd strony ", ["title"]],
   "0a8e9faa011e7f80": ["Zresetuj ", ["title"], " do domyślnego"],
   "0a923bdf389555ac": "Poświadczenie środowiska nie przyznaje wymaganego dostępu.",
   "0a9329ecdd07ae0d": "Zapisywanie...",
@@ -4293,6 +4294,7 @@
   "2f712bd044f73b7d": "Sprawdzanie środowisk…",
   "2f7255bb3a8f19cc": "Dostęp do mikrofonu jest wymagany do wprowadzania głosowego.",
   "2f74dfe54d8347e3": "Pełny dostęp pomija zatwierdzenia, ale reguła pytania we własnych ustawieniach agenta pasuje do tej akcji, więc nadal pyta. Usuń lub zawęź tę regułę, aby te monity zniknęły.",
+  "2f78759dc795693f": "Nie udało się otworzyć strony do edycji.",
   "2f7b5572591cd41e": "Wyczyść pamięć podręczną",
   "2f7cc468e7ae06d8": ["Zmieniono ", ["fileName"]],
   "2f83677044ff3a39": ["W kolejce dla ", ["pool"]],
@@ -4764,6 +4766,7 @@
   "346ee1f3b271675a": "pytaj przed wątkiem przypięta sekcja",
   "346fc193fe81816f": "okno towarzyszące nad innymi oknami przypnij pływające",
   "3476687eaa175b32": "Nightly",
+  "347b9c1cabcd6fb3": "Nie udało się pobrać strony.",
   "347c1830c64f4364": [
     [
       "status",
@@ -5573,6 +5576,7 @@
   "3b5b767e7f5cb670": "Czas trwania",
   "3b5beae9541e613b": "centrum urządzeń symulator emulator ios android instalacja start wersja",
   "3b5d8e9f36218fc6": "Minuty bezczynności muszą być mniejsze niż minuty sesji.",
+  "3b602bad7811fc26": "Edytowane przez Ciebie",
   "3b60fb128c3c1e17": "Zainstalować klienta relay?",
   "3b6694c08c9f2258": ["Otwiera się przez SSH. Wymaga Twojego klucza na ", ["environment"]],
   "3b6b67cac10b6869": [
@@ -6431,6 +6435,7 @@
   "4279c86ca606c933": "Nie udało się skopiować adresu URL webhooka",
   "427ae6ae4b00ea39": ["Wartość nagłówka ", ["name"]],
   "427e93936e9b1b90": ["Użyj ", ["shortcut"], " z innej aplikacji."],
+  "4288988216390ff4": "Nie udało się zapisać nowej wersji.",
   "4289aa2fe13992f5": "Język",
   "42939dde597c8912": "Złóż urządzenie",
   "42a45d7d7b15a0df": [
@@ -9972,6 +9977,7 @@
     " z domyślnego refa?"
   ],
   "65b917d2bf3013e0": "Odtwórz Whoosh",
+  "65b96cc6987b62d0": "Odrzucić zmiany?",
   "65bbf3b7249632b8": "nierozpoczęte",
   "65bd4de1da736b95": "Kliknij „Dodaj środowisko”, aby sparować inne środowisko.",
   "65be55ab7a5695a0": "Laboratorium",
@@ -11233,6 +11239,7 @@
   "7091b38857ecfc7b": "Dla trybu ciemnego",
   "7093490e3e3d7f13": "Najdokładniejszy",
   "70a1cf200c5e035f": "Brak uwierzytelnienia",
+  "70aa9e00b945bad4": "HTML strony",
   "70adb681adb3ebd4": [
     [
       "count",
@@ -16918,6 +16925,7 @@
   "a8f05727e4d69325": "Skopiowano Trace ID",
   "a8f1086a51ee475d": "Usuń zmienną",
   "a8f30f631e2b010e": "Oczekiwanie na synchronizację ze swoim środowiskiem",
+  "a8f8e228d31dad99": "Pobierz HTML",
   "a8fad08ceff4e04f": "Wyłączone zadania pozostają zapisane, ale się nie uruchamiają.",
   "a901983e4e48c1a4": [
     "Akcja kontroli wersji '",
@@ -20305,6 +20313,7 @@
   "c920939b5c6dd8af": "Uruchom oba backendy",
   "c92235c56e643800": ["Status dostawcy ", ["provider"]],
   "c92657bb7f2293ff": "Wymaga zatwierdzenia",
+  "c92a0417fbaf2fcf": "Twoje zmiany nie zostały zapisane.",
   "c92c71007261fb79": "Przesłano przegląd",
   "c92ee2b4eb62994b": ["Ta aplikacja nic nie pobrała, ani ", ["version"], ", ani nowszego."],
   "c935146ed628e321": "Ten podgląd przekracza limit rozmiaru. Wyświetlone zmiany są niekompletne.",
@@ -25593,6 +25602,7 @@
   "fe36b9c792852ca1": "Gdzie zaczynają się nowe wątki. Projekty i ich t3.json mogą to nadpisać.",
   "fe37795066feca8e": "Nie ma jeszcze uruchomień workflowów",
   "fe3b3460786d3529": "Subagent od",
+  "fe3d53196b80c71b": "Zapisz jako nową wersję",
   "fe4b289ff5686116": "Wczytywanie diff punktu kontrolnego...",
   "fe4d961437e66da1": "Stan",
   "fe4e834cd36123fe": "Brak klientów mobilnych",

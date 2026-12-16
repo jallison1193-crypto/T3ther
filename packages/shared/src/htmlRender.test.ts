@@ -4,6 +4,7 @@ import {
   htmlRenderFrameHeight,
   htmlRenderReferencesEqual,
   injectHtmlRenderBootstrap,
+  stripHtmlRenderBootstrap,
   readHtmlRenderImageRequest,
   readHtmlRenderLinkRequest,
   readHtmlRenderReference,
@@ -28,6 +29,22 @@ describe("htmlRenderFrameHeight", () => {
     expect(
       [1143, 1144, 1145, 1300].map((width) => htmlRenderFrameHeight(responsive, width)),
     ).toEqual([700, 250, 250, 250]);
+  });
+});
+
+describe("stripHtmlRenderBootstrap", () => {
+  it.each([
+    "<!doctype html><html><head><title>A</title></head><body>x</body></html>",
+    '<html><head><meta charset="utf-8"></head><body>x</body></html>',
+    "<!doctype html><p>x</p>",
+  ])("returns the page as it was before the bootstrap (%s)", (page) => {
+    expect(stripHtmlRenderBootstrap(injectHtmlRenderBootstrap(page))).toBe(page);
+  });
+
+  it("leaves a page without a bootstrap alone", () => {
+    expect(stripHtmlRenderBootstrap("<style>a{}</style><script>1</script>")).toBe(
+      "<style>a{}</style><script>1</script>",
+    );
   });
 });
 
