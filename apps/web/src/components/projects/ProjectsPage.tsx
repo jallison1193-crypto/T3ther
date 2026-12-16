@@ -130,7 +130,7 @@ export function ProjectsPage() {
   ];
 
   return (
-    <SidebarInset className="h-dvh min-h-0 overflow-hidden overscroll-y-none">
+    <SidebarInset className="h-(--app-height) min-h-0 overflow-hidden overscroll-y-none">
       <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-background">
         <WorkspacePageHeader electron={isElectron} className="bg-background" />
         <div className="min-h-0 flex-1 overflow-y-auto scrollbar-gutter-both">

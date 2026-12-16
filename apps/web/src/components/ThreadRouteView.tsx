@@ -251,7 +251,7 @@ export function ThreadRouteView({
     <SidebarInset
       className={cn(
         "min-h-0 overflow-hidden overscroll-y-none",
-        companion ? "h-full" : "h-svh md:h-dvh",
+        companion ? "h-full" : "h-(--app-height)",
       )}
       inert={background}
     >

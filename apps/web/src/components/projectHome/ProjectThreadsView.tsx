@@ -253,7 +253,7 @@ export function ProjectThreadsView({ projectKey }: { readonly projectKey: string
   }
 
   return (
-    <SidebarInset className="h-dvh min-h-0 overflow-hidden overscroll-y-none">
+    <SidebarInset className="h-(--app-height) min-h-0 overflow-hidden overscroll-y-none">
       <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-background">
         <ProjectViewHeader projectKey={projectKey} group={group} view="threads" />
         {body}

@@ -4459,7 +4459,7 @@ export default function ChatView(props: ChatViewProps) {
                     </div>
                     <div
                       aria-hidden
-                      className="h-[calc(env(safe-area-inset-bottom)+1rem)] sm:h-[calc(env(safe-area-inset-bottom)+1.25rem)]"
+                      className="h-[calc(var(--app-safe-bottom)+1rem)] sm:h-[calc(var(--app-safe-bottom)+1.25rem)]"
                     />
                   </div>
                 </div>
