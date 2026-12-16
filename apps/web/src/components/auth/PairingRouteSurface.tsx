@@ -108,7 +108,7 @@ export function PairingRouteSurface({
             disabled={isSubmitting}
             nativeInput
             onChange={(event) => setCredential(event.currentTarget.value)}
-            placeholder={gt`Paste a one-time token or pairing secret`}
+            placeholder={gt`Paste pairing token`}
             spellCheck={false}
             value={credential}
           />
