@@ -247,6 +247,11 @@ it.effect("takes a hub's reset for an unreset usage_limit, then refreshes the sn
         }),
       ),
     );
+    let auth: ServerProvider["auth"] = {
+      status: "authenticated",
+      endpoint: "http://hub.test:8317",
+      email: "work@example.test",
+    };
     const instance: ProviderInstance = {
       instanceId: ProviderInstanceId.make("cursor-work"),
       driverKind: ProviderDriverKind.make("cursor"),
@@ -267,9 +272,19 @@ it.effect("takes a hub's reset for an unreset usage_limit, then refreshes the sn
       },
       snapshot: {
         refreshUsage: Deferred.succeed(refreshed, undefined).pipe(Effect.asVoid),
-        getSnapshot: Effect.succeed({
-          auth: { status: "authenticated", endpoint: "http://hub.test:8317" },
-        } as ServerProvider),
+        getSnapshot: Effect.sync(() => ({
+          instanceId: ProviderInstanceId.make("cursor-work"),
+          driver: ProviderDriverKind.make("cursor"),
+          enabled: true,
+          installed: true,
+          version: null,
+          status: "ready",
+          auth,
+          checkedAt: "2026-11-13T17:00:00.000Z",
+          models: [],
+          slashCommands: [],
+          skills: [],
+        })),
         refresh: Effect.die("unused"),
         resolveMaintenance: () => Effect.die("unused"),
         applyUsageLimits: () => Effect.die("unused"),
@@ -300,7 +315,26 @@ it.effect("takes a hub's reset for an unreset usage_limit, then refreshes the sn
         providerInstanceId: instance.instanceId,
         threadId: threadEvent.threadId,
       };
-      for (const failureClass of ["validation_error", "usage_limit"] as const) {
+      const cases: ReadonlyArray<{
+        failureClass: "validation_error" | "usage_limit";
+        endpoint?: string;
+        resetAt?: string;
+        accountEmail?: string;
+      }> = [
+        { failureClass: "validation_error", endpoint: "http://hub.test:8317" },
+        {
+          failureClass: "usage_limit",
+          endpoint: "http://hub.test:8317",
+          resetAt: "2026-11-13T18:00:00.000Z",
+        },
+        { failureClass: "usage_limit", accountEmail: "work@example.test" },
+      ];
+      for (const [index, { failureClass, endpoint, resetAt, accountEmail }] of cases.entries()) {
+        auth = {
+          status: "authenticated",
+          email: "work@example.test",
+          ...(endpoint === undefined ? {} : { endpoint }),
+        };
         const stored = yield* ingestor.ingestNormalized({
           ...input,
           event: {
@@ -312,10 +346,10 @@ it.effect("takes a hub's reset for an unreset usage_limit, then refreshes the sn
             }),
             providerTurnId: idAllocator.derive.providerTurn({
               driver: instance.driverKind,
-              nativeTurnId: failureClass,
+              nativeTurnId: `${failureClass}-${index}`,
             }),
             runOrdinal: 1,
-            failureItemOrdinal: 1,
+            failureItemOrdinal: index + 1,
             status: "failed",
             failure: makeProviderFailure({
               class: failureClass,
@@ -325,18 +359,19 @@ it.effect("takes a hub's reset for an unreset usage_limit, then refreshes the sn
           },
         });
         assert.equal(stored.length, 1);
+        const event = stored[0]?.event;
+        assert.isTrue(event?.type === "turn-item.updated" && event.payload.type === "error");
+        if (event?.type !== "turn-item.updated" || event.payload.type !== "error") continue;
+        assert.equal(event.payload.failure.resetAt ?? undefined, resetAt);
+        assert.equal(event.payload.failure.accountEmail, accountEmail);
         if (failureClass === "validation_error") assert.deepEqual(lookups, []);
-        else {
-          const event = stored[0]?.event;
-          assert.equal(
-            event?.type === "turn-item.updated" && event.payload.type === "error"
-              ? event.payload.failure.resetAt
-              : undefined,
-            "2026-11-13T18:00:00.000Z",
-          );
-        }
       }
-      assert.deepEqual(lookups, [instance.instanceId, instance.instanceId]);
+      assert.deepEqual(lookups, [
+        instance.instanceId,
+        instance.instanceId,
+        instance.instanceId,
+        instance.instanceId,
+      ]);
       assert.deepEqual(hubLookups, [["cursor", "http://hub.test:8317", "gpt-5.4"]]);
       yield* Deferred.await(refreshed);
     }).pipe(

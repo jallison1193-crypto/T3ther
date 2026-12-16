@@ -2,53 +2,52 @@ import { RunId } from "@t3tools/contracts";
 import type { TimestampFormat } from "@t3tools/contracts/settings";
 import { describe, expect, it, vi } from "vite-plus/test";
 
-import { usageLimitRecoveryBannerItem } from "./UsageLimitRecoveryBanner";
+import { formatUsageLimitReset, usageLimitRecoveryBannerItem } from "./UsageLimitRecoveryBanner";
 
 const stoppedAt = new Date(2026, 9, 20, 12, 0);
 
-function bannerItem(resetAt: Date, timestampFormat: TimestampFormat = "24-hour") {
-  return usageLimitRecoveryBannerItem({
-    runId: RunId.make("run-1"),
-    errorCode: null,
-    resetAt: resetAt.toISOString(),
-    stoppedAt: stoppedAt.toISOString(),
-    settled: false,
-    requestPending: false,
-    snoozedUntil: null,
-    recovery: null,
+function resetLabel(
+  resetAt: Date | null,
+  timestampFormat: TimestampFormat,
+  now: Date,
+  resetPassed = false,
+) {
+  return formatUsageLimitReset(
+    resetAt?.toISOString() ?? null,
     timestampFormat,
-    onChange: async () => {},
-  });
+    now.getTime(),
+    resetPassed,
+  );
 }
 
-describe("usageLimitRecoveryBannerItem", () => {
+describe("formatUsageLimitReset", () => {
+  const resetAt = new Date(2026, 9, 20, 15, 0);
   it.each([
-    ["12-hour", "Resets 5:30 PM"],
-    ["24-hour", "Resets 17:30"],
-  ] as const)("formats a same-day reset with the %s setting", (timestampFormat, expected) => {
-    using _now = vi.spyOn(Date, "now").mockReturnValue(stoppedAt.getTime());
-    expect(bannerItem(new Date(2026, 9, 20, 17, 30), timestampFormat).description).toBe(expected);
+    { format: "12-hour", time: "3:00 PM" },
+    { format: "24-hour", time: "15:00" },
+  ] satisfies Array<{ format: TimestampFormat; time: string }>)(
+    "shows relative and local time with the $format setting",
+    ({ format, time }) => {
+      expect(resetLabel(resetAt, format, stoppedAt)).toBe(`Resets in 3h 0m · ${time}`);
+    },
+  );
+
+  it("shows the local day for tomorrow's reset", () => {
+    expect(resetLabel(new Date(2026, 9, 21, 12, 0), "24-hour", stoppedAt)).toBe(
+      "Resets in 1d 0h · tomorrow at 12:00",
+    );
   });
 
-  it("names the day when the reset is tomorrow", () => {
-    using _now = vi.spyOn(Date, "now").mockReturnValue(stoppedAt.getTime());
-    expect(bannerItem(new Date(2026, 9, 21, 17, 30)).description).toBe("Resets tomorrow at 17:30");
+  it("keeps a passed reset visible in past tense", () => {
+    expect(resetLabel(resetAt, "24-hour", new Date(2026, 9, 20, 15, 14), true)).toBe("Reset 15:00");
   });
 
-  it("uses past-tense copy after the reset time has passed", () => {
-    const resetAt = new Date(2026, 9, 20, 15, 0);
-    {
-      using _before = vi
-        .spyOn(Date, "now")
-        .mockReturnValue(new Date(2026, 9, 20, 14, 57).getTime());
-      expect(bannerItem(resetAt).description).toBe("Resets 15:00");
-    }
-    {
-      using _after = vi.spyOn(Date, "now").mockReturnValue(new Date(2026, 9, 20, 15, 14).getTime());
-      expect(bannerItem(resetAt).description).toBe("Reset 15:00");
-    }
+  it("reports an unknown reset", () => {
+    expect(resetLabel(null, "24-hour", stoppedAt)).toBe("Reset time unknown");
   });
+});
 
+describe("usageLimitRecoveryBannerItem", () => {
   it("keeps Resumes copy until a later snooze wake time, then falls back to Reset", () => {
     const resetAt = new Date(2026, 9, 20, 15, 0);
     const snoozedUntil = new Date(2026, 9, 20, 16, 0);
@@ -57,6 +56,7 @@ describe("usageLimitRecoveryBannerItem", () => {
       usageLimitRecoveryBannerItem({
         runId,
         errorCode: null,
+        providerName: "Codex",
         resetAt: resetAt.toISOString(),
         stoppedAt: stoppedAt.toISOString(),
         settled: false,
@@ -68,7 +68,9 @@ describe("usageLimitRecoveryBannerItem", () => {
           autoResume: true,
         },
         timestampFormat: "24-hour",
-        onChange: async () => {},
+        onChange: vi.fn(),
+        onRetry: vi.fn(),
+        onSwitchModel: vi.fn(),
       });
     {
       using _between = vi
@@ -80,7 +82,7 @@ describe("usageLimitRecoveryBannerItem", () => {
       using _afterSnooze = vi
         .spyOn(Date, "now")
         .mockReturnValue(new Date(2026, 9, 20, 16, 5).getTime());
-      expect(makeScheduled().description).toBe("Reset 15:00");
+      expect(makeScheduled().description).toBeUndefined();
     }
   });
 });

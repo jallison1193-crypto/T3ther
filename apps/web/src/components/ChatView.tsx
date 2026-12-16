@@ -1,3 +1,4 @@
+import { latestRootProviderFailure } from "@t3tools/shared/orchestrationV2ThreadError";
 import { m } from "../i18n/messages";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { useGT, useMessages, plural, part as gtPart } from "gt-react";
@@ -1226,7 +1227,7 @@ export default function ChatView(props: ChatViewProps) {
   const activeThreadShell = serverThread;
   const limitRecoveryRun =
     serverRuntime?.status === "failed" && serverRuntime.lastErrorClass === "usage_limit"
-      ? (activeThreadShell?.latestRun ?? null)
+      ? serverLatestRun
       : null;
   // The recovery banner offers Wake now for a snooze it set.
   const limitRecoveryHoldsSnooze = limitRecoveryOwnsSnooze({
@@ -2973,10 +2974,55 @@ export default function ChatView(props: ChatViewProps) {
     );
     return item ? [item] : [];
   });
+  const { onResume, isResuming } = useComposerResume({
+    environmentId,
+    routeThreadKey,
+    currentRouteThreadKeyRef,
+    activeThread,
+    resumableRunId,
+    hasHeldQueuedRuns,
+    canResume: canResume && missingWorkspace === null,
+    isSendBusy,
+    isRevertingCheckpoint,
+    threadDetailLoading,
+    activeEnvironmentUnavailable,
+    runtimeMode,
+    localCheckoutBranchMismatch,
+    composerRef,
+    persistThreadSettingsForNextTurn,
+    clearUsageLimitsFor,
+    scrollToEnd,
+    setThreadError,
+  });
+  const onComposerResumeStable = useStableCallback(onResume);
+  const openUsageLimitModelPicker = useStableCallback(() => {
+    composerRef.current?.openModelPicker();
+  });
+  const limitedRun = serverProjection?.runs.find((run) => run.id === limitRecoveryRun?.runId);
+  const limitedProvider =
+    limitedRun &&
+    providerInstanceEntries.find(
+      (provider) => provider.instanceId === limitedRun?.providerInstanceId,
+    );
   const limitRecoveryBanner = useUsageLimitRecoveryBannerItem(
-    limitRecoveryRun !== null && activeThreadShell !== null
+    limitRecoveryRun !== null && activeThreadShell !== null && limitedRun && serverProjection
       ? {
           runId: limitRecoveryRun.runId,
+          providerName: limitedProvider?.displayName ?? limitedRun.providerInstanceId,
+          accountEmail: latestRootProviderFailure(limitedRun, serverProjection.turnItems)
+            ?.accountEmail,
+          onRetry: onComposerResumeStable,
+          retryDisabled:
+            !canOperateThread ||
+            !canResume ||
+            resumableRunId !== limitedRun.id ||
+            missingWorkspace !== null ||
+            isSendBusy ||
+            isResuming ||
+            threadDetailLoading ||
+            activeEnvironmentUnavailable,
+          onSwitchModel: openUsageLimitModelPicker,
+          switchModelDisabled: !canOperateThread || modelPickerLockedProvider !== null,
           errorCode: serverRuntime?.lastErrorCode ?? null,
           resetAt: serverRuntime?.usageLimitResetAt ?? null,
           stoppedAt: limitRecoveryRun.completedAt ?? activeThreadShell.updatedAt,
@@ -3395,26 +3441,6 @@ export default function ChatView(props: ChatViewProps) {
     setPendingServerThreadStartFromOriginByThreadId,
     scheduleComposerFocus: scheduleComposerFocusStable,
   });
-  const { onResume, isResuming } = useComposerResume({
-    environmentId,
-    routeThreadKey,
-    currentRouteThreadKeyRef,
-    activeThread,
-    resumableRunId,
-    hasHeldQueuedRuns,
-    canResume: canResume && missingWorkspace === null,
-    isSendBusy,
-    isRevertingCheckpoint,
-    threadDetailLoading,
-    activeEnvironmentUnavailable,
-    runtimeMode,
-    localCheckoutBranchMismatch,
-    composerRef,
-    persistThreadSettingsForNextTurn,
-    clearUsageLimitsFor,
-    scrollToEnd,
-    setThreadError,
-  });
   const { onSend, captureDetachedSend } = useComposerSend({
     environmentId,
     workspaceMissing: missingWorkspace !== null,
@@ -3513,7 +3539,6 @@ export default function ChatView(props: ChatViewProps) {
     void onSend(undefined, "auto", "foreground", { annotation, image });
   };
   const sendPreviewAnnotationStable = useStableCallback(sendPreviewAnnotation);
-  const onComposerResumeStable = useStableCallback(onResume);
   const onComposerCompactContextStable = useStableCallback(onCompactContext);
   // Read from the projection the footer renders, so the scroll below sees the new message.
   const pendingGuestMessageIds =
