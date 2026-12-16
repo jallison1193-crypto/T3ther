@@ -6,9 +6,15 @@ Base: upstream `pingdotgg/t3code` @ `ecb295516f` (2026-11-17). Research by two G
 
 T3ther aims to bring Claude Desktop's project-centered workflow and Codex's coding workspace together. Keep the project, conversation, files, and agent activity in reach while working. Project context, delegation, review, and approvals belong to T3ther so a project can use multiple providers.
 
+### Priorities (Josh, 2026-12-16)
+
+- Make what T3ther already has as good as it can be before opening new areas. Finish artifacts 1.3, the mobile web fixes, the Windows startup and update gate, and a usability and polish pass on existing features. Then start the workspace items in section 3.
+- Platform order: the Windows desktop app first, then a Linux port. macOS and iOS come later, with outside help; build no macOS or iOS packages now, but keep code cross-platform.
+- Mobile web on iPhone is a priority because it is the only way to use T3ther's own features on iOS. The native mobile app stays on hold.
+
 ### Where T3ther stands
 
-- Project instructions, memory and knowledge, a coordinator thread, and Work mode form the project foundation. Agents can already publish HTML in chat, and the Library can list published HTML globally or by project. Clickable cards that open HTML beside the conversation are in progress.
+- Project instructions, memory and knowledge, a coordinator thread, and Work mode form the project foundation. Agents can already publish HTML in chat, and the Library can list published HTML globally or by project. Clickable cards that open HTML beside the conversation (1.1) and Library links and versions (1.2) merged on 2026-12-16. Edit and export (1.3) is in progress.
 - Windows alpha 1 shipped as 0.1.13. The 0.1.16 alpha 2 candidate combines the Windows background service fix with removal of inherited Dev and Nightly badges and artwork. Fresh install, upgrade, and reboot with the service enabled remain the Windows release gate.
 - The website and README use the Convergent Clasp and placeholder app screenshots. Linux has an x64 AppImage build path, with T3ther package identity and clean-machine checks still ahead. [Website](https://jallison1193-crypto.github.io/T3ther/), [README](../../README.md), [desktop packaging script](../../scripts/build-desktop-artifact.ts).
 - Desktop and web already offer a dictation dictionary and cleanup settings. The quiet-speech fix at `8dc3fda23ad` is on a local branch and passed focused synthetic tests. Real microphone and phone checks, merge, and release are pending. OpenWhispr's local model catalogue was verified. Local transcription through the bridge still needs an end-to-end test.
@@ -17,7 +23,8 @@ T3ther aims to bring Claude Desktop's project-centered workflow and Codex's codi
 
 - **Voice recovery.** Review and integrate the quiet-speech fix after replaying quiet and normal speech, silence, and background noise through buffered and live paths. Test the desktop mic and an iPhone using the Windows host. Keep a failed or empty recording available to retry or discard, and verify that retry preserves the draft and inserts the transcript once.
 - **Windows startup and updates.** Run fresh install, upgrade from the public build, and reboot with the Windows service enabled. Verify that the app reconnects to the correct service and keeps existing chats and settings. Show progress and clear results for Check for Updates. Exercise up to date, update available, downloaded, and failed checks.
-- **Coordinator quota and agent recovery.** Show which provider and account is limited, when it resets if known, and whether the value is stale or unavailable. Expose the affected runs and let the user choose a different model or retry. Reconcile orphaned agents after interruption, restart, or reconnect. Verify that the coordinator can recover a child result or mark the child interrupted without duplicate launches or completion messages.
+- **Coordinator quota and agent recovery.** Reports from a limited coordinator's threads pause and resume correctly (merged 2026-12-16); the limit banner is in progress. Show which provider and account is limited, when it resets if known, and whether the value is stale or unavailable. Expose the affected runs and let the user choose a different model or retry. Reconcile orphaned agents after interruption, restart, or reconnect. Verify that the coordinator can recover a child result or mark the child interrupted without duplicate launches or completion messages.
+- **Mobile web on iPhone.** Make the web app comfortable at phone width in Safari: layout, touch targets, safe areas, the keyboard over the composer, and artifacts opening full screen. Make it work when added to the home screen, with a full-bleed T3ther icon and app name. Verify over a remote connection from a real iPhone.
 - **Upstream sync.** Finish the pending sync and keep merges small. Run `vp run check:changed` and exercise project context, delegation, artifact rendering, dictation, and startup on the merged candidate.
 
 ### 1. Artifacts beside the conversation
@@ -25,6 +32,7 @@ T3ther aims to bring Claude Desktop's project-centered workflow and Codex's codi
 1. **Clickable HTML cards first.** Reuse the chat renderer and existing artifact data. Keep inline HTML working in existing and new threads, and give each published artifact a clear way to open in a pane beside the conversation. On smaller screens and mobile, open the artifact in a full-screen view or a compatible authenticated link. Verify that opening, switching, and closing artifacts preserves the draft and scroll position, including on a remote connection.
 2. **Library, links, and versions.** Extend the existing Library with clear ways to find an artifact, reopen it beside chat, and jump to its source. Give each artifact a stable link and each saved version a link that reopens that exact version. Apply project and environment access checks to both. Test a direct link to an older unpinned artifact beyond the first page in a fresh session. It should open without clicking Load more. Verify that a saved version link still opens its original version after republishing and that a different project cannot read it.
 3. **Edit, preview, export, and review.** Let a user or authorized agent propose an edit, preview against the saved version, and save it as a new version. Allow export of the selected version and review comments tied to it. Show the user or agent, source thread, and version history, and let the coordinator assign a review across providers. Verify that comments survive reconnect, read-only access cannot mutate an artifact, and competing edits preserve both proposals for review.
+4. **Compare, restore, and pop out.** Compare two versions of an artifact side by side and restore an older one as a new version. On desktop, open an artifact in its own window for a second monitor, kept in sync with the pane. Verify that restoring never overwrites history and that closing the window returns the artifact to the pane.
 
 ### 2. Dictation for project work
 
@@ -34,16 +42,21 @@ T3ther aims to bring Claude Desktop's project-centered workflow and Codex's codi
 
 ### 3. A workspace that resumes where you left off
 
-- **Workspace tabs and resume.** Keep threads and artifacts open as tabs, remember the layout and active work per project, and make it easy to return to a running agent after restart. Verify drafts, selected versions, and active runs survive reopen and reconnect.
+- **Workspace tabs and resume.** Keep threads and artifacts open as tabs, remember the layout and active work per project, and make it easy to return to a running agent after restart. Let users arrange, resize, pin, and detach panels. Verify drafts, selected versions, and active runs survive reopen and reconnect.
+- **Office file previews.** Show Word documents, spreadsheets, and presentations read-only inside T3ther, next to the existing file previews. Verify large files stay responsive and that remote clients see the same preview.
 - **Rich documents, visual feedback, and branching.** Add rich document editing and comments on a selected passage or area of a visual. Give users a way to branch from a conversation or artifact version to try an idea. Verify the source stays reachable and a branch carries the intended project context and permissions.
 - **Search, capture, and activity.** Add universal search across accessible projects, threads, and artifacts, quick capture into a chosen project, and a project activity overview that surfaces work ready for review, actions waiting on the user, and failures. Verify results and status updates across two connected clients.
-- **Model comparisons and preferences.** Compare the same task across providers inside a project and show the model, effort, and available usage for each result. Let users keep project defaults and personal workspace preferences. Verify that switching providers retains the project context and review trail, that preferences persist, and that unavailable usage is shown as unknown.
+- **Model comparisons and preferences.** Compare the same task across providers inside a project and show the model, effort, and available usage for each result. Let users keep project defaults and personal preferences that follow them across projects, such as writing style, formatting, and recurring corrections, and make project memory easier to review and correct. Verify that switching providers retains the project context and review trail, that preferences persist, and that unavailable usage is shown as unknown.
 
-### Branding and platform work in parallel
+### Later: voice mode (queued 2026-12-16, after the work above)
+
+A hands-free loop on top of dictation: the user speaks, T3ther sends the turn, reads the reply aloud, and listens again. It works with any provider and on mobile web. Use local speech (Windows voices, browser speech, or a local voice model) and no paid realtime API unless Josh chooses one. Speak a short summary instead of code, diffs, and paths, and let the user interrupt. Start only after dictation recovery and the current roadmap are done.
+
+### Branding and platform work
 
 - Apply the Convergent Clasp to the in-app header, desktop icon, and installer. Capture the branded app with sample projects in light and dark mode and replace the placeholder website and README images.
-- In parallel, build and test macOS packages and the Linux x64 AppImage with distinct T3ther branding, app identifiers, and data directories. On clean desktops, verify install, launch, starting a thread, browser pairing, and the update path. Verify a Debian install before adding that download. Publish each platform once its checks pass and the release has approval.
-- Follow with a native mobile Projects workspace for activity, artifact review, and dictation. Keep the existing T3 Code mobile connection compatible during the rollout.
+- After the Windows gate passes, build and test the Linux x64 AppImage with distinct T3ther branding, app identifier, and data directory. On a clean desktop, verify install, launch, starting a thread, browser pairing, and the update path. Verify a Debian install before adding that download. Publish once its checks pass and the release has approval.
+- Later, with outside help: macOS packages, then a native mobile Projects workspace for activity, artifact review, and dictation. Keep the existing T3 Code mobile connection compatible.
 
 ## Ground rules
 
