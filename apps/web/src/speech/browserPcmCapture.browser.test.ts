@@ -1,6 +1,79 @@
 import { expect, it, vi } from "vite-plus/test";
+import { userEvent } from "vite-plus/test/browser";
+import { VoiceInputController } from "@t3tools/client-runtime/voice-input";
 import { createBrowserPcmCapture } from "./browserPcmCapture";
 import { requestMicrophone } from "./requestMicrophone";
+
+it("flushes the unposted PCM tail when a real audio track ends during recording", async () => {
+  const source = new AudioContext();
+  const oscillator = source.createOscillator();
+  const gain = source.createGain();
+  gain.gain.value = 0.002;
+  const microphone = source.createMediaStreamDestination();
+  oscillator.connect(gain).connect(microphone);
+  oscillator.start();
+  const [track] = microphone.stream.getAudioTracks();
+  if (!track) throw new Error("Missing test audio track");
+  using _microphone = vi
+    .spyOn(navigator.mediaDevices, "getUserMedia")
+    .mockResolvedValue(microphone.stream);
+  const heardAudio = Promise.withResolvers<void>();
+  const transcribe = vi.fn(async (uri: string) => {
+    const pcm = new Float32Array(await (await fetch(uri)).arrayBuffer());
+    expect(pcm.length).toBeGreaterThan(0);
+    expect(pcm.some((sample) => Math.abs(sample) > 0.001)).toBe(true);
+    return "partial words";
+  });
+  const capture = createBrowserPcmCapture(
+    {
+      getMicrophoneId: () => "",
+      onLevel: (level) => {
+        if (level > 0) heardAudio.resolve();
+      },
+      onDurationLimit() {},
+      onError: (message, code) => {
+        ended.resolve(controller.interruptRecording(message, null, code));
+      },
+    },
+    async () => ({ locale: "en", transcribe }),
+  );
+  const ended = Promise.withResolvers<void>();
+  const recordDraft = vi.fn();
+  const controller = new VoiceInputController({
+    recorder: capture.recorder,
+    getTranscriber: () => capture.transcriber,
+    requestPermission: async () => ({ granted: true, canAskAgain: true }),
+    configureRecording: async () => {},
+    releaseRecording: async () => capture.cancelRecording(),
+    deleteRecording: capture.deleteRecording,
+    readDraft: () => ({ ownerKey: "draft", text: "existing ", selection: { start: 9, end: 9 } }),
+    commitDraft: recordDraft,
+    onStateChange() {},
+  });
+  const startRecording = document.createElement("button");
+  startRecording.textContent = "Start recording";
+  document.body.append(startRecording);
+  try {
+    await userEvent.click(startRecording);
+    await source.resume();
+    await controller.start();
+    await heardAudio.promise;
+    track.stop();
+    // Programmatic stop does not dispatch the hardware disconnect event.
+    track.dispatchEvent(new Event("ended"));
+    await ended.promise;
+    expect(recordDraft).toHaveBeenCalledExactlyOnceWith("existing partial words", {
+      start: 22,
+      end: 22,
+    });
+  } finally {
+    startRecording.remove();
+    controller.dispose();
+    capture.cancelRecording();
+    track.stop();
+    await source.close();
+  }
+});
 
 it("records from the chosen microphone, cancels an unanswered prompt, and stops a late stream", async () => {
   let grantPermission!: (media: MediaStream) => void;
