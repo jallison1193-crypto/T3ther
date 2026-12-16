@@ -1,5 +1,6 @@
 import {
   DEFAULT_SERVER_SETTINGS,
+  type DesktopArtifactWindowRequest,
   EnvironmentId,
   type HtmlLibraryVersionRef,
   ProjectId,
@@ -12,7 +13,7 @@ import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
 import "~/index.css";
-import { render } from "../../../test/render";
+import { act, render, stubGlobal } from "../../../test/render";
 import { SidebarProvider } from "../ui/sidebar";
 import { HtmlLibraryPage } from "./HtmlLibraryPage";
 import type { HtmlLibraryEntry } from "./htmlLibraryPages";
@@ -24,6 +25,7 @@ const mocks = vi.hoisted(() => ({
   save: vi.fn(),
   other: vi.fn(),
   canSave: true,
+  history: vi.fn(),
 }));
 
 vi.mock("~/state/use-atom-query-runner", () => ({
@@ -34,7 +36,7 @@ vi.mock("~/state/orchestration", async (importOriginal) => ({
   ...(await importOriginal<typeof import("~/state/orchestration")>()),
   saveHtmlLibraryVersion: { permissionAtom: () => Atom.make(mocks.canSave) },
   htmlLibraryHistory: () =>
-    Atom.make(AsyncResult.success({ entries: [edited, original], nextCursor: null })),
+    Atom.make(AsyncResult.success({ entries: mocks.history(), nextCursor: null })),
   htmlLibraryReview: ({ input }: { input: HtmlLibraryVersionRef }) =>
     Atom.make(
       AsyncResult.success({
@@ -97,6 +99,7 @@ const original: HtmlLibraryEntry = {
   updatedAt: "2026-11-19T00:00:00.000Z",
   itemId: TurnItemId.make("published"),
   attachmentId: "first",
+  artifactId: "first",
   title: "Quarterly chart",
   height: 300,
   mode: "code",
@@ -123,28 +126,41 @@ function setup(options: { readonly canSave?: boolean } = {}) {
   mocks.read.mockReset();
   mocks.asset.mockReset();
   mocks.save.mockReset();
-  const urls: Record<string, string> = {
+  mocks.history.mockReset().mockReturnValue([edited, original]);
+  const urls = {
     first: pageUrl("<p>first version</p>"),
     second: pageUrl("<p>second version</p>"),
+    restored: pageUrl("<p>first version</p>"),
   };
+  const urlsByAttachment: Readonly<Record<string, string>> = urls;
   let entries: readonly HtmlLibraryEntry[] = [original];
   mocks.asset.mockImplementation((_environmentId, resource: { attachmentId: string }) => ({
     _tag: "Success",
-    url: urls[resource.attachmentId],
+    url: urlsByAttachment[resource.attachmentId],
     expiresAt: Number.MAX_SAFE_INTEGER,
   }));
   mocks.read.mockImplementation(async ({ input }) => {
     if (input.resource) {
-      return AsyncResult.success({ relativeUrl: urls[input.resource.attachmentId] });
+      return AsyncResult.success({ relativeUrl: urlsByAttachment[input.resource.attachmentId] });
     }
     return AsyncResult.success({
       entries: input.pinned ? [] : entries,
       nextCursor: null,
     });
   });
-  mocks.save.mockImplementation(async () => {
-    entries = [edited, original];
-    return AsyncResult.success({ entry: edited });
+  mocks.save.mockImplementation(async ({ input }) => {
+    const entry = input.restore
+      ? {
+          ...edited,
+          attachmentId: "restored",
+          itemId: TurnItemId.make("restored"),
+          updatedAt: "2026-11-21T00:00:00.000Z",
+          restoredFromVersion: 1,
+        }
+      : edited;
+    entries = input.restore ? [entry, edited, original] : [entry, original];
+    mocks.history.mockReturnValue(entries);
+    return AsyncResult.success({ entry });
   });
 
   const downloads: Array<{ readonly name: string; readonly href: string }> = [];
@@ -278,4 +294,74 @@ it("offers no editing without permission to operate the environment", async () =
   await userEvent.click(screen.getByRole("button", { name: /Quarterly chart/ }));
   await expect.element(preview().getByRole("button", { name: "Download HTML" })).toBeVisible();
   await expect.element(preview().getByRole("button", { name: "Edit" })).not.toBeInTheDocument();
+  await expect.element(preview().getByRole("button", { name: "Pop out" })).not.toBeInTheDocument();
+  await preview().getByRole("button", { name: "Review", exact: true }).click();
+  await expect
+    .element(preview().getByRole("button", { name: "Restore version 1" }))
+    .not.toBeInTheDocument();
+  await preview().getByRole("button", { name: "Compare versions" }).click();
+  const compare = page.getByRole("dialog", { name: "Compare versions" });
+  for (const title of ["Before version", "After version"]) {
+    await expect
+      .element(compare.getByTitle(title))
+      .toHaveAttribute("sandbox", "allow-scripts allow-forms");
+  }
+  await compare.getByRole("button", { name: "Source changes" }).click();
+  await expect.element(compare.getByText("− <!doctype html><p>first version</p>")).toBeVisible();
+  await expect.element(compare.getByText("+ <!doctype html><p>second version</p>")).toBeVisible();
+});
+
+it("restores an older version from history and opens the saved copy", async () => {
+  using fixture = setup();
+  await using screen = await renderLibrary();
+
+  await screen.getByRole("button", { name: /Quarterly chart/ }).click();
+  await preview().getByRole("button", { name: "Review", exact: true }).click();
+  await preview().getByRole("button", { name: "Restore version 1" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Restore", exact: true }).click();
+  await expect.element(preview().getByText("Restored from version 1")).toBeVisible();
+  await expect
+    .element(preview().getByRole("button", { name: "Version 3" }))
+    .toHaveAttribute("aria-current", "true");
+  expect(shownUrl()?.split("#")[0]).toBe(fixture.urls.restored);
+  expect(mocks.save).toHaveBeenCalledWith({
+    environmentId: primary,
+    input: { threadId: original.threadId, itemId: original.itemId, restore: true },
+  });
+});
+
+it("updates a detached preview on version selection and returns it on native close", async () => {
+  using fixture = setup();
+  const update = vi.fn(async (_request: DesktopArtifactWindowRequest) => undefined);
+  const listeners = new Set<(id: string) => void>();
+  using _bridge = stubGlobal("desktopBridge", {
+    artifactWindow: {
+      update,
+      onClose: (listener: (id: string) => void) => {
+        listeners.add(listener);
+        return () => listeners.delete(listener);
+      },
+    },
+  });
+  await using screen = await renderLibrary();
+
+  await screen.getByRole("button", { name: /Quarterly chart/ }).click();
+  await preview().getByRole("button", { name: "Pop out" }).click();
+  const opened = update.mock.calls.find(([request]) => request.action === "open")?.[0];
+  expect(opened).toMatchObject({ src: expect.stringContaining(fixture.urls.first) });
+  await expect.element(preview().getByTitle("Quarterly chart")).not.toBeInTheDocument();
+  await preview().getByRole("button", { name: "Review", exact: true }).click();
+  await preview().getByRole("button", { name: "Version 2" }).click();
+  await expect
+    .poll(() => update.mock.calls.at(-1)?.[0])
+    .toMatchObject({
+      action: "update",
+      id: opened?.id,
+      src: expect.stringContaining(fixture.urls.second),
+    });
+  await act(() => {
+    for (const listener of listeners) listener(opened!.id);
+  });
+  await expect.element(preview().getByTitle("Quarterly chart")).toBeVisible();
+  expect(shownUrl()?.split("#")[0]).toBe(fixture.urls.second);
 });

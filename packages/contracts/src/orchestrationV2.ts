@@ -4950,6 +4950,7 @@ export const HtmlLibraryEntry = Schema.Struct({
   pinnedAt: Schema.optionalKey(IsoDateTime),
   // A version the user saved from the Library, not one an agent published.
   editedByUser: Schema.optionalKey(Schema.Boolean),
+  restoredFromVersion: Schema.optionalKey(Schema.Int.check(Schema.isGreaterThan(0))),
   providerInstanceId: Schema.optionalKey(ProviderInstanceId),
   runId: Schema.optionalKey(RunId),
 });

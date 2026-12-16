@@ -168,6 +168,40 @@ describe("saving an edited library page", () => {
     }).pipe(Effect.provide(layerTest)),
   );
 
+  it.effect("restores a snapshot as the latest version and preserves the stored files", () =>
+    Effect.gen(function* () {
+      const reference = yield* setup();
+      const edits = yield* HtmlLibraryEdits.HtmlLibraryEdits;
+      const library = yield* HtmlLibrary.HtmlLibrary;
+      const first = (yield* edits.save({ ...base, html: "<p>Earlier</p>" })).entry;
+      const second = (yield* edits.save({ ...base, html: "<p>Later</p>" })).entry;
+      const earlierHtml = yield* readPage(first.attachmentId);
+      const laterHtml = yield* readPage(second.attachmentId);
+
+      const { entry } = yield* edits.save({
+        threadId: first.threadId,
+        itemId: first.itemId,
+        restore: true,
+      });
+
+      assert.strictEqual(entry.restoredFromVersion, 2);
+      assert.notStrictEqual(entry.attachmentId, first.attachmentId);
+      assert.deepEqual((yield* library.history(entry)).entries, [
+        entry,
+        second,
+        first,
+        (yield* library.findVersion(base))!,
+      ]);
+      assert.deepEqual(
+        (yield* library.list({ latest: { artifactId: reference.attachmentId } })).entries,
+        [entry],
+      );
+      assert.strictEqual(yield* readPage(entry.attachmentId), earlierHtml);
+      assert.strictEqual(yield* readPage(first.attachmentId), earlierHtml);
+      assert.strictEqual(yield* readPage(second.attachmentId), laterHtml);
+    }).pipe(Effect.provide(layerTest)),
+  );
+
   it.effect("lets the saved version be pinned, renamed and found among pins", () =>
     Effect.gen(function* () {
       yield* setup();
@@ -371,7 +405,8 @@ describe("saving a library page over the socket", () => {
         itemId: TurnItemId.make("item-1"),
         html: "<p>x</p>",
       }).pipe(Effect.exit);
-      assert.strictEqual(handled, authorized ? 1 : 0);
+      yield* client[method]({ ...base, restore: true }).pipe(Effect.exit);
+      assert.strictEqual(handled, authorized ? 2 : 0);
     }).pipe(Effect.scoped),
   );
 });

@@ -10,15 +10,25 @@ import { useState } from "react";
 
 import { useClientSettings } from "~/hooks/useSettings";
 import {
-  htmlLibraryHistory,
   htmlLibraryReview,
+  saveHtmlLibraryVersion,
   updateHtmlLibraryReview,
 } from "~/state/orchestration";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { formatDateTimeTimestamp } from "~/timestampFormat";
+import {
+  AlertDialog,
+  AlertDialogClose,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogPopup,
+  AlertDialogTitle,
+} from "../ui/alert-dialog";
 import { Button } from "../ui/button";
 import { Textarea } from "../ui/textarea";
 import { toastManager } from "../ui/toast";
+import { HtmlPageCompare } from "./HtmlPageCompare";
 import { libraryEntryKey, type HtmlLibraryEntry } from "./htmlLibraryPages";
 
 type SubmitReview = (change: HtmlLibraryReviewChange) => Promise<boolean>;
@@ -221,51 +231,97 @@ function VersionDiscussion({ entry }: { readonly entry: HtmlLibraryEntry }) {
 }
 
 export function HtmlPageReview({
-  initialEntry,
   entry,
+  versions,
+  historyStatus,
   onOpenVersion,
+  onRestored,
 }: {
-  readonly initialEntry: HtmlLibraryEntry;
   readonly entry: HtmlLibraryEntry;
+  readonly versions: readonly HtmlLibraryEntry[];
+  readonly historyStatus: "Initial" | "Success" | "Failure";
   readonly onOpenVersion: (entry: HtmlLibraryEntry) => void;
+  readonly onRestored: (entry: HtmlLibraryEntry) => void;
 }) {
   const gt = useGT();
-  const { environmentId, threadId, itemId } = initialEntry;
-  const history = useAtomValue(htmlLibraryHistory({ environmentId, input: { threadId, itemId } }));
-  const versions = history._tag === "Success" ? history.value.entries : [initialEntry];
+  const { environmentId } = entry;
+  const mayRestore = useAtomValue(saveHtmlLibraryVersion.permissionAtom(environmentId));
+  const save = useAtomCommand(saveHtmlLibraryVersion, { reportFailure: false });
+  const [comparing, setComparing] = useState<{
+    readonly before: HtmlLibraryEntry;
+    readonly after: HtmlLibraryEntry;
+  } | null>(null);
+  const [restoring, setRestoring] = useState<{
+    readonly entry: HtmlLibraryEntry;
+    readonly number: number;
+  } | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [latest, previous] = versions;
+  const selected = versions.findIndex(
+    (version) => libraryEntryKey(version) === libraryEntryKey(entry),
+  );
+
+  async function restore() {
+    if (restoring === null || saving || !mayRestore) return;
+    setSaving(true);
+    const { threadId, itemId } = restoring.entry;
+    const result = await save({ environmentId, input: { threadId, itemId, restore: true } });
+    setSaving(false);
+    if (result._tag === "Failure") {
+      toastManager.add({ type: "error", title: gt`Could not restore the version.` });
+      return;
+    }
+    setRestoring(null);
+    onRestored({ ...result.value.entry, environmentId });
+  }
+
   return (
     <aside aria-label={gt`Page review`} className="space-y-4 p-4">
       <section className="space-y-2 border-b pb-3">
-        <h3 className="text-sm font-semibold">
-          <T>Version history</T>
-        </h3>
-        {history._tag === "Failure" ? (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="text-sm font-semibold">
+            <T>Version history</T>
+          </h3>
+          {latest && previous ? (
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() =>
+                setComparing({ before: selected > 0 ? entry : previous, after: latest })
+              }
+            >
+              <T>Compare versions</T>
+            </Button>
+          ) : null}
+        </div>
+        {historyStatus === "Failure" ? (
           <p role="status" className="text-xs text-muted-foreground">
             <T>Version history unavailable.</T>
           </p>
         ) : null}
         <ol className="max-h-44 space-y-2 overflow-y-auto">
           {versions.map((version, index) => {
-            const scoped = { ...version, environmentId };
-            const current = version.threadId === entry.threadId && version.itemId === entry.itemId;
+            const current = index === selected;
             const number = versions.length - index;
             return (
-              <li key={libraryEntryKey(scoped)} className="rounded-md border p-2">
+              <li key={libraryEntryKey(version)} className="rounded-md border p-2">
                 <div className="flex flex-wrap items-center justify-between gap-1">
                   <Button
                     size="sm"
                     variant={current ? "secondary" : "ghost"}
                     aria-current={current ? "true" : undefined}
-                    onClick={() => onOpenVersion(scoped)}
+                    onClick={() => onOpenVersion(version)}
                   >
-                    {history._tag === "Success" ? (
+                    {historyStatus === "Success" ? (
                       gt`Version ${{ number }}`
                     ) : (
                       <T>Current version</T>
                     )}
                   </Button>
                   <span className="text-xs text-muted-foreground">
-                    {version.editedByUser ? (
+                    {version.restoredFromVersion !== undefined ? (
+                      gt`Restored from version ${{ number: version.restoredFromVersion }}`
+                    ) : version.editedByUser ? (
                       <T>User edit</T>
                     ) : (
                       (version.providerInstanceId ?? <T>Agent run</T>)
@@ -281,6 +337,16 @@ export function HtmlPageReview({
                     {version.threadTitle}
                   </Link>
                   <ReviewTime value={version.updatedAt} />
+                  {mayRestore && index > 0 ? (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      aria-label={gt`Restore version ${{ number }}`}
+                      onClick={() => setRestoring({ entry: version, number })}
+                    >
+                      <T>Restore</T>
+                    </Button>
+                  ) : null}
                 </div>
               </li>
             );
@@ -288,6 +354,36 @@ export function HtmlPageReview({
         </ol>
       </section>
       <VersionDiscussion key={libraryEntryKey(entry)} entry={entry} />
+      {comparing ? (
+        <HtmlPageCompare
+          versions={versions}
+          initialBefore={comparing.before}
+          initialAfter={comparing.after}
+          onClose={() => setComparing(null)}
+        />
+      ) : null}
+      {restoring && mayRestore ? (
+        <AlertDialog open onOpenChange={(open) => !open && !saving && setRestoring(null)}>
+          <AlertDialogPopup aboveMedia>
+            <AlertDialogHeader>
+              <AlertDialogTitle>
+                {gt`Restore version ${{ number: restoring.number }}?`}
+              </AlertDialogTitle>
+              <AlertDialogDescription>
+                <T>This makes a copy as the latest version and keeps the full history.</T>
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogClose render={<Button variant="outline" disabled={saving} />}>
+                <T>Cancel</T>
+              </AlertDialogClose>
+              <Button disabled={saving} onClick={() => void restore()}>
+                {saving ? <T>Restoring…</T> : <T>Restore</T>}
+              </Button>
+            </AlertDialogFooter>
+          </AlertDialogPopup>
+        </AlertDialog>
+      ) : null}
     </aside>
   );
 }

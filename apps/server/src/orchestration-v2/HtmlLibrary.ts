@@ -81,6 +81,7 @@ const ToolItem = Schema.fromJsonString(
   Schema.Struct({
     toolName: Schema.String,
     output: Schema.optionalKey(Schema.Unknown),
+    restoredFromVersion: Schema.optionalKey(Schema.Int.check(Schema.isGreaterThan(0))),
   }),
 );
 const decodeToolItem = Schema.decodeUnknownOption(ToolItem);
@@ -154,6 +155,9 @@ function toLibraryEntry(
     projectTitle: row.projectTitle,
     mode: threadMode,
     ...(row.userVersion === 1 ? { editedByUser: true } : {}),
+    ...(row.userVersion === 1 && item?.restoredFromVersion !== undefined
+      ? { restoredFromVersion: item.restoredFromVersion }
+      : {}),
     ...(row.runId === null ? {} : { runId: RunId.make(row.runId) }),
     ...(row.providerInstanceId === null
       ? {}
@@ -191,6 +195,7 @@ export class HtmlLibrary extends Context.Service<
       readonly itemId: TurnItemId;
       readonly updatedAt: string;
       readonly reference: HtmlRenderReference;
+      readonly restoredFromVersion?: number;
     }) => Effect.Effect<void, SqlError | HtmlLibraryEntryNotFoundError>;
     /** The project an artifact belongs to, or undefined when no version of it survives. */
     readonly originProject: (
@@ -634,10 +639,14 @@ const make = Effect.gen(function* () {
     readonly itemId: TurnItemId;
     readonly updatedAt: string;
     readonly reference: HtmlRenderReference;
+    readonly restoredFromVersion?: number;
   }) {
     const payload = encodeToolItem({
       toolName: "html_render",
       output: { htmlRender: input.reference },
+      ...(input.restoredFromVersion === undefined
+        ? {}
+        : { restoredFromVersion: input.restoredFromVersion }),
     });
     const inserted = yield* sql`
       INSERT INTO html_library_user_versions (turn_item_id, thread_id, updated_at, payload_json)
