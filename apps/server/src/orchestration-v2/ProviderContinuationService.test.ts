@@ -10,6 +10,7 @@ import {
   ThreadId,
   type OrchestrationV2ThreadProjection,
   type OrchestrationV2Notification,
+  type OrchestrationV2StoredEvent,
 } from "@t3tools/contracts";
 import * as Clock from "effect/Clock";
 import * as DateTime from "effect/DateTime";
@@ -21,6 +22,7 @@ import * as Option from "effect/Option";
 import * as Queue from "effect/Queue";
 import * as Ref from "effect/Ref";
 import * as Semaphore from "effect/Semaphore";
+import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
@@ -99,9 +101,22 @@ function layerTest(input: {
   readonly dispatched: Queue.Queue<unknown>;
   readonly getThreadRecords: () => Effect.Effect<OrchestrationV2ThreadProjection>;
   readonly beforeDispatch?: (threadId: ThreadId) => Effect.Effect<void>;
+  /** Runs the thread creates while the worker watches it. */
+  readonly createdRuns?: Queue.Queue<RunId>;
 }) {
   const layerThreads = Layer.mock(ThreadManagementService.ThreadManagementService)({
     getThreadRecords: input.getThreadRecords,
+    streamStoredEventsFrom: () =>
+      input.createdRuns === undefined
+        ? Stream.never
+        : Stream.fromQueue(input.createdRuns).pipe(
+            Stream.map(
+              (id) =>
+                ({
+                  event: { type: "run.created", payload: { id } },
+                }) as unknown as OrchestrationV2StoredEvent,
+            ),
+          ),
     dispatch: (command) =>
       (
         ("threadId" in command ? input.beforeDispatch?.(command.threadId) : undefined) ??
@@ -653,6 +668,86 @@ describe("ProviderContinuationService", () => {
         Effect.scoped,
       );
     }),
+  );
+
+  const commandFinished = (
+    dispatchIfCurrent?: ProviderContinuationRequests.ProviderContinuationRequest["dispatchIfCurrent"],
+  ): ProviderContinuationRequests.ProviderContinuationRequest => ({
+    ...request(dispatchIfCurrent, "Command finished."),
+    delivery: "message_text",
+  });
+
+  it.effect("delivers a held message_text wake once, after the known reset", () =>
+    Effect.gen(function* () {
+      const dispatched = yield* Queue.unbounded<unknown>();
+      const claimed = yield* Deferred.make<void>();
+      yield* Effect.gen(function* () {
+        const requests = yield* ProviderContinuationRequests.ProviderContinuationRequests;
+        const guard = yield* makeGuard(claimed);
+        yield* requests.offer(commandFinished(yield* guard.capture));
+        yield* Deferred.await(claimed);
+        // Cursor releases the idle session, and its wake guard, long before the reset.
+        yield* guard.invalidate;
+        assert.isTrue(Option.isNone(yield* Queue.poll(dispatched)));
+        yield* TestClock.adjust("2 hours");
+        const command = (yield* Queue.take(dispatched)) as { readonly text: string };
+        assert.equal(command.text, "Command finished.");
+        yield* Effect.yieldNow;
+        assert.isTrue(Option.isNone(yield* Queue.poll(dispatched)));
+      }).pipe(
+        Effect.provide(
+          layerTest({
+            dispatched,
+            getThreadRecords: () => Effect.succeed(limitedProjection("1970-01-01T01:00:00.000Z")),
+          }),
+        ),
+        Effect.scoped,
+      );
+    }),
+  );
+
+  it.effect.each([
+    ["delivers", "failed", true],
+    ["drops", "rolled_back", false],
+  ] as const)(
+    "%s a message_text wake with no known reset at the thread's next run (limited run %s)",
+    ([, limitedStatus, delivered]) =>
+      Effect.gen(function* () {
+        const dispatched = yield* Queue.unbounded<unknown>();
+        const createdRuns = yield* Queue.unbounded<RunId>();
+        const claimed = yield* Deferred.make<void>();
+        const nextRunId = RunId.make("run-provider-continuation-next-turn");
+        const limited = limitedProjection(null);
+        let current = limited;
+        yield* Effect.gen(function* () {
+          const requests = yield* ProviderContinuationRequests.ProviderContinuationRequests;
+          const guard = yield* makeGuard(claimed);
+          yield* requests.offer(commandFinished(yield* guard.capture));
+          yield* Deferred.await(claimed);
+          yield* TestClock.adjust("30 days");
+          assert.isTrue(Option.isNone(yield* Queue.poll(dispatched)));
+          current = {
+            ...limited,
+            runs: [
+              { ...limited.runs[0]!, status: limitedStatus },
+              { ...limited.runs[0]!, id: nextRunId, ordinal: 2, status: "running" },
+            ],
+          };
+          yield* Queue.offer(createdRuns, nextRunId);
+          if (delivered) yield* Queue.take(dispatched);
+          yield* TestClock.adjust("1 minute");
+          assert.isTrue(Option.isNone(yield* Queue.poll(dispatched)));
+        }).pipe(
+          Effect.provide(
+            layerTest({
+              dispatched,
+              createdRuns,
+              getThreadRecords: () => Effect.sync(() => current),
+            }),
+          ),
+          Effect.scoped,
+        );
+      }),
   );
 
   it.effect("drops a request invalidated while projection is blocked", () => {

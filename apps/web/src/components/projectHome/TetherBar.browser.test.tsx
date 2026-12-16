@@ -266,10 +266,12 @@ describe("TetherBar", () => {
     await readOnlyScreen.unmount();
 
     setup({ runStatus: "running", coordinatorThreadId: coordinatorId });
+    // A wake the outsider asked for itself is not a tether it can manage.
+    mocks.read.mockResolvedValue({ _tag: "Success", value: { tethered: true } });
     await using nonCoordScreen = await render(
       <TetherBar parentRef={scopeThreadRef(envId, outsiderId)} threadId={childId} />,
     );
-    expect(mocks.read).not.toHaveBeenCalled();
+    await expect.poll(() => mocks.read.mock.calls.length).toBeGreaterThan(0);
     await expect
       .element(nonCoordScreen.getByRole("region", { name: "Coordinator tether" }))
       .not.toBeInTheDocument();
@@ -313,11 +315,14 @@ describe("TetherBar", () => {
         projectSettingsOverrides: { [homeProjectId]: { coordinatorThreadId: coordinatorId } },
       }),
     );
-    let tethered = true;
-    mocks.read.mockImplementation(async () => ({ _tag: "Success", value: { tethered } }));
+    let status: { tethered: boolean; reportsToThreadId?: ThreadId } = {
+      tethered: true,
+      reportsToThreadId: coordinatorId,
+    };
+    mocks.read.mockImplementation(async () => ({ _tag: "Success", value: status }));
     mocks.command.mockImplementation(async () => {
-      tethered = false;
-      return { _tag: "Success", value: { tethered } };
+      status = { tethered: false };
+      return { _tag: "Success", value: status };
     });
 
     await using screen = await render(
@@ -327,6 +332,30 @@ describe("TetherBar", () => {
     await userEvent.click(bar.getByRole("button", { name: "Detach" }));
 
     // It can't tether a thread it doesn't coordinate, so there is nothing left to offer.
+    await expect
+      .element(screen.getByRole("region", { name: "Coordinator tether" }))
+      .not.toBeInTheDocument();
+  });
+
+  it("keeps Detach on the thread that still receives reports after losing its role", async () => {
+    setup({ runStatus: "running", coordinatorThreadId: null });
+    let status: { tethered: boolean; reportsToThreadId?: ThreadId } = {
+      tethered: true,
+      reportsToThreadId: outsiderId,
+    };
+    mocks.read.mockImplementation(async () => ({ _tag: "Success", value: status }));
+    mocks.command.mockImplementation(async () => {
+      status = { tethered: false };
+      return { _tag: "Success", value: status };
+    });
+
+    await using screen = await render(
+      <TetherBar parentRef={scopeThreadRef(envId, outsiderId)} threadId={childId} />,
+    );
+    const bar = screen.getByRole("region", { name: "Coordinator tether" });
+    await userEvent.click(bar.getByRole("button", { name: "Detach" }));
+
+    expect(mocks.command).toHaveBeenCalled();
     await expect
       .element(screen.getByRole("region", { name: "Coordinator tether" }))
       .not.toBeInTheDocument();
