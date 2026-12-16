@@ -1,6 +1,7 @@
 import {
   type OrchestrationV2ListHtmlLibraryInput,
   ProjectId,
+  RunId,
   ThreadId,
   TurnItemId,
   WORK_MODE_TAG,
@@ -164,6 +165,7 @@ describe("published HTML library", () => {
               ...source,
               pinned: false,
               itemId: TurnItemId.make("z-source"),
+              runId: RunId.make("source-run"),
               threadId: ThreadId.make("Thread:Source"),
               threadTitle: "Thread:Source",
               projectId: ProjectId.make("project"),
