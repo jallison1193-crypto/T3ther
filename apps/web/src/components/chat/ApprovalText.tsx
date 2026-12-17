@@ -17,7 +17,7 @@ import { cn } from "~/lib/utils";
  * name, and a note says when the text runs past its box. Text too long to show in full is shown
  * as its beginning and its end, with a note between them of how much is left out.
  */
-export function ApprovalText({
+function ApprovalText({
   text,
   label,
   className,
@@ -80,12 +80,14 @@ export function ApprovalRequestText({
   source,
   label,
   fallback,
+  className,
 }: {
   approval: ThreadPendingApproval;
   environmentId: EnvironmentId;
   source?: TurnItemDetailSource | undefined;
   label?: string;
   fallback: string;
+  className?: string;
 }) {
   const target = approval.toolDetail;
   const tool = useTurnItemDetail(
@@ -96,6 +98,7 @@ export function ApprovalRequestText({
     <ApprovalText
       text={approvalToolDetailText(tool.data?.item) ?? (approval.detail || fallback)}
       {...(label === undefined ? {} : { label })}
+      {...(className === undefined ? {} : { className })}
     />
   );
 }

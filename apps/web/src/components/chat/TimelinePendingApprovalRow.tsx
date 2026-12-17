@@ -11,7 +11,7 @@ import { memo, use } from "react";
 import { type PendingApproval } from "../../session-logic";
 import { InlineButton } from "../ui/button";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
-import { ApprovalText } from "./ApprovalText";
+import { ApprovalRequestText } from "./ApprovalText";
 import { ComposerPendingApprovalActions } from "./ComposerPendingApprovalActions";
 import { PushHooksApprovalDetails } from "./PushHooksApprovalDetails";
 import { TimelineRowCtx } from "./timelineRowContext";
@@ -35,8 +35,13 @@ export const TimelinePendingApprovalRow = memo(function TimelinePendingApprovalR
   approval: PendingApproval;
   botAllowRuleTarget?: BotAllowRuleTarget | undefined;
 }) {
-  const { respondingRequestIds, canOperateThread, onRespondToApproval, activeThreadEnvironmentId } =
-    use(TimelineRowCtx);
+  const {
+    respondingRequestIds,
+    canOperateThread,
+    onRespondToApproval,
+    activeThreadEnvironmentId,
+    turnItemSource,
+  } = use(TimelineRowCtx);
   const m = useMessages();
   const presentation = APPROVAL_PRESENTATION[approval.requestKind];
   // T3 Code's own question reads as the app asking: a plain sentence, then what it names.
@@ -89,8 +94,11 @@ export const TimelinePendingApprovalRow = memo(function TimelinePendingApprovalR
             <PushHooksApprovalDetails pushHooks={pushHooks} />
           </>
         ) : (
-          <ApprovalText
-            text={approval.detail || m(presentation.label)}
+          <ApprovalRequestText
+            approval={approval}
+            environmentId={activeThreadEnvironmentId}
+            source={turnItemSource?.detail}
+            fallback={m(presentation.label)}
             label={m(presentation.detailLabel)}
             {...(approval.requestKind === "command"
               ? {}
