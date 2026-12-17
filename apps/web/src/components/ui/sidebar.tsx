@@ -926,7 +926,7 @@ function SidebarRailLabel({
   return (
     <small
       className={cn(
-        "w-full text-2xs font-normal leading-tight",
+        "w-full break-words text-2xs font-normal leading-tight hyphens-auto",
         variant === "rail"
           ? "hidden sidebar-mobile:line-clamp-2"
           : "max-md:line-clamp-2 md:truncate md:text-sm md:font-medium",

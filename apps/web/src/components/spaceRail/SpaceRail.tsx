@@ -140,7 +140,7 @@ function SpaceRailContent() {
       aria-label={gt`Spaces`}
       data-space-rail=""
       className={cn(
-        "relative z-20 flex h-full w-[52px] shrink-0 flex-col sidebar-mobile:w-16 border-r border-sidebar-border bg-sidebar surface-grain text-sidebar-foreground [-webkit-app-region:no-drag]",
+        "relative z-20 flex h-full w-[52px] shrink-0 flex-col sidebar-mobile:w-18 border-r border-sidebar-border bg-sidebar surface-grain text-sidebar-foreground [-webkit-app-region:no-drag]",
         !isMobile && "pt-(--workspace-topbar-height)",
       )}
     >
