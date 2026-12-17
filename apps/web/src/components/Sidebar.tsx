@@ -51,7 +51,7 @@ import {
   THREAD_LIST_SETTLED_PAGE_COUNT,
 } from "@t3tools/client-runtime/state/thread-list";
 import { activeSortKeys, sortSettledThreads } from "@t3tools/client-runtime/state/thread-sort";
-import { threadGroups } from "@t3tools/client-runtime/state/thread-groups";
+import { adjacentGroupMembers, threadGroups } from "@t3tools/client-runtime/state/thread-groups";
 import {
   filterSearchableThreads,
   groupProjectIdsByEnvironment,
@@ -610,7 +610,8 @@ function useSidebarThreads(input: {
   const recentCandidates = flatRecents
     ? sortSidebarRecents([...activeThreads, ...workingThreads, ...settledThreads])
     : EMPTY_THREADS;
-  const recentThreads = recentCandidates.slice(0, recentsVisibleCount);
+  // Group members list together under one heading, as they do in upstream's Active.
+  const recentThreads = adjacentGroupMembers(recentCandidates.slice(0, recentsVisibleCount));
   const hasMoreRecents = recentCandidates.length > recentsVisibleCount;
   const olderThreadListCount = flatRecents
     ? recentsVisibleCount + 1
@@ -2668,10 +2669,13 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     if (boringSidebarEnabled) {
       items.push(...rowsOf(activeThreads, "active"));
     } else {
-      for (const thread of recentThreads) {
-        const key = threadShellKey(thread);
-        items.push({ kind: "thread", key, section: sectionByThreadKey.get(key) ?? "active" });
-      }
+      items.push(
+        ...rowsOf(recentThreads, "active").map((item) =>
+          item.kind === "thread"
+            ? { ...item, section: sectionByThreadKey.get(item.key) ?? item.section }
+            : item,
+        ),
+      );
     }
     if (boringSidebarEnabled && workingThreads.length > 0) {
       items.push({ kind: "marker", marker: "working-header" });
