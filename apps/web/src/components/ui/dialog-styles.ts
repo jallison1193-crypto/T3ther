@@ -3,6 +3,7 @@ const DIALOG_BACKDROP_BASE_CLASS =
 
 const DIALOG_BACKDROP_CLASS = `dialog-backdrop ${DIALOG_BACKDROP_BASE_CLASS}`;
 const DIALOG_MEDIA_BACKDROP_CLASS = `${DIALOG_BACKDROP_BASE_CLASS} bg-black/75 backdrop-blur-none`;
+const DIALOG_ABOVE_MEDIA_CLASS = "z-[70]";
 
 // Placement only, without the open and close motion.
 const DIALOG_POPUP_LAYOUT_CLASS =
@@ -18,6 +19,7 @@ const DIALOG_MOBILE_SHEET_CLASS =
   "max-sm:max-w-none max-sm:rounded-none max-sm:border-x-0 max-sm:border-t max-sm:border-b-0 max-sm:opacity-[calc(1-min(var(--nested-dialogs),1))] max-sm:data-ending-style:translate-y-4 max-sm:data-starting-style:translate-y-4";
 
 export {
+  DIALOG_ABOVE_MEDIA_CLASS,
   DIALOG_BACKDROP_CLASS,
   DIALOG_MEDIA_BACKDROP_CLASS,
   DIALOG_MOBILE_SHEET_CLASS,

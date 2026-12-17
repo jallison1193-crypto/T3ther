@@ -30,7 +30,7 @@ import { resolveSidebarRowLayout } from "./sidebar/sidebarRowLayout";
 import { isMacPlatform } from "@t3tools/shared/keybindings";
 import { AsyncResult } from "effect/reactivity";
 import { describe, expect, it, vi } from "vite-plus/test";
-import { page, userEvent } from "vite-plus/test/browser";
+import { cdp, page, userEvent } from "vite-plus/test/browser";
 import { useState } from "react";
 
 import { act, fakeTimers, render, stubGlobal } from "../../test/render";
@@ -45,6 +45,7 @@ import { useThreadRouteTarget } from "../hooks/useThreadRouteTarget";
 import { I18nProvider } from "../i18n/I18nProvider";
 import { createWorkspaceFocusController, workspaceAreaProps } from "../lib/workspaceFocus";
 import { readLocalApi } from "../localApi";
+import { dismissContextMenu, showContextMenuFallback } from "../contextMenuFallback";
 import {
   readEnvironmentServerConfigLoaded,
   readThreadShell,
@@ -66,7 +67,7 @@ import Sidebar from "./Sidebar";
 import { THREAD_JUMP_HINT_SHOW_DELAY_MS } from "./Sidebar.logic";
 import { SortableThreadRow } from "./sidebar/SidebarThreadRow";
 import { SharedTooltipProvider } from "./ui/shared-tooltip";
-import { SidebarProvider } from "./ui/sidebar";
+import { SidebarProvider, useSidebar } from "./ui/sidebar";
 
 vi.mock(import("../state/olderSettledShelf"), async (original) => {
   const actual = await original();
@@ -117,6 +118,39 @@ function project(id: string): Project {
     scripts: [],
   };
 }
+
+it("shows the limited status on the thread row until the run recovers", async () => {
+  const parent = project("limits");
+  const thread = threadShell(parent.id, 1);
+  vi.mocked(useProjects).mockReturnValue([parent]);
+  vi.mocked(useThreadRouteTarget).mockReturnValue(null);
+  vi.mocked(useQuietThreadShells).mockReturnValue([
+    {
+      ...thread,
+      runtime: {
+        status: "failed",
+        activeRunId: null,
+        providerInstanceId: thread.modelSelection.instanceId,
+        providerName: "codex",
+        lastError: "Usage limit reached",
+        lastErrorClass: "usage_limit",
+        updatedAt: thread.updatedAt,
+      },
+    },
+  ]);
+  const renderSidebar = () => (
+    <SidebarProvider>
+      <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+    </SidebarProvider>
+  );
+  await using screen = await render(renderSidebar());
+  const row = screen.getByRole("button", { name: /Thread 1/ });
+  await expect.element(row.getByText("Limited", { exact: true })).toBeVisible();
+
+  vi.mocked(useQuietThreadShells).mockReturnValue([thread]);
+  await screen.rerender(renderSidebar());
+  await expect.element(row.getByText("Limited", { exact: true })).not.toBeInTheDocument();
+});
 
 describe("sidebar header new thread", () => {
   it("opens No project from the header with no projects", async () => {
@@ -332,7 +366,8 @@ it("keeps a snoozed thread out of Recents until its wake time", async () => {
     </SidebarProvider>,
   );
   const snoozedSection = screen.getByTestId("sidebar-snoozed-shelf-toggle");
-  const snoozedRow = screen.getByRole("button", { name: /Thread 2/ });
+  // Anchored: without app CSS the row's touch-only "Thread actions for …" button is exposed too.
+  const snoozedRow = screen.getByRole("button", { name: /^Thread 2/ });
   await expect.element(snoozedSection).toHaveAttribute("aria-expanded", "false");
   await expect.element(snoozedRow).not.toBeInTheDocument();
   const toggle = snoozedSection.element() as HTMLElement;
@@ -1934,5 +1969,86 @@ describe("sidebar thread project name", () => {
     await expect
       .element(screen.getByRole("button", { name: "Thread 0, storefront" }))
       .toBeInTheDocument();
+  });
+});
+
+function MobileSheetProbe() {
+  const { openMobile, setOpenMobile } = useSidebar();
+  return (
+    <button type="button" onClick={() => setOpenMobile(true)}>
+      {openMobile ? "Sheet open" : "Sheet closed"}
+    </button>
+  );
+}
+
+async function useTouch() {
+  const touch = (enabled: boolean) =>
+    (cdp() as unknown as { send: (method: string, params: object) => Promise<void> }).send(
+      "Emulation.setTouchEmulationEnabled",
+      {
+        enabled,
+        ...(enabled ? { maxTouchPoints: 5 } : {}),
+      },
+    );
+  await touch(true);
+  return { [Symbol.asyncDispose]: () => touch(false) };
+}
+
+async function usePhoneViewport() {
+  const viewport = { width: window.innerWidth, height: window.innerHeight };
+  await page.viewport(390, 844);
+  return { [Symbol.asyncDispose]: () => page.viewport(viewport.width, viewport.height) };
+}
+
+describe("sidebar thread menu on a phone", () => {
+  it("reaches rename through the row's more button on touch, inside the drawer", async () => {
+    await using _viewport = await usePhoneViewport();
+    await using _touch = await useTouch();
+    using stack = new DisposableStack();
+    const style = document.createElement("style");
+    style.textContent = appCss;
+    document.head.append(style);
+    stack.defer(() => style.remove());
+    vi.mocked(useEnvironmentScope).mockReturnValue(true);
+    vi.mocked(readEnvironmentScope).mockReturnValue(true);
+    stack.defer(() => {
+      vi.mocked(useEnvironmentScope).mockReset();
+      vi.mocked(readEnvironmentScope).mockReset();
+      dismissContextMenu(false);
+    });
+    const activeProject = project("active");
+    const thread = threadShell(activeProject.id, 0);
+    const threadRef = { environmentId: activeProject.environmentId, threadId: thread.id };
+    vi.mocked(readLocalApi).mockReturnValue({
+      contextMenu: { show: showContextMenuFallback },
+    } as unknown as LocalApi);
+    vi.mocked(useProjects).mockReturnValue([activeProject]);
+    vi.mocked(useQuietThreadShells).mockReturnValue([thread]);
+    vi.mocked(useThreadRouteTarget).mockReturnValue({ kind: "server", threadRef });
+    vi.mocked(useHandleNewThread).mockReturnValue({
+      activeDraftThread: null,
+      activeThread: null,
+      defaultProjectRef: {
+        environmentId: activeProject.environmentId,
+        projectId: activeProject.id,
+      },
+      defaultProjectFallbackReady: true,
+      handleNewThread: vi.fn().mockResolvedValue(null),
+      routeDraftId: null,
+      routeThreadRef: threadRef,
+    });
+    await using screen = await render(
+      <SidebarProvider>
+        <MobileSheetProbe />
+        <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+      </SidebarProvider>,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Sheet closed" }));
+    const more = page.getByRole("button", { name: "Thread actions for Thread 0" });
+    await expect.element(more).toBeVisible();
+    await more.click();
+    await page.getByRole("menuitem", { name: "Rename thread" }).click();
+    await expect.element(page.getByRole("textbox", { name: "Thread title" })).toBeVisible();
+    await expect.element(screen.getByRole("button", { name: "Sheet open" })).toBeInTheDocument();
   });
 });

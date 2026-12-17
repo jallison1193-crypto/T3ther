@@ -7,6 +7,7 @@ import "./index.css";
 
 import { trackKeyboardLayout } from "./keyboardLayout";
 import { hasCloudPublicConfig, resolveCloudPublicConfig } from "./cloud/publicConfig";
+import { trackVisualViewport } from "./lib/visualViewport";
 import { isElectron } from "./env";
 import { startAppServices } from "./appInit";
 import { AppRoot } from "./AppRoot";
@@ -15,6 +16,8 @@ import { chunkLoadState } from "./lib/chunkReloadGuard";
 
 const stopTrackingKeyboardLayout = trackKeyboardLayout();
 import.meta.hot?.dispose(stopTrackingKeyboardLayout);
+const stopTrackingVisualViewport = trackVisualViewport();
+import.meta.hot?.dispose(stopTrackingVisualViewport);
 
 const router = startAppServices();
 

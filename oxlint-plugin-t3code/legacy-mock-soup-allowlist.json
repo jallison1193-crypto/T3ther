@@ -316,6 +316,7 @@
   "apps/web/src/components/preview/PreviewView.browser.test.tsx",
   "apps/web/src/components/preview/agentOpenedPreviews.test.ts",
   "apps/web/src/components/preview/closePreviewSession.test.ts",
+  "apps/web/src/components/projectHome/ProjectHomeMobile.browser.test.tsx",
   "apps/web/src/components/projectHome/TetherBar.browser.test.tsx",
   "apps/web/src/components/projectScriptEditor.browser.test.tsx",
   "apps/web/src/components/projects/ProjectsPage.browser.test.tsx",

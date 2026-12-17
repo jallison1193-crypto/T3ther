@@ -2,7 +2,14 @@ import { T } from "gt-react";
 import { ArrowDownIcon, ArrowUpIcon } from "lucide-react";
 import { type ComponentProps, type ReactNode, type RefObject } from "react";
 
-import { Command, CommandFooter, CommandInput, CommandPanel } from "./ui/command";
+import { Button } from "./ui/button";
+import {
+  Command,
+  CommandDialogClose,
+  CommandFooter,
+  CommandInput,
+  CommandPanel,
+} from "./ui/command";
 import { Kbd, KbdGroup } from "./ui/kbd";
 
 /**
@@ -65,17 +72,31 @@ export function CommandPaletteContent({
   return (
     <div className="contents" data-testid={testId}>
       <Command {...commandProps}>
-        <div className="relative">
-          <CommandInput
-            autoFocus={false}
-            {...inputProps}
-            ref={(input) => {
-              if (!input) return;
-              restorePendingSelection(input, pendingSelectionRef);
-              claimFocusInOpenDialog(input);
-            }}
-          />
-          {inputAccessory}
+        <div className="flex items-center">
+          <div className="relative min-w-0 flex-1">
+            <CommandInput
+              autoFocus={false}
+              {...inputProps}
+              ref={(input) => {
+                if (!input) return;
+                restorePendingSelection(input, pendingSelectionRef);
+                claimFocusInOpenDialog(input);
+              }}
+            />
+            {inputAccessory}
+          </div>
+          {/* Phones have no Escape key, and little backdrop to tap. */}
+          <CommandDialogClose
+            render={
+              <Button
+                variant="ghost-muted"
+                size="sm-touch"
+                className="mr-2 hidden sidebar-mobile:inline-flex"
+              />
+            }
+          >
+            <T>Close</T>
+          </CommandDialogClose>
         </div>
         <CommandPanel
           className={

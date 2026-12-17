@@ -131,6 +131,7 @@ it("returns streaming previews and final text from an isolated process", async (
 
 const vadFixture = ({
   streaming = false,
+  voiceThreshold = 0.5,
   failVad = false,
   failVadLoad = false,
   failAsr = false,
@@ -150,7 +151,7 @@ const vadFixture = ({
               const firstFrame = at;
               const probs = [];
               while (pending.length >= 512 || final && pending.length) {
-                probs.push(pending[0] > 0.5 ? 0.9 : 0);
+                probs.push(pending[0] > ${voiceThreshold} ? 0.9 : 0);
                 pending.splice(0, 512); at++;
               }
               return { firstFrame, probs };
@@ -180,6 +181,33 @@ const vadFixture = ({
       };
     }};
   `)}`;
+
+it("rechecks quiet audio rejected by Silero without bypassing silence filtering", async () => {
+  for (const streaming of [false, true]) {
+    const model = await loadNativeSpeechModel(
+      "asr.gguf",
+      new AbortController().signal,
+      vadFixture({ streaming, voiceThreshold: 0.05 }),
+      "cpu",
+    );
+    try {
+      const quiet = new Float32Array(2048).fill(0.002);
+      const noise = new Float32Array(2048).fill(-0.002);
+      const options = { timestamps: "none" } as const;
+      expect((await model.transcribe(quiet, options, true, "vad.gguf")).text).not.toBe("");
+      expect((await model.transcribe(noise, options, true, "vad.gguf")).text).toBe("");
+      for (const pcm of [quiet, noise]) {
+        await model.begin(options, true, "vad.gguf");
+        await model.feed(pcm.slice(0, 1024));
+        await model.feed(pcm.slice(1024));
+        const text = await model.finish();
+        expect(text.length > 0).toBe(pcm === quiet);
+      }
+    } finally {
+      await model.dispose();
+    }
+  }
+});
 
 it("filters silence and preserves partial speech through the production worker and resets between recordings", async () => {
   for (const streaming of [false, true]) {

@@ -9,6 +9,7 @@ import { EVENT_CODE_SHORTCUT_KEYS } from "./keybindings.ts";
 import { graphemeCutIndex } from "./String.ts";
 
 export const HTML_RENDER_TOOL_NAME = "html_render";
+export const HTML_RENDER_FRAME_SANDBOX = "allow-scripts allow-forms";
 export const HTML_RENDER_MIN_HEIGHT = 80;
 export const HTML_RENDER_MAX_HEIGHT = 2000;
 // A client fits the frame to the live page up to this height. It only stops a
@@ -286,7 +287,7 @@ export const HTML_RENDER_LAYOUT_GUIDE = [
 ].join(" ");
 
 const HOST_CONTEXT_CHANGED_METHOD = "ui/notifications/host-context-changed";
-const OPEN_LINK_METHOD = "ui/open-link";
+export const OPEN_LINK_METHOD = "ui/open-link";
 const SIZE_CHANGED_METHOD = "ui/notifications/size-changed";
 // Custom bridge forwards app shortcuts because focused frames otherwise capture them.
 const SHORTCUTS_METHOD = "t3/notifications/shortcuts";

@@ -404,6 +404,7 @@
   "0437f14dc850d81d": [["environment"], " load preference"],
   "04481c193cb84b5b": ["Check out ", ["pullRequest"], "?"],
   "0449dbaf4b856fcd": "Start recording the preview browser",
+  "044afcb0ca6a65e0": "Reset auto-settle on merge to default",
   "0456cc6a5159b7f9": "Open Sharing & access",
   "0458289e876625d8": ["View commit ", ["sha"]],
   "045ede436cff0fe1": ["Maximize panel (", ["shortcut"], ")"],
@@ -535,6 +536,7 @@
   "05ef30f104d234b1": "Relay offline",
   "05f89c8c6ec39a3f": "Running",
   "05feec65e7f5810d": "Terminal: Previous",
+  "06029518ea3006ae": ["Update ", ["version"], " is downloaded. Restart to install it."],
   "0611af5c77d01f62": "In this repository",
   "06159fe223ae0433": "Skip code blocks",
   "061db4286660c980": "This device is offline",
@@ -645,6 +647,7 @@
   "075398ac562d74b0": "Disconnect agent session",
   "0757781b553d5bb3": "Reopening...",
   "075797c48575b7e8": "Show markdown source",
+  "0757a71e5a444297": [["providerName"], " usage limit reached"],
   "075d29f5f2849178": "Apps that require their own client ID cannot connect.",
   "0765135698602fa1": "Latitude",
   "077259073ec2e2e7": "No scheduled tasks yet",
@@ -706,12 +709,14 @@
   "0802d64f4f238b65": "Use the arrow keys to move this item: left and right within its line, up and down to another line.",
   "080eb3470f82e647": "This provider is installed but disabled for new sessions in T3ther.",
   "080ef65b235039f8": "Invalid pairing token. Check the token and try again.",
+  "081fc4364e56e4a6": "Before version",
   "08247dd39b0c85ff": "Assignee",
   "082c6baa31baf1c7": "Remove custom model",
   "082d6b5048cbd8b4": "Use a terminal",
   "08313078e159e90b": "Select ref",
   "0832a03c4dc5eac4": "Created thread",
   "0835c108d19201de": "Run on",
+  "083607c9731cf2e5": "dev nightly latest channel artwork pill label hide none",
   "083d5ea0ddfdc86c": "Could not read this file.",
   "08434be2072a0dad": "No favorites yet",
   "08450a53b35a1bec": ["Updating ", ["count"], " environments…"],
@@ -1080,6 +1085,7 @@
   "0bfd940ca0057c26": "scroll",
   "0bfeccb3889fefd7": "Comment",
   "0c026221dcd2820b": "Add an HTTP quota source",
+  "0c02cf8a612234ad": "User edit",
   "0c03164f7ad43ad4": "Minimize",
   "0c034466ee848dbd": "No patch available for this selection.",
   "0c081aa150cccda2": [
@@ -2078,6 +2084,7 @@
   "1813954669ddaa0c": "Set how wide messages and the composer can grow on large screens.",
   "1815b62081d354ef": "Install the extension",
   "181c55b9cc91f9b9": "Skip compaction and send this message",
+  "182049c015041be2": "Reopen",
   "18273c2a28431fd9": "Clicking a pull request link opens it in T3ther. Turn off to open pull request links like any other link, on your git host.",
   "182751b6ee839a4a": [
     "answered",
@@ -2468,6 +2475,7 @@
   ],
   "1c5879d287821457": "Set as default",
   "1c5bbc27975de5fd": [["count"], "d"],
+  "1c5bd1c48e01c189": "Environment identification",
   "1c5c9c9f9ad34439": "Select environment",
   "1c5d25b5c3efcf91": "SSE transport",
   "1c62465168172651": "Sync branch",
@@ -2661,6 +2669,7 @@
   "1ea98fb1513b6a6b": "Failed to copy browser URL to the clipboard.",
   "1eaee247ae41504e": [["host"], "'s tunnel address did not resolve"],
   "1ebdd631272d5865": ["Could not load vcs refs: ", ["cause"]],
+  "1ec29951595ac629": "Source changes",
   "1ec7e7bb272d81c4": "Higher values make menus, dialogs, and the composer more solid.",
   "1ecf552066a9867c": ["Send ", ["signal"]],
   "1ed037385c0ab77b": "This project's servers",
@@ -2764,6 +2773,7 @@
   "1fc22d9ddebdebbc": "Signing in...",
   "1fc8349c3ff7e61a": "Your projects",
   "1fc9a5b50f2757e7": "Could not open the thread window",
+  "1fca1839145ce174": ["Update ", ["version"], " is available."],
   "1fd1fd941607f813": "Failed to load the t3 command state.",
   "1fd36ece520b22eb": "Robot",
   "1fd83569bffef27c": "Unsnooze",
@@ -2979,6 +2989,7 @@
     ["source"],
     " it can reach."
   ],
+  "228fbe1ed8abbc08": "Settle a thread when its pull request merges. Closed pull requests still settle automatically.",
   "22a16f432d5a000e": "No simulators or emulators were found on this environment.",
   "22ab13452c9af08b": [
     "Resolve a ",
@@ -3015,6 +3026,7 @@
   "22c11a0a71dcce05": "Checked out here",
   "22c2d1815cdc19fc": ["Open in ", ["environment"], "'s browser"],
   "22cdd22bba830acc": "Delete",
+  "22d3f0e1457aa0f7": "Could not restore the version.",
   "22e18a62399d020f": "Coordinator",
   "22ebda96e6e5d30b": "Update track",
   "22f467e9b33118ac": "Read CI logs",
@@ -3276,6 +3288,7 @@
   "25a62c0f3cb82bf9": "Choose an agent",
   "25aabb11cf5057a7": "Tests",
   "25acf871e04fd9e1": ["Moving to ", ["machine"], " when this turn ends"],
+  "25b5fb9df92bfc1c": "Agent run",
   "25bfc71fd9b92d9e": "A background prompt could not be sent",
   "25c54cb7dd700f4e": "Open bot page",
   "25c5ce0cd564a6eb": [["option"], " On"],
@@ -3592,6 +3605,7 @@
   "28dc849a7db65cd8": "SSH target",
   "28e1e0f4e813baf8": ["Delete bot \"", ["name"], "\"?"],
   "28e4f6483f3e2667": "Opens it on the thread whose agent is using this computer, without taking focus.",
+  "28ea9022c54b7508": "Page review",
   "28fdf0a0fe944330": "This TIFF compression is not supported.",
   "28febb238a1a8954": "Sign in to T3 Connect with the account this environment is linked to.",
   "290697130e4e1406": "Reconnecting",
@@ -3890,6 +3904,7 @@
   "2c2a108aee32383b": ["Downloading ", ["name"]],
   "2c2b437431e4cd1d": "No providers available",
   "2c3e0ec0fbb00819": "Copy commit SHA",
+  "2c3ec86b57615c62": "No source changes.",
   "2c451ef753d87b29": "Check access before saving",
   "2c50aed59a4f08c7": [["value"], "m"],
   "2c55e87df6e25a97": ["Chapter ", ["page"], " of ", ["count"]],
@@ -3914,7 +3929,6 @@
   "2cab5cc58b8bf952": "Device tool versions have not been checked.",
   "2cad525285e75653": "Describe what this bot should do on every run.",
   "2cbe9321e5d8acd4": "Auto-settle inactive threads",
-  "35529621835469c0": "Any new activity un-settles a thread automatically.",
   "2cc1ee6977e4b43a": "Approve the app on GitHub to finish signing in.",
   "2cca418a60f63106": "Active",
   "2cceb4a0925c8b62": "On",
@@ -4083,6 +4097,7 @@
   "2e884d1919abbaa9": [["device"], " connected through ", ["product"], ". Not you? Review it."],
   "2e8d6bb7d3ab294e": ["Select ", ["provider"]],
   "2e90146a23faa738": "Ask anything. @ files, $ skills, / commands",
+  "2e9a1392a234f298": "Could not update the review.",
   "2e9a6585b67178ab": [["label"], ": ", ["remaining"], "% left"],
   "2eadad21918d4f2e": "Previous chapter",
   "2eb4c8fb1748b5c1": ["Could not save thread: ", ["cause"]],
@@ -4235,6 +4250,7 @@
       }
     ]
   ],
+  "2fafcb0f60e12c13": "Restoring…",
   "2fb402f2177b704f": "Could not copy MCP URL",
   "2fb51cfdb4d12f03": "Choose a color",
   "2fb782bec62626a2": "Error text",
@@ -4714,6 +4730,7 @@
   "34eb59d0956c8bd9": "On webhook",
   "34ec2921ef755336": "Electron main",
   "34edf13e0fbde802": "Enter a project path.",
+  "34f4b437cbb4420b": "Compare versions",
   "34f7bd80a5a3a29d": "This server did not apply the library change.",
   "34fd3a406e968395": ["Review: ", ["label"]],
   "351268d8c7a203d7": "This connection cannot upload attachments.",
@@ -4780,6 +4797,7 @@
   "353cf4b9aaab5043": "Ask a question",
   "35461566f5b6cd17": "Could not create relay environment link challenge.",
   "3546c3e46177f266": ["Apps on this machine reach it at localhost:", ["port"], "."],
+  "35529621835469c0": "Any new activity un-settles a thread automatically.",
   "355422b3b11276a5": [["size"], " KB"],
   "355a2fee28a2a337": "Bars",
   "355f11d151598dc4": "Get orchestration capabilities",
@@ -4937,6 +4955,7 @@
   "36a859115a6595f4": "Edit in the composer",
   "36b5b57c2ddb3857": "Folder name",
   "36b67972144524cb": "Link one in Settings",
+  "36c17961e808d4e3": "Source unavailable.",
   "36c3c1ac348e56a6": "Go to Library",
   "36c667ef3056f8c7": "Unknown error opening file.",
   "36c7621ada1896ee": "Navigation entries",
@@ -5104,7 +5123,6 @@
     }
   ],
   "388f38e8ab00ab3f": "Keep threads with a PR",
-  "a615ef88ebb1a9d0": "Inactivity does not settle threads with a pull request. Merge and close still do.",
   "3891abbe6d922b98": "Unlink from thread",
   "3895fcb949593725": [
     [
@@ -5117,6 +5135,7 @@
     ]
   ],
   "38961df1c9b91935": "Paste an emoji",
+  "389a4d52ff5661d2": "Comments on this version",
   "38a217dd7e45602f": "Unavailable environment",
   "38a44e5419e8155a": [["organization"], "'s policy does not allow connecting from other devices."],
   "38b344bfa7d50343": "Alias",
@@ -5488,6 +5507,7 @@
   "3bd17825c03a079e": "Remove from this device",
   "3bd49cfd79716c62": "Books",
   "3bd99f4244a51051": "Update check failed.",
+  "3be5e861584671ad": ["Could not install update ", ["version"], "."],
   "3be8820e21d6191e": "View terminals",
   "3beca7be805e2714": "Physical activity",
   "3bf1007d65221692": "Use a separate source control writer model",
@@ -5575,6 +5595,7 @@
   "3cb31c997484d8aa": "Message",
   "3cbac41eddac50a5": "Monitor",
   "3cbbd60df20d4944": "Choose project icon",
+  "3cc078ae43f2e02e": "Update download",
   "3cc17a9a8be985ae": ["Install ", ["version"]],
   "3cc32df61355aeb3": "Save and finish",
   "3cd02de4e4cc8443": "Add to favorites",
@@ -5983,6 +6004,7 @@
   "406c5498b85143cb": ["Skill: ", ["name"]],
   "406cdde8249ecb16": "Narrow your search to find more pull requests.",
   "407884d418462d6c": "The first run starts a thread with the workspace and model below. Later runs post there, each in a fresh session without earlier runs' context.",
+  "407cd0ed4fc2cedc": "Open full size",
   "407cf5c07f44ac11": "Enable auto-merge",
   "407cff79abdeff12": [
     [
@@ -6088,7 +6110,6 @@
   "41301931ddd142c7": [["used"], " of ", ["total"], " used, ", ["free"], " free"],
   "4133604b272aa20f": "Conversations not on the diff loaded so far",
   "4133fd562fbb0859": [["label"], ": Unavailable. ", ["message"]],
-  "4135d4b702fde4fb": "Paste a one-time token or pairing secret",
   "413f7381578f8980": "Copied error",
   "414190e8b9791f9d": "Companion window size",
   "414c9ade40857df8": "Number",
@@ -6195,6 +6216,7 @@
   "4232ec1946495fe2": "Loading threads",
   "423906ca882e2e7a": "Could not update network access",
   "42477c06fd4c7f42": "Test microphone",
+  "425ff42fd73eed2e": ["Restored from version ", ["number"]],
   "426354e32729bb5a": "Clear",
   "426df1de18b74783": "Could not save bot",
   "426e688beafeafb5": "Ask for a secret",
@@ -6460,6 +6482,7 @@
     ". The run goes on without you."
   ],
   "4537902f73ad3e03": ["Go to ", ["space"]],
+  "453894637a81520e": "Resolved",
   "453dc3b2f0e25df0": [
     "Unable to load the ",
     {
@@ -6868,7 +6891,6 @@
       }
     ]
   ],
-  "48ccf4190b671dc7": ["Resets ", ["time"]],
   "48ce6c77a1a4c1a7": ["Could not update ", ["environment"], " server"],
   "48d07cf868d5d835": "Recording interrupted",
   "48d82f4386068679": "Pull requests in this project start with this method.",
@@ -7047,6 +7069,7 @@
   "4ab3f217246fe953": "laugh",
   "4ab74e5b04bcbbdb": "Sign in to T3 Connect before loading relay data.",
   "4aba6b8ab9dc0484": "Light",
+  "4abee348e58b2712": "Restart to update",
   "4ac409f8bf70ce6e": "Other",
   "4ac4425e9c5460e8": "Could not load this item.",
   "4adc3cf341942f27": [
@@ -7094,6 +7117,7 @@
   "4b3db949f2222922": "Reset review guide instructions to default",
   "4b4347a583a51a97": "Needs you",
   "4b45e056cfaefaf6": "Dismiss from thread",
+  "4b47d9529ee214fb": "Comments unavailable.",
   "4b4e3f89847aaaef": [
     [
       "count",
@@ -7321,6 +7345,7 @@
   "4d1ac47e59ac5c68": "Uses SSE, which T3 Code doesn't support.",
   "4d1ce2c25d0cde77": "Prefix",
   "4d23b5f990f701dd": "Two-way",
+  "4d25254b06677a81": "Resolve",
   "4d26c41ab19b17bb": "Review guide instructions",
   "4d2f2a8680252882": "Output",
   "4d3ededd912e3b5d": "Click-through during computer use",
@@ -7382,8 +7407,6 @@
   "4e3651869ea68676": "Setup progress",
   "4e36ecfa529e06a6": "Approval",
   "4e3942af3dfcf2dc": "Sync minimap to system audio",
-  "1c5bd1c48e01c189": "Environment identification",
-  "083607c9731cf2e5": "dev nightly latest channel artwork pill label hide none",
   "4e3d361728cb9b37": "Read only",
   "4e4aef4304d3d46b": "Return to main window",
   "4e4c2216dece760d": "Enabling...",
@@ -8363,6 +8386,7 @@
   "58a065da212cdd50": "Network access",
   "58a95270c996a4c9": ["Running low on disk space · ", ["free"], " free"],
   "58ac05b9fbce58ce": "Stopping...",
+  "58b43ae5c83d2168": "Loading source…",
   "58b486c702e22919": "Summarize your review (optional)",
   "58b82eb1b1c08051": ["Downloaded ", ["fileName"]],
   "58be89b53188dea6": "This permanently clears conversation history for this thread.",
@@ -8524,6 +8548,7 @@
     },
     ", so requests here use your own GitHub login and its lower rate limit."
   ],
+  "5a1bc8d46fe31c17": ["T3ther ", ["version"], " is the newest version."],
   "5a1e279044183e5f": "Failed to save action.",
   "5a23363fdeebac94": [
     "Update this app and ",
@@ -9789,7 +9814,6 @@
   "687d9e0b04e5d23e": "Add a comment",
   "687f81dd084a5ab0": "The rest of this diff could not be loaded.",
   "688481c7d3782a33": "New worktree",
-  "68898ceffcc969e0": "Update available.",
   "688fefe633059e3b": "Approvals",
   "6899ece6b5c96d88": "A line or record exceeds the 1 MB preview limit.",
   "689aaab6a2ebc383": ["New thread (", ["shortcut"], ")"],
@@ -10626,6 +10650,7 @@
   "6f99299bcc321604": "This environment's T3 server chooses device tool versions for itself and its SSH hosts. Update that server to receive newer tool versions; updating only your browser or mobile app does not update a remote server.",
   "6f9afd26b0a99540": "Choose machine…",
   "6fa695d3a822bb9e": "Sign in to T3 Connect",
+  "6fbe3421e2527dd8": "Reset time unknown",
   "6fc1033f8bf7f4ed": "Interval",
   "6fc38d4f0413a5d5": "Too many machines are waiting for this address.",
   "6fc4482855a523db": "Failed to copy terminal selection to the clipboard.",
@@ -10666,6 +10691,7 @@
     }
   ],
   "7049e87ccfd8354b": "Reveal in File Explorer",
+  "7050cd507ede0fab": "Delete settled worktrees",
   "705185649eb930eb": "Diff whitespace changes",
   "705547f361b619a6": "Use for light mode only",
   "705c9ba0d67d6903": "Trace",
@@ -10838,6 +10864,7 @@
   "7237ac10d727f112": "Relay environment unlinking timed out.",
   "723d88a5fa7e2fdd": "No matching files.",
   "72459557623bb3a4": "Reset font smoothing to default",
+  "724934651fc61376": "Post comment",
   "724c25945d4c04d5": ["The configured ", ["name"], " binary is unavailable."],
   "724d858915fac684": "Review",
   "725e0b814b03df29": "Simulator input is unavailable",
@@ -11683,6 +11710,7 @@
       }
     ]
   ],
+  "79ffcac536f80d2a": ["Project actions for ", ["name"]],
   "7a011c17a2c1423b": "Fast mode",
   "7a04546cd84a02fd": "The model reloads the next time you transcribe.",
   "7a0519cb192a9918": "Reading…",
@@ -11988,6 +12016,7 @@
     },
     ". Go home to choose a project or start a thread."
   ],
+  "7cc78ec952cc53af": "Write a reply…",
   "7cda14a9e8aaefb0": "Stopped",
   "7cdd2d273988c65d": "Token endpoint, if not on the issuer's address",
   "7cdfefe912b362f2": "Right Panel: Close",
@@ -12325,7 +12354,6 @@
   "80d6f348b2263cd0": "Setting saved on some environments",
   "80d7f39019e4e48e": "Resource timeline",
   "80de5b45f1bfe113": "Failed to resume goal.",
-  "80dfbd830cae1af9": "Reset time unavailable; retry manually",
   "80efb3b748eec039": [["counts"], " on every machine"],
   "80f2e896f90df81a": "The environment is not connected.",
   "80f4072d6a200117": "Checking out...",
@@ -12844,6 +12872,7 @@
   "87116d3aa4641da2": "Default permissions",
   "8717a38de691b3cc": "Pick a date and time.",
   "8718916fbebbc891": "Search languages",
+  "871abf86cd0e7b2a": "Return to pane",
   "871c4d2ef9412bb1": "Servers from your agents' own configs. Adding one copies it to T3 Code without changing their files.",
   "8720be333fca5a0d": "Library mode filter",
   "8721fa7a02392088": "Next Sunday",
@@ -12893,6 +12922,7 @@
   "878dcb18b94a11d9": ["Page ", ["number"]],
   "878dfa56ffa95ed2": ["Increase ", ["label"]],
   "87925bc70e6eb4fb": "Reset clone into host folders to default",
+  "879517a87f3c2806": "Another update task is running. Try again in a moment.",
   "8799017564b99353": "Waiting for the native process monitor.",
   "879a50cb8891852d": "Filter colors",
   "879ba17e4841fdc9": "Slowest Spans",
@@ -13532,6 +13562,7 @@
       }
     ]
   ],
+  "8dd1af28f77c440a": "Reply",
   "8dd6a09ff50a2861": "L",
   "8ddb4a77c3d05bb4": "Checkpoint captured",
   "8dde65fb15633837": "Opening it in the environment’s browser, which reaches its network",
@@ -13795,6 +13826,7 @@
   "90fc5f40ed8b2f39": "Off",
   "91024f68f8908901": "No MCP servers",
   "91036859cbc457cc": "Terminal paste interrupted. Paste again when the terminal is ready.",
+  "91173746c46ecf34": ["Restore version ", ["number"]],
   "9118979e7d982335": "Ready for review",
   "9119efe941b9fc8c": "Locked",
   "911b93b1f5237e0a": ["Agent token · ", ["label"]],
@@ -13871,6 +13903,7 @@
   "91cc78b8513ee55c": [["domains"], " and ", ["last"]],
   "91d4bb5c268624f3": "Refresh",
   "91d60479372e2ffe": "Select a thread to inspect turn diffs.",
+  "91da449790ce46a1": "Version history",
   "91dd9851247de1ac": "this environment",
   "91e4ed7a746704a2": ["Failed to write the theme library to ", ["storageKey"], "."],
   "91e5a2ee6062eb33": [
@@ -13889,7 +13922,6 @@
   "921d084f1108785b": "Machine",
   "921e608e5fef7ef6": "Error",
   "9223c987b1aa4fd1": [["section"], " files"],
-  "922783a6b2755f58": "Install failed.",
   "922ad738dc8c3f75": "Capture a window and attach it to your current draft.",
   "92331a279d905231": "Logs endpoint",
   "923433741e1c10a2": "Connected",
@@ -14324,6 +14356,7 @@
   "9707bea3eb79cb1a": "Plain HTTP to another machine; T3 Code won't send it a sign-in.",
   "97159b8f9c3349a4": "usage quota rate limit reset recover continue",
   "971b21465081ce11": "Sending when ready",
+  "97327a5d0193f6d9": "Previews",
   "97338960aeefa5d8": "Worktree cleanup",
   "9734646e5b74dc5a": "Pairing code refused",
   "973682dea38b30bc": "Open Privacy & Security → Full Disk Access manually.",
@@ -14382,6 +14415,7 @@
   "97f7b4eb0cb13847": ["Linked ", ["source"], " and ", ["target"], " both ways"],
   "97f8c83ea826b655": "Could not unpin environment",
   "97fbdbbff412a096": [["connected"], " of ", ["total"], " connected"],
+  "97fde2134afaabed": "Post reply",
   "9803dfd08a05cafe": "Resize the preview browser",
   "980cff31e6185c9d": "Make room for this message's attachments in the composer before rewinding.",
   "980fae62f8d8473e": [
@@ -15347,9 +15381,6 @@
   "a21dc78925a16ea3": "The desktop app resumed without installing the prepared update.",
   "a225a064cdcfc41a": [["target"], " has not approved this device yet."],
   "a2311e0445c5d648": "Snooze threads until their usage limits reset. Enable auto-resume to continue the agent after the reset.",
-  "c3f360650bc87130": "Auto-settle",
-  "228fbe1ed8abbc08": "Settle a thread when its pull request merges. Closed pull requests still settle automatically.",
-  "044afcb0ca6a65e0": "Reset auto-settle on merge to default",
   "a2351e890e06560d": "The file is binary and cannot be displayed as text.",
   "a2387337845d97a8": "Editor opening is unavailable.",
   "a23adc330fb9a3a3": "Show less",
@@ -15743,6 +15774,7 @@
   "a5f8407d3022c4c2": "Code",
   "a5f87c8cf33a6fcb": "No microphone found.",
   "a5f88f29cfa6eec8": "Choose an environment first.",
+  "a615ef88ebb1a9d0": "Inactivity does not settle threads with a pull request. Merge and close still do.",
   "a6163bffd6001d73": "Add a 1Password provider",
   "a61dc7b731090016": "Running",
   "a6256e93c82bea1a": "Everything",
@@ -16248,6 +16280,7 @@
   "aa3b44800df0eb1e": "Could not tether thread",
   "aa3c0b142e86e0b7": "Changes",
   "aa48b4d278b7fae5": "Editing in the composer",
+  "aa50ab5f413db4d1": "Paste pairing token",
   "aa7197da5137502b": ["Could not link back: ", ["reason"]],
   "aa7388bbde62cd14": "Uploaded attachment could not be verified. Attach the file again.",
   "aa777039f667dfd0": "Plan",
@@ -16788,6 +16821,7 @@
   "b05986334730cc93": [["provider"], " ", ["version"], " update failed"],
   "b05ae817465ddd3d": "Clipboard API is unavailable while copying issue link.",
   "b05ec52a0eda3bc3": "vs",
+  "b0611640becd5e14": "Leave a comment on this version…",
   "b061a90a3f11d877": "Code blocks, diffs, and file previews.",
   "b0627a486502b587": "Cannot link to this",
   "b06495be9eda6e6c": "Failed to reorder active threads",
@@ -16848,6 +16882,7 @@
   "b0ffaf688e9721b9": "Shared secret",
   "b10c32722fb81062": ["Slide ", ["number"]],
   "b10f802fa3f8a882": "Try replying after the connection or pending input is resolved.",
+  "b111d391510f181f": ["Last checked at ", ["time"], "."],
   "b1137657751dd7f0": "Copy from…",
   "b11af3f3da3d494e": "Totals are partial while selected environments scan.",
   "b11c890761d84354": "List",
@@ -16892,6 +16927,7 @@
     "."
   ],
   "b155a9a21242207e": "Context from",
+  "b15891e39aabdcdc": "Sidebar threads with no activity for this long settle automatically.",
   "b15c2cfb42680659": [
     "Speed:",
     " ",
@@ -17083,8 +17119,6 @@
   "b3036052b23a9f21": "Could not open the link",
   "b309ef79a47395cb": "Why, in a sentence. It goes with whichever answer you pick.",
   "b30df6c651944a20": "Auto-settle merged threads",
-  "b15891e39aabdcdc": "Sidebar threads with no activity for this long settle automatically.",
-  "f04a742044ab187f": "Reset auto-settle to default",
   "b30e4bab74bac872": "This change has no files to tour.",
   "b30fabc48dd2052e": [
     "+",
@@ -17471,6 +17505,7 @@
     ]
   ],
   "b66d68c080ce9070": "Cancel installation",
+  "b671f547b12cee48": "Switch model",
   "b676c03278242d7b": "Failed to configure Tailscale HTTPS.",
   "b67bb846c01caafa": "Focus Previous Workspace Area",
   "b67dfd6af7548dc9": "Pinned",
@@ -17949,6 +17984,7 @@
   "bbdf85f06b8cc315": "The owner sees your name and approves each message before the agent gets it.",
   "bbe34284050132a0": "Open created thread",
   "bbe74fb72b580e54": "Unable to add folder",
+  "bbe9417b777e36f0": "Preview is open in a separate window.",
   "bbf04c5214fca9bb": "Delivery",
   "bbf692be592c65d3": ["Source control action '", ["action"], "' failed during ", ["phase"], "."],
   "bbf9419b8e6f5802": "Home",
@@ -18225,6 +18261,7 @@
     ]
   ],
   "be8f34b3eb795bd9": "Couldn't load work. Click to retry.",
+  "be92e1603f852249": ["Could not download update ", ["version"], "."],
   "be95f2aed48ef01c": "Could not remove bot allow rules",
   "be9b697cf325ff61": "Switch device to dark mode",
   "be9c037310085460": [
@@ -18236,7 +18273,6 @@
   ],
   "be9c6f9e4e9bd781": "Turn into project",
   "bea353d916b41c16": "Delete inactive worktrees",
-  "7050cd507ede0fab": "Delete settled worktrees",
   "bea831d808c58a30": "Server update failed:",
   "beb08f0a87c17a7a": "Failed to rename project",
   "beb2286a4d9c291d": "Local checkout",
@@ -18282,6 +18318,7 @@
   "bf63e0d9bf073911": ["The theme \"", ["label"], "\" is not installed."],
   "bf6cf9f06276433c": "One moment while this environment verifies the agent's request.",
   "bf753d700be48474": "The code expired.",
+  "bf78a8ec935d8566": "Pop out",
   "bf893040e7e8c981": "Use advanced theme colors",
   "bf8dc75bfb03ff52": "Could not update provider instance",
   "bf90eca789f2918e": "Unable to update popped-out preview",
@@ -18615,6 +18652,7 @@
       "v": "v"
     }
   ],
+  "c3f360650bc87130": "Auto-settle",
   "c3f9fa259cdecbbd": ["Run an installed ACP executable on ", ["environment"], "."],
   "c3fe290883fc7cb9": "Nothing matches this filter",
   "c40923cf1430cbfe": "After 10 minutes",
@@ -18741,6 +18779,7 @@
   "c4e68ca143d1cb28": "Change account",
   "c4ef799443971ddd": "Motion",
   "c4f2e7b1283ce298": "Could not import ACP session",
+  "c4f853d69bf7a29a": "These versions have too many differences to show.",
   "c4fbcbd61e1e6c38": "Checks",
   "c500529ec3ebdd80": [
     [
@@ -18970,6 +19009,7 @@
   "c78dc0538d1b2375": "Discard recording",
   "c792e744936dbe1b": "Add HTTP source",
   "c79388eb51b3174d": "Fallback model not saved",
+  "c797ab628280f6ff": "Reply text",
   "c799dfbe897ec20c": [
     "Queue follow-ups while the agent runs or steer the current run. Press ",
     ["modifier"],
@@ -20200,6 +20240,7 @@
   "d2da9b34a4ad54f6": "Connect an environment to see limits.",
   "d2e25f6c4e18e214": "Modified",
   "d2e48075c05360e5": "Remember my choice",
+  "d2e5f5d3ded342e3": "Current version",
   "d2ec244eb75fd586": "Browser artifacts",
   "d2f2aa0fd4e21fc9": "tab complete autocomplete completion predict next prompt message claude codex ghost text",
   "d2f875f16df37c07": [
@@ -20307,6 +20348,7 @@
     ]
   ],
   "d410bd202b803e05": "Favorites",
+  "d411ea4721918f29": ["Update ", ["version"], " did not apply."],
   "d418eea30fe3a72c": [
     [
       "count",
@@ -21301,6 +21343,7 @@
   ],
   "dec43e2a35a7a286": "Review guide model",
   "ded43a280aed9f20": "Open thread",
+  "ded5210f3fe11033": ["Version ", ["number"]],
   "ded875ce84c22d60": "Token",
   "dee7577532a78229": "Change account",
   "dee784c753004b05": "Sign in to use it here.",
@@ -21613,6 +21656,7 @@
   "e24d919461c4febd": "iOS Simulators",
   "e24e37b097fc521a": ["Open in ", ["editor"]],
   "e250dd3ecc9f364a": ["Open parent thread: ", ["title"]],
+  "e2611ecf5b5b2e97": "After version",
   "e26efca047ed0020": "Font preview",
   "e274c08be3f8a92b": "Unable to load audio.",
   "e27927a14d0cbb8a": "Add a title, prompt, project, and model.",
@@ -22215,6 +22259,7 @@
   "e8ff40bafb2c5f3f": "T3 Connect timed out. Try again.",
   "e902f208c4e6146f": "No Android virtual devices found. Create one in Android Studio's Device Manager, then refresh.",
   "e904762129dd1de6": ["Use ", ["max"], " characters or fewer."],
+  "e907e8e23afe238c": "Version history unavailable.",
   "e90a57c544e3bf6d": [
     "Merge #",
     ["number"],
@@ -22979,6 +23024,7 @@
   "efb7c898895f6719": "Open source thread",
   "efc2eb36edee473b": "Inherit",
   "efcff280a5c896b4": "Clear all conditions",
+  "efd05882a2d7611e": "You're up to date.",
   "efd1be7cc04dd85d": [
     "Recommended for ",
     {
@@ -22998,6 +23044,7 @@
   "efe0ddbb5f1a3c1c": "No cookies found",
   "efe351f7ec99eea8": "Could not read this response.",
   "efe494823426a7f9": "Sign in again",
+  "efe9b169fef83331": "Already checking for updates",
   "efea9381e4240de0": ["Move ", ["name"], " down"],
   "efebda9f5ae6d428": [["title"], " on ", ["environment"]],
   "eff1b91c43c2b398": "Waiting for installer",
@@ -23029,6 +23076,7 @@
   "f035d15b725e7af5": "When the app opens the sign-in page, choose what it may do and approve with your T3 Connect account.",
   "f0381bc9a7b934d9": "Set by desktop",
   "f042fc0f38af7e57": "Download and install",
+  "f04a742044ab187f": "Reset auto-settle to default",
   "f05dae4f9e2093dd": "seconds, 10–3600",
   "f05e14274ba999ff": ["Install ", ["agent"]],
   "f0636125267e255b": ["Couldn't sign out of ", ["server"]],
@@ -23242,6 +23290,7 @@
   "f2b1b2f5a90c10f5": "Make this environment available to your other devices through T3 Connect.",
   "f2b995a78c426a3c": ["Stashed prompts: ", ["count"], ". Open stash."],
   "f2b9f0ec0a0cdd88": "Could not start update download",
+  "922783a6b2755f58": "Install failed.",
   "f2ba1c687d850d82": "Theme name",
   "f2c2d92538d121a6": "Failed",
   "f2c54a3cbb70d886": "Local ACP",
@@ -23423,6 +23472,7 @@
   "f4abbd30baa9742f": "OpenRouter didn’t accept this code. Sign in again.",
   "f4ae9e9654a0e0dc": "Text size",
   "f4b1dbf0f214c2f8": "Message copied",
+  "f4b3df4a4d08f181": "Loading comments…",
   "f4b6dac6a3923f90": "A small window that follows a thread. On Windows, screenshots leave it out.",
   "f4baf8deafbb227d": "Skipped",
   "f4bdaf05eef27e2a": "Removing runtime",
@@ -23445,6 +23495,7 @@
     ]
   ],
   "f4dee37d2c7da429": "Reset zoom",
+  "f4df6c8d7325a649": "Could not reach the update server. Check your internet connection.",
   "f4e1658ddcf4dca4": "Could not preview this file.",
   "f4e96c8d0d637a89": "Toggle source control account visibility",
   "f4f6ceda3c10578f": ["Commit, push & create ", ["shortLabel"], " from default branch?"],
@@ -23567,6 +23618,7 @@
     }
   ],
   "f65d50129cd76fd7": "Limit what the paired client can do.",
+  "f66773e8f8474143": "User",
   "f66c1ed8d17e4dd5": "It opens in T3 Code if you're connected to the machine it runs on.",
   "f66c9318201502e0": "Open full screen",
   "f66e29b8b0fff02b": "Commit, push, manage branches and repositories, and change pull requests.",
@@ -23996,6 +24048,7 @@
   "fb8a1e48976d91c6": "All repositories",
   "fb8af8e37b486a3b": "This machine cannot clone from a link. Update T3 Code on it, or clone the repository from the command palette.",
   "fb8b1585e3724cda": "Manual update required",
+  "fb8bec81ccdf501c": ["Restore version ", ["number"], "?"],
   "fb8d1b27c581abb5": [
     [
       "count",
@@ -24302,6 +24355,7 @@
     ]
   ],
   "ff5390ce987074ee": "Environment is not connected.",
+  "ff563e97167890f2": "This makes a copy as the latest version and keeps the full history.",
   "ff56417bdb195448": ["Environment: ", ["environment"]],
   "ff5f1c260e87ecde": "Verify the backend is reachable from this browser, supports CORS for hosted clients, and is served over HTTPS when opening this page from HTTPS.",
   "ff69810de5340bfb": "done",
@@ -24365,5 +24419,6 @@
     ]
   ],
   "fff4e0dabbb7668d": "New thread in group",
+  "fff855414d7ee1ca": "Could not open a separate window.",
   "fffe0c4762768026": "Reset all"
 }

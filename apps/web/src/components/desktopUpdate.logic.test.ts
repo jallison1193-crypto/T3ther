@@ -5,6 +5,8 @@ import {
   getDesktopUpdateButtonTooltip,
   getDesktopUpdateCheckFailure,
   getDesktopUpdateActionError,
+  getDesktopUpdateVersionButtonLabel,
+  getDesktopUpdateVersionStatus,
   installDesktopUpdate,
   resolveDesktopUpdateButtonAction,
 } from "./desktopUpdate.logic";
@@ -125,5 +127,116 @@ describe("desktop update check failure", () => {
     expect(getDesktopUpdateCheckFailure(failed)?.summary).toBe("Could not check for updates.");
     expect(getDesktopUpdateCheckFailure({ ...baseState, status: "up-to-date" })).toBeNull();
     expect(getDesktopUpdateCheckFailure({ ...failed, errorContext: "download" })).toBeNull();
+  });
+});
+
+describe("Settings version row", () => {
+  const row = (changes: Partial<DesktopUpdateState>) => {
+    const state = { ...baseState, ...changes };
+    return {
+      ...getDesktopUpdateVersionStatus(state, { formatCheckedAt: () => "10:30" }),
+      button: getDesktopUpdateVersionButtonLabel(state, { appOffTrack: false }),
+    };
+  };
+
+  it("shows a running check", () => {
+    expect(row({ status: "checking" })).toMatchObject({
+      summary: "Checking for updates…",
+      button: "Checking…",
+    });
+  });
+
+  it("says when an up to date result was checked", () => {
+    expect(row({ status: "up-to-date", checkedAt: "2026-12-16T10:30:00.000Z" })).toEqual({
+      summary: "You're up to date.",
+      detail: "Last checked at 10:30.",
+      progress: null,
+      button: "Up to Date",
+    });
+  });
+
+  it("does not call a build off its saved track up to date", () => {
+    const state = { ...baseState, status: "up-to-date" as const, channel: "nightly" as const };
+    expect(getDesktopUpdateVersionStatus(state, { formatCheckedAt: String }).summary).toBe(
+      "Current version of the application.",
+    );
+    expect(getDesktopUpdateVersionButtonLabel(state, { appOffTrack: true })).toBe(
+      "Check for Updates",
+    );
+  });
+
+  it("offers Download for an available update", () => {
+    expect(row({ status: "available", availableVersion: "1.1.0" })).toMatchObject({
+      summary: "Update 1.1.0 is available.",
+      button: "Download",
+    });
+  });
+
+  it("shows download progress", () => {
+    expect(
+      row({ status: "downloading", availableVersion: "1.1.0", downloadPercent: 42.7 }),
+    ).toEqual({
+      summary: "Downloading update (42%)",
+      detail: "1.1.0",
+      progress: 42,
+      button: "Downloading…",
+    });
+  });
+
+  it("offers Restart to update once downloaded", () => {
+    expect(
+      row({ status: "downloaded", availableVersion: "1.1.0", downloadedVersion: "1.1.0" }),
+    ).toMatchObject({
+      summary: "Update 1.1.0 is downloaded. Restart to install it.",
+      button: "Restart to update",
+    });
+  });
+
+  it("explains a failed download or install and offers Try again", () => {
+    expect(
+      row({
+        status: "available",
+        availableVersion: "1.1.0",
+        errorContext: "download",
+        message: "disk full",
+      }),
+    ).toMatchObject({
+      summary: "Could not download update 1.1.0.",
+      detail: "disk full",
+      button: "Try again",
+    });
+    expect(
+      row({
+        status: "downloaded",
+        downloadedVersion: "1.1.0",
+        errorContext: "install",
+        message: "installer exited",
+      }),
+    ).toMatchObject({ summary: "Could not install update 1.1.0.", button: "Try again" });
+    expect(
+      row({ status: "available", availableVersion: "1.1.0", notAppliedVersion: "1.1.0" }),
+    ).toMatchObject({ summary: "Update 1.1.0 did not apply.", button: "Try again" });
+  });
+
+  it("gives a plain reason when a check cannot reach the server", () => {
+    expect(
+      row({
+        status: "error",
+        errorContext: "check",
+        message: "Electron updater failed to check for updates on channel default.",
+        checkUnreachable: true,
+      }),
+    ).toMatchObject({
+      summary: "Could not reach the update server. Check your internet connection.",
+      button: "Try again",
+    });
+  });
+
+  it("shows a background updater error that has no context", () => {
+    expect(row({ status: "error", message: "feed is broken" })).toMatchObject({
+      summary: "Could not check for updates.",
+      detail: "feed is broken",
+      button: "Try again",
+    });
   });
 });

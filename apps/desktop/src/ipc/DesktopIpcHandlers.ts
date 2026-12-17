@@ -80,6 +80,7 @@ import {
   syncHtmlFullscreen,
   showContextMenu,
 } from "./methods/window.ts";
+import { updateArtifactWindow } from "./methods/artifactWindow.ts";
 import {
   acknowledgeSnapShot,
   checkSnapShotShortcut,
@@ -193,6 +194,7 @@ export const installDesktopIpcHandlers = Effect.fn("desktop.ipc.installHandlers"
   yield* ipc.handle(appleSpeechTranscribe);
   yield* ipc.handle(pasteAsText);
   yield* ipc.handle(revealWindow);
+  yield* ipc.handle(updateArtifactWindow);
   yield* ipc.handle(openCompanion);
   yield* ipc.handle(closeCompanion);
   yield* ipc.handle(minimizeCompanion);

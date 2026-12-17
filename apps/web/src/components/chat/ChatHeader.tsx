@@ -301,6 +301,8 @@ export const ChatHeader = memo(function ChatHeader({
       className={cn(
         "flex min-w-0 flex-1 items-center gap-2 sm:gap-3",
         rightPanelOpen ? "pr-10" : "pr-24",
+        // Three panel controls are wider than pr-24 on a phone.
+        isCoordinator && !rightPanelOpen && "max-sm:pr-28",
       )}
       onContextMenu={handleHeaderContextMenu}
     >
@@ -424,7 +426,7 @@ export const ChatHeader = memo(function ChatHeader({
               <ChevronDownIcon
                 aria-hidden
                 data-thread-title-chevron
-                className="size-3.5 shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover/thread-title:opacity-100 group-focus-visible/thread-title:opacity-100"
+                className="size-3.5 shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover/thread-title:opacity-100 group-focus-visible/thread-title:opacity-100 pointer-coarse:opacity-100"
               />
             </SharedTooltipTrigger>
           ) : (

@@ -1,6 +1,7 @@
 import {
   type OrchestrationV2ListHtmlLibraryInput,
   ProjectId,
+  RunId,
   ThreadId,
   TurnItemId,
   WORK_MODE_TAG,
@@ -12,12 +13,14 @@ import * as Layer from "effect/Layer";
 import * as SqlClient from "effect/sql/SqlClient";
 
 import { createAttachmentId } from "../attachmentStore.ts";
+import * as OrchestrationEventStore from "../persistence/OrchestrationEventStore.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import { traceSqlRouting } from "../persistence/testkit/SqliteRouting.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as HtmlLibrary from "./HtmlLibrary.ts";
 
 const layerTest = HtmlLibrary.layer.pipe(
+  Layer.provide(OrchestrationEventStore.layer),
   Layer.provideMerge(Layer.merge(SqlitePersistence.layerMemory, ServerSettings.layerTest())),
 );
 const at = "2026-11-21T13:00:00.000Z";
@@ -164,6 +167,7 @@ describe("published HTML library", () => {
               ...source,
               pinned: false,
               itemId: TurnItemId.make("z-source"),
+              runId: RunId.make("source-run"),
               threadId: ThreadId.make("Thread:Source"),
               threadTitle: "Thread:Source",
               projectId: ProjectId.make("project"),

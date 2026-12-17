@@ -28,7 +28,7 @@ import { readAppleSpeechLocales, resolveAppleSpeechLocale } from "./appleSpeech"
 import { createBrowserPcmCapture } from "./browserPcmCapture";
 import { runEnvironmentSpeech } from "./runEnvironmentSpeech";
 import { msg } from "gt-react";
-import { messageFromError, translatableMessage } from "@t3tools/client-runtime/errors";
+import { translatableMessage } from "@t3tools/client-runtime/errors";
 
 const isVoiceTranscriptionError = Schema.is(VoiceTranscriptionError);
 
@@ -141,22 +141,37 @@ export function createBrowserVoiceInputPlatform(input: {
     ) {
       return batch;
     }
-    const url = await runEnvironmentSpeech(getEnvironmentSpeechStreamUrl(input.prepared), options);
-    if (!canStream()) return batch;
-    return {
-      locale: nativeStreaming ? language : batchLocale,
-      transcribe: transcribeRecording,
-      streaming: openSpeechStream({
-        url,
-        canSend: input.hasAudioConsent,
-        options: recordingOptions,
-        audioEncoding: status.supportsStreamPcm16 ? "pcm16" : "float32",
-        partialText: input.getPartialText?.() ?? true,
-        signal: options.signal,
-        onText: input.onText,
-        onError: (error) => input.onError(messageFromError(error)),
-      }),
-    };
+    try {
+      const url = await runEnvironmentSpeech(
+        getEnvironmentSpeechStreamUrl(input.prepared),
+        options,
+      );
+      if (!canStream()) return batch;
+      let locale = nativeStreaming ? language : batchLocale;
+      return {
+        get locale() {
+          return locale;
+        },
+        transcribe: (uri, transcriptionOptions) => {
+          locale = batchLocale;
+          return transcribeRecording(uri, transcriptionOptions);
+        },
+        streaming: openSpeechStream({
+          url,
+          canSend: input.hasAudioConsent,
+          options: recordingOptions,
+          audioEncoding: status.supportsStreamPcm16 ? "pcm16" : "float32",
+          partialText: input.getPartialText?.() ?? true,
+          signal: options.signal,
+          onText: input.onText,
+          // The recording is transcribed from its file when the live stream fails.
+          onError: () => input.onText({ committed: "", tentative: "" }),
+        }),
+      };
+    } catch {
+      throwIfVoiceTranscriptionAborted(options.signal);
+      return batch;
+    }
   });
 }
 

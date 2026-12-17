@@ -304,6 +304,8 @@ export interface DesktopUpdateState {
   trackMismatch?: { readonly buildChannel: DesktopUpdateChannel };
   /** The check failed because the update feed has no published release yet. */
   noPublishedRelease?: true;
+  /** The check failed because this machine could not reach the update server. */
+  checkUnreachable?: true;
 }
 
 export interface DesktopUpdateReleaseNote {
@@ -350,6 +352,7 @@ export const DesktopUpdateStateSchema = Schema.Struct({
   channelBlockedByPolicy: Schema.optionalKey(Schema.Literal(true)),
   trackMismatch: Schema.optionalKey(Schema.Struct({ buildChannel: DesktopUpdateChannelSchema })),
   noPublishedRelease: Schema.optionalKey(Schema.Literal(true)),
+  checkUnreachable: Schema.optionalKey(Schema.Literal(true)),
 });
 
 export const DesktopCliCommandStateSchema = Schema.Struct({
@@ -1165,6 +1168,20 @@ export interface DesktopCompanionBridge {
   onTakeBackControl: (listener: (thread: ScopedThreadRef) => void) => () => void;
 }
 
+const DesktopArtifactWindowContent = {
+  title: Schema.String.check(Schema.isMaxLength(1000)),
+  src: Schema.NullOr(Schema.String.check(Schema.isMaxLength(16_384))),
+};
+export const DesktopArtifactWindowRequest = Schema.Union([
+  Schema.Struct({
+    action: Schema.Literals(["open", "update"]),
+    id: Schema.String,
+    ...DesktopArtifactWindowContent,
+  }),
+  Schema.Struct({ action: Schema.Literal("close"), id: Schema.String }),
+]);
+export type DesktopArtifactWindowRequest = typeof DesktopArtifactWindowRequest.Type;
+
 export interface DesktopBridge {
   isCustomFrontend?: () => boolean;
   restoreBundledFrontend?: () => Promise<void>;
@@ -1191,6 +1208,10 @@ export interface DesktopBridge {
    * only the main process can spend a notification click's activation token.
    */
   revealWindow: () => Promise<void>;
+  artifactWindow?: {
+    update: (request: DesktopArtifactWindowRequest) => Promise<void>;
+    onClose: (listener: (id: string) => void) => () => void;
+  };
   /**
    * A thread pop-out is an empty window this page draws into. The main process refuses
    * `window.open`, so this lets the next `window.open("about:blank", name)` through.

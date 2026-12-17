@@ -56,6 +56,7 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
+  SidebarRailLabel,
   SidebarInput,
 } from "../ui/sidebar";
 import { scrollToSettingsTarget } from "./settingsLayout";
@@ -332,7 +333,7 @@ export function SettingsSidebarNav({ pathname }: { pathname: string }) {
         }
       }}
       className={cn(
-        "flex w-60 shrink-0 flex-col border-e bg-sidebar text-sidebar-foreground max-md:w-14",
+        "flex w-60 shrink-0 flex-col border-e bg-sidebar text-sidebar-foreground max-md:w-24",
         compactSearchOpen &&
           "max-md:absolute max-md:inset-y-0 max-md:start-0 max-md:z-10 max-md:w-full",
       )}
@@ -454,10 +455,12 @@ export function SettingsSidebarNav({ pathname }: { pathname: string }) {
                     <SidebarMenuItem>
                       <SidebarMenuButton
                         ref={compactSearchButtonRef}
+                        size="collapsing"
                         aria-label={gt`Search settings`}
                         onClick={() => setCompactSearchOpen(true)}
                       >
                         <SearchIcon />
+                        <SidebarRailLabel variant="collapsing">{gt`Search`}</SidebarRailLabel>
                       </SidebarMenuButton>
                     </SidebarMenuItem>
                   </SidebarMenu>
@@ -537,6 +540,8 @@ export function SettingsSidebarNav({ pathname }: { pathname: string }) {
                             return (
                               <SidebarMenuItem key={to}>
                                 <SidebarMenuButton
+                                  size={compactSearchOpen ? "default" : "collapsing"}
+                                  className="pointer-coarse:min-h-11"
                                   data-settings-section={to}
                                   aria-current={isActive ? "page" : undefined}
                                   isActive={isActive}
@@ -545,14 +550,13 @@ export function SettingsSidebarNav({ pathname }: { pathname: string }) {
                                   onClick={() => handleSectionClick(to)}
                                 >
                                   <Icon />
-                                  <span
-                                    className={cn(
-                                      "truncate",
-                                      !compactSearchOpen && "max-md:sr-only",
-                                    )}
-                                  >
-                                    {m(SETTINGS_NAV_LABELS[to])}
-                                  </span>
+                                  {compactSearchOpen ? (
+                                    <span className="truncate">{m(SETTINGS_NAV_LABELS[to])}</span>
+                                  ) : (
+                                    <SidebarRailLabel variant="collapsing">
+                                      {m(SETTINGS_NAV_LABELS[to])}
+                                    </SidebarRailLabel>
+                                  )}
                                 </SidebarMenuButton>
                               </SidebarMenuItem>
                             );

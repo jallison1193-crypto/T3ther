@@ -3872,6 +3872,11 @@ const layerWsRpc = (
               .pipe(Effect.mapError((cause) => new OrchestrationV2ListHtmlLibraryError({ cause }))),
           [ORCHESTRATION_V2_WS_METHODS.saveHtmlLibraryVersion]: (input) =>
             htmlLibraryEdits.save(input),
+          [ORCHESTRATION_V2_WS_METHODS.getHtmlLibraryHistory]: htmlLibrary.history,
+          [ORCHESTRATION_V2_WS_METHODS.subscribeHtmlLibraryHistory]: htmlLibrary.subscribeHistory,
+          [ORCHESTRATION_V2_WS_METHODS.subscribeHtmlLibraryReview]: htmlLibrary.subscribeReview,
+          [ORCHESTRATION_V2_WS_METHODS.updateHtmlLibraryReview]: (input) =>
+            htmlLibrary.updateReview(input, { kind: "user" }),
           [ORCHESTRATION_V2_WS_METHODS.listLibraryFiles]: (input) =>
             libraryFiles
               .list(input)
@@ -5257,11 +5262,7 @@ const layerWsRpc = (
         );
       }),
     ),
-  ).pipe(
-    Layer.provide(HtmlLibraryEdits.layer),
-    Layer.provide(HtmlLibrary.layer),
-    Layer.provide(LibraryFiles.layer),
-  );
+  ).pipe(Layer.provide(HtmlLibraryEdits.layer), Layer.provide(LibraryFiles.layer));
 
 // Default socket-level Defect frames end every pending client request.
 export const WS_RPC_SERVER_OPTIONS = {
@@ -5421,6 +5422,7 @@ export const layer = Layer.unwrap(
     const peerThreadRelay = yield* PeerThreadRelay.PeerThreadRelay;
     const peerClientPairing = yield* PeerClientPairing.PeerClientPairing;
     const threadHandoff = yield* ThreadHandoff.ThreadHandoff;
+    const htmlLibrary = yield* HtmlLibrary.HtmlLibrary;
     const sql = yield* SqlClient.SqlClient;
     return makeWsRoute((connection) =>
       RpcServer.make(ServerWsRpcGroup, WS_RPC_SERVER_OPTIONS).pipe(
@@ -5471,6 +5473,7 @@ export const layer = Layer.unwrap(
               Layer.provide(Layer.succeed(PeerThreadRelay.PeerThreadRelay, peerThreadRelay)),
               Layer.provide(Layer.succeed(PeerClientPairing.PeerClientPairing, peerClientPairing)),
               Layer.provide(Layer.succeed(ThreadHandoff.ThreadHandoff, threadHandoff)),
+              Layer.provide(Layer.succeed(HtmlLibrary.HtmlLibrary, htmlLibrary)),
               Layer.provide(
                 SourceControlDiscovery.layer.pipe(
                   Layer.provide(

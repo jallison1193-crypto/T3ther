@@ -297,6 +297,9 @@ function hasErrorCode(cause: unknown, code: string): boolean {
   return typeof cause === "object" && cause !== null && "code" in cause && cause.code === code;
 }
 
+const UNREACHABLE_SERVER_ERROR =
+  /net::ERR_(INTERNET_DISCONNECTED|NAME_NOT_RESOLVED|NETWORK_CHANGED|CONNECTION_\w+|TIMED_OUT|ADDRESS_UNREACHABLE|PROXY_CONNECTION_FAILED)|\b(ENOTFOUND|EAI_AGAIN|ECONNREFUSED|ECONNRESET|ETIMEDOUT|ENETUNREACH)\b/;
+
 export function describeUpdateErrorCause(cause: unknown): string {
   try {
     return summarizeCause(cause, 0)
@@ -700,6 +703,7 @@ export const make = Effect.gen(function* () {
                     failedAt,
                     undefined,
                     hasErrorCode(error.cause, "ERR_UPDATER_NO_PUBLISHED_VERSIONS"),
+                    UNREACHABLE_SERVER_ERROR.test(describeUpdateErrorCause(error.cause)),
                   ),
             );
             yield* logUpdaterError(error.message, {
@@ -1354,6 +1358,7 @@ export const make = Effect.gen(function* () {
         ({
           trackMismatch: _trackMismatch,
           noPublishedRelease: _noPublishedRelease,
+          checkUnreachable: _checkUnreachable,
           ...current
         }) => ({
           ...current,

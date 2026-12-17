@@ -4,6 +4,7 @@ import { page, userEvent } from "vite-plus/test/browser";
 
 import "~/index.css";
 import { render, stubGlobal } from "../../../test/render";
+import { toastManager } from "../ui/toast";
 import { SidebarUpdatePill } from "./SidebarUpdatePill";
 import type { UpdateEverythingRow } from "./updateEverything.logic";
 
@@ -95,6 +96,32 @@ function setup(
   mocks.hasUpdates = hasUpdates;
   mocks.rows = rows;
 }
+
+describe("SidebarUpdatePill check for updates", () => {
+  it("answers a click that finds nothing new", async () => {
+    const upToDate: DesktopUpdateState = {
+      ...nightlyUpdate([]),
+      status: "up-to-date",
+      channel: "latest",
+      currentVersion: "1.0.0",
+      availableVersion: null,
+    };
+    using added = vi.spyOn(toastManager, "add");
+    using _bridge = stubGlobal("desktopBridge", {
+      checkForUpdate: async () => ({ checked: true, state: upToDate }),
+    });
+    setup(upToDate);
+    await using screen = await render(<SidebarUpdatePill />);
+    await userEvent.click(screen.getByRole("button", { name: "Check for updates" }));
+
+    await vi.waitFor(() =>
+      expect(added.mock.lastCall?.[0]).toMatchObject({
+        type: "success",
+        title: "You're up to date.",
+      }),
+    );
+  });
+});
 
 describe("SidebarUpdatePill update everything", () => {
   it("checks this app too when it has no update on offer", async () => {

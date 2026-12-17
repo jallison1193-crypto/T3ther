@@ -3,6 +3,7 @@ import { useRender } from "@base-ui/react/use-render";
 
 import { cn } from "~/lib/utils";
 import {
+  DIALOG_ABOVE_MEDIA_CLASS,
   DIALOG_BACKDROP_CLASS,
   DIALOG_MOBILE_SHEET_CLASS,
   DIALOG_POPUP_CLASS,
@@ -53,10 +54,12 @@ function AlertDialogPopup({
   className,
   bottomStickOnMobile = true,
   portalContainer,
+  aboveMedia = false,
   ...props
 }: AlertDialogPrimitive.Popup.Props & {
   bottomStickOnMobile?: boolean;
   portalContainer?: AlertDialogPrimitive.Portal.Props["container"];
+  aboveMedia?: boolean;
 }) {
   const inheritedContainer = usePortalContainer();
   const { popupRef, initialFocus } = useDialogActionInitialFocus();
@@ -79,9 +82,12 @@ function AlertDialogPopup({
   });
   return (
     <AlertDialogPortal container={portalContainer ?? inheritedContainer}>
-      <AlertDialogBackdrop />
+      <AlertDialogBackdrop className={aboveMedia ? DIALOG_ABOVE_MEDIA_CLASS : undefined} />
       <AlertDialogViewport
-        className={cn(bottomStickOnMobile && "max-sm:grid-rows-[1fr_auto] max-sm:p-0 max-sm:pt-12")}
+        className={cn(
+          bottomStickOnMobile && "max-sm:grid-rows-[1fr_auto] max-sm:p-0 max-sm:pt-12",
+          aboveMedia && DIALOG_ABOVE_MEDIA_CLASS,
+        )}
       >
         {popup}
       </AlertDialogViewport>

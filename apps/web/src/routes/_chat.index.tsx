@@ -239,7 +239,7 @@ function DraftStartError({
     <SidebarInset
       {...contentArea}
       role="main"
-      className="h-dvh min-h-0 overflow-hidden overscroll-y-none"
+      className="h-(--app-height) min-h-0 overflow-hidden overscroll-y-none"
     >
       {isElectron ? <WorkspacePageHeader electron /> : null}
       <Empty className="flex-1">

@@ -14,6 +14,8 @@ import {
   EVENT_LOG_PRUNED_THROUGH,
 } from "../persistence/OrchestrationEventStore.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
+import { htmlLibraryUserVersionAttachmentIds } from "./htmlLibraryUserVersions.ts";
+import type { ResourceCleanupError } from "./ResourceCleanupService.ts";
 
 export class ProjectionMaintenanceError extends Schema.TaggedError<ProjectionMaintenanceError>()(
   "ProjectionMaintenanceError",
@@ -46,6 +48,7 @@ export interface ProjectionMaintenanceV2Shape {
    */
   readonly purgeDeletedThread: (
     threadId: ThreadId,
+    cleanupAttachments?: (ids: ReadonlyArray<string>) => Effect.Effect<void, ResourceCleanupError>,
   ) => Effect.Effect<number, ProjectionMaintenanceError>;
 }
 
@@ -753,13 +756,48 @@ export const layer: Layer.Layer<ProjectionMaintenanceV2, never, SqlClient.SqlCli
       );
     });
 
-    const purgeDeletedThread: ProjectionMaintenanceV2Shape["purgeDeletedThread"] = (threadId) =>
-      purgeThreads(threadId, Effect.void).pipe(
-        Effect.withSpan("ProjectionMaintenance.purgeDeletedThread"),
-        Effect.mapError(
-          (cause) => new ProjectionMaintenanceError({ operation: "purge deleted thread", cause }),
-        ),
-      );
+    const purgeDeletedThread: ProjectionMaintenanceV2Shape["purgeDeletedThread"] = Effect.fn(
+      "ProjectionMaintenance.purgeDeletedThread",
+    )(
+      function* (
+        threadId: ThreadId,
+        cleanupAttachments?: (
+          ids: ReadonlyArray<string>,
+        ) => Effect.Effect<void, ResourceCleanupError>,
+      ) {
+        const stillDeleted = sql`EXISTS (
+          SELECT 1 FROM orchestration_v2_projection_threads
+          WHERE thread_id = ${threadId} AND deleted_at IS NOT NULL
+        )`;
+        const deleted = yield* sql`SELECT 1 WHERE ${stillDeleted}`;
+        if (deleted.length > 0) {
+          const tables = yield* sql<{ name: string }>`
+            SELECT name FROM sqlite_master WHERE type = 'table'
+              AND name IN ('html_library_user_versions', 'html_library_comments')
+          `;
+          // The deletion plan may predate the last save; keep rows until their files are gone.
+          if (
+            cleanupAttachments &&
+            tables.some(({ name }) => name === "html_library_user_versions")
+          ) {
+            yield* cleanupAttachments(yield* htmlLibraryUserVersionAttachmentIds(sql, threadId));
+          }
+          yield* sql.withTransaction(
+            Effect.forEach(
+              tables,
+              ({ name }) => sql`
+              DELETE FROM ${sql(name)} WHERE thread_id = ${threadId} AND ${stillDeleted}
+            `,
+              { discard: true },
+            ),
+          );
+        }
+        return yield* purgeThreads(threadId, Effect.void);
+      },
+      Effect.mapError(
+        (cause) => new ProjectionMaintenanceError({ operation: "purge deleted thread", cause }),
+      ),
+    );
 
     // A pass prunes through the mark the previous pass left once that mark is a day old, so
     // at least RETAINED_EVENT_HISTORY of events always remains. Receipts stay for idempotency.

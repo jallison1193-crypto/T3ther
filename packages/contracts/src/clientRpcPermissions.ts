@@ -72,6 +72,7 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.projectsKnowledgeDelete]: AuthOrchestrationOperateScope,
   // Saving an edited page publishes content into a thread, as sending a message does.
   [ORCHESTRATION_V2_WS_METHODS.saveHtmlLibraryVersion]: AuthOrchestrationOperateScope,
+  [ORCHESTRATION_V2_WS_METHODS.updateHtmlLibraryReview]: AuthOrchestrationOperateScope,
   [WS_METHODS.threadsMoveWorkspace]: AuthOrchestrationOperateScope,
   [WS_METHODS.threadsSetTether]: AuthOrchestrationOperateScope,
   [WS_METHODS.sourceControlCloneRepository]: AuthSourceControlWriteScope,

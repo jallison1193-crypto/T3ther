@@ -25,6 +25,7 @@ import * as Layer from "effect/Layer";
 import * as PubSub from "effect/PubSub";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
+import type * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 
 import { replayAndBufferProjectedLiveEvents } from "../orchestration-v2/LiveStreamBudget.ts";
@@ -134,6 +135,12 @@ export class OrchestrationEventStore extends Context.Service<
     readonly publishCommitted: (
       events: ReadonlyArray<ApplicationStoredEvent>,
     ) => Effect.Effect<void>;
+
+    readonly subscribeCommitted: Effect.Effect<
+      Stream.Stream<ApplicationStoredEvent>,
+      never,
+      Scope.Scope
+    >;
 
     readonly streamApplicationEvents: (input?: {
       readonly afterSequence?: number;
@@ -869,6 +876,7 @@ const makeEventStore = Effect.gen(function* () {
         Effect.andThen(PubSub.publishAll(committedEvents, events)),
         Effect.asVoid,
       ),
+    subscribeCommitted: PubSub.subscribe(committedEvents).pipe(Effect.map(Stream.fromSubscription)),
     streamApplicationEvents,
     streamProjectedApplicationEvents,
   } satisfies OrchestrationEventStore["Service"];

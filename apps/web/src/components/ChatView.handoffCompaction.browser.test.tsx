@@ -3,6 +3,7 @@ import {
   ProviderDriverKind,
   ProviderInstanceId,
   ProviderThreadId,
+  TurnItemId,
   type OrchestrationV2ProviderThread,
 } from "@t3tools/contracts";
 import { DEFAULT_CLIENT_SETTINGS } from "@t3tools/contracts/settings";
@@ -25,6 +26,7 @@ import {
   installFakeEnvironment,
   threadWithHistory,
   type FakeDriver,
+  type FakeThread,
 } from "../../test/fakeEnvironment";
 import { render } from "../../test/render";
 
@@ -71,6 +73,87 @@ function coldClaudeThread(threadId = "thread-claude") {
   };
   return { ...thread, providerThreads: [providerThread] };
 }
+
+it("recovers a limited run or switches providers from the banner", async () => {
+  const history = coldClaudeThread("thread-usage-limit");
+  const run = history.runs.at(-1)!;
+  const item = history.items.at(-1)!;
+  const thread: FakeThread = {
+    ...history,
+    runs: [...history.runs.slice(0, -1), { ...run, status: "failed" }],
+    items: [
+      ...history.items,
+      {
+        id: TurnItemId.make("usage-limit-item"),
+        threadId: history.id,
+        runId: run.id,
+        nodeId: run.rootNodeId,
+        providerThreadId: null,
+        providerTurnId: null,
+        nativeItemRef: null,
+        parentItemId: null,
+        ordinal: item.ordinal + 1,
+        type: "error",
+        status: "failed",
+        title: null,
+        startedAt: run.startedAt,
+        completedAt: run.completedAt,
+        updatedAt: run.completedAt ?? run.requestedAt,
+        failure: {
+          class: "usage_limit",
+          message: "Provider usage limit reached",
+          code: null,
+          retryable: null,
+          accountEmail: "work@example.test",
+        },
+      },
+    ],
+  };
+  using _environment = installFakeEnvironment([thread], {
+    acceptCommands: true,
+    providers: [CLAUDE_PROVIDER, CODEX_PROVIDER],
+  });
+  __setClientSettingsForTests({
+    ...DEFAULT_CLIENT_SETTINGS,
+    onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
+  });
+  const router = getRouter(
+    createMemoryHistory({ initialEntries: [`/${ENVIRONMENT_ID}/${thread.id}`] }),
+  );
+  await router.load();
+  await using _app = await render(<AppRoot router={router} />, {
+    // AppRoot brings its own router.
+    router: false,
+  });
+  await expect.element(page.getByText("Claude usage limit reached", { exact: true })).toBeVisible();
+  await expect.element(page.getByText("work@example.test")).toBeVisible();
+  await expect.element(page.getByText("Reset time unknown")).toBeVisible();
+
+  await page.getByRole("button", { name: "Retry", exact: true }).click();
+  await vi.waitFor(() =>
+    expect(dispatchedCommands()).toContainEqual(
+      expect.objectContaining({ type: "message.dispatch", manualContinuationOfRunId: run.id }),
+    ),
+  );
+
+  await page.getByRole("button", { name: "Switch model", exact: true }).click();
+  await userEvent.type(page.getByPlaceholder("Search models..."), "GPT-5.4");
+  await page.getByRole("option", { name: "GPT-5.4", exact: false }).click();
+  await userEvent.keyboard("{Escape}");
+  const editor = page.getByTestId("composer-editor");
+  await userEvent.click(editor);
+  await userEvent.type(editor, "continue with Codex");
+  await userEvent.keyboard("{Enter}");
+  await vi.waitFor(() =>
+    expect(dispatchedCommands()).toContainEqual(
+      expect.objectContaining({
+        type: "message.dispatch",
+        text: "continue with Codex",
+        modelSelection: expect.objectContaining({ instanceId: CODEX_PROVIDER.instanceId }),
+      }),
+    ),
+  );
+});
 
 it("sends a Codex follow-up on a cold Claude thread without compacting first", async () => {
   const thread = coldClaudeThread();

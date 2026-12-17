@@ -22,6 +22,8 @@ Asking an agent to revise a page it already made publishes a new version of that
 
 To change a page yourself, open it from the library and choose **Edit**. The HTML sits beside a live preview. **Save as new version** keeps the version you started from and adds yours as the newest one, listed as **Edited by you**. The agent that made the page is not told about your edit, so a later revision from it starts from its own copy unless you tell it otherwise. Editing needs permission to operate the environment. In the desktop app, the preview may not load scripts or styles the page pulls from other websites; the saved page does.
 
+Open **Review** in the Library preview to see the version history. Select a version to open its preview and comments. You and your agents can leave a comment, reply, and resolve or reopen a discussion. Read-only access lets you read the discussion. Posting and changing its status require permission to operate the environment.
+
 Switch to **Files** to browse files threads wrote or edited, newest first, across the same mode and project filters. Select a file to view it in its source thread's file viewer (a file outside the workspace opens the thread instead), or use **Open source thread** to jump to the conversation.
 
 ## MCP apps

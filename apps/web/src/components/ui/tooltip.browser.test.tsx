@@ -1,8 +1,8 @@
 import { expect, it, vi } from "vite-plus/test";
-import { commands, page, userEvent } from "vite-plus/test/browser";
+import { cdp, commands, page, userEvent } from "vite-plus/test/browser";
 
 import "~/index.css";
-import { render } from "../../../test/render";
+import { act, fakeTimers, render } from "../../../test/render";
 import { SharedTooltipProvider, SharedTooltipTrigger } from "./shared-tooltip";
 import { Tooltip, TooltipPopup, TooltipScrollDismissArea, TooltipTrigger } from "./tooltip";
 
@@ -171,3 +171,21 @@ it("shows a disabled-reason tooltip on a disabled trigger that opts in", async (
   await userEvent.hover(screen.getByRole("option", { name: "Disabled item" }));
   await expect.element(page.getByText("Unavailable on another environment")).toBeVisible();
 });
+
+it.each([{ shared: false }, { shared: true }])(
+  "does not open from focus on touch, where it would stick after a tap (shared: $shared)",
+  async (c) => {
+    const session = cdp() as unknown as { send: (method: string, params: object) => Promise<void> };
+    await session.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
+    await using _touch = {
+      [Symbol.asyncDispose]: () =>
+        session.send("Emulation.setTouchEmulationEnabled", { enabled: false }),
+    };
+    using _timers = fakeTimers();
+    await using screen = await render(<TimelineAction shared={c.shared} />);
+    await userEvent.keyboard("{Tab}");
+    await expect.element(screen.getByRole("button", { name: "Timeline action" })).toHaveFocus();
+    await act(() => vi.advanceTimersByTimeAsync(2_000));
+    expect(page.getByText("Description").query()).toBeNull();
+  },
+);

@@ -10,6 +10,7 @@ import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
 import { T, useGT } from "gt-react";
 import { SettingsIcon } from "lucide-react";
 
+import { useMediaQuery } from "~/hooks/useMediaQuery";
 import { useEnvironmentSettings } from "~/hooks/useSettings";
 import { cn } from "~/lib/utils";
 import { serverEnvironment } from "~/state/server";
@@ -33,9 +34,11 @@ export type ProjectView = "conversation" | "threads" | "library";
 export function ProjectViewTabs({
   projectKey,
   active,
+  fullWidth = false,
 }: {
   readonly projectKey: string;
   readonly active: ProjectView;
+  readonly fullWidth?: boolean;
 }) {
   const gt = useGT();
   const navigate = useNavigate();
@@ -51,22 +54,29 @@ export function ProjectViewTabs({
       void navigate({ to: "/projects/$projectKey", params: { projectKey } });
     }
   };
+  const toggleClassName = fullWidth ? "flex-1 basis-0" : undefined;
   return (
-    <div className="flex shrink-0 items-center gap-1 [-webkit-app-region:no-drag]">
+    <div
+      className={cn(
+        "flex shrink-0 items-center gap-1 [-webkit-app-region:no-drag]",
+        fullWidth && "w-full min-w-0",
+      )}
+    >
       <ToggleGroup
         aria-label={gt`Project view`}
         variant="segmented"
         size="segmented"
+        className={fullWidth ? "min-w-0 flex-1" : undefined}
         value={[active]}
         onValueChange={(next) => {
           const view = next.find((value): value is ProjectView => value !== active);
           if (view) open(view);
         }}
       >
-        <Toggle value="conversation">
+        <Toggle value="conversation" className={toggleClassName}>
           <T>Conversation</T>
         </Toggle>
-        <Toggle value="threads">
+        <Toggle value="threads" className={toggleClassName}>
           <T>Threads</T>
           {openCount > 0 ? (
             <span className="text-muted-foreground tabular-nums">{openCount}</span>
@@ -88,7 +98,7 @@ export function ProjectViewTabs({
             </span>
           ) : null}
         </Toggle>
-        <Toggle value="library">
+        <Toggle value="library" className={toggleClassName}>
           <T>Library</T>
         </Toggle>
       </ToggleGroup>
@@ -116,6 +126,29 @@ export function ProjectViewTabs({
   );
 }
 
+/** Phones have no room for the views beside the project name, so they take their own row. */
+export function ProjectViewTabsRow({
+  projectKey,
+  active,
+}: {
+  readonly projectKey: string;
+  readonly active: ProjectView;
+}) {
+  return (
+    <div
+      data-project-view-tabs-row=""
+      className="shrink-0 border-b border-border/60 bg-background pb-2 pl-(--workspace-gutter-start) pr-(--workspace-gutter-end)"
+    >
+      <ProjectViewTabs projectKey={projectKey} active={active} fullWidth />
+    </div>
+  );
+}
+
+function useProjectKey(environmentId: EnvironmentId, project: EnvironmentProject) {
+  const settings = useEnvironmentSettings(environmentId);
+  return deriveLogicalProjectKeyFromSettings(project, selectProjectGroupingSettings(settings));
+}
+
 /** The coordinator thread is the project home, so its header carries the project's views. */
 export function CoordinatorHeaderTabs({
   environmentId,
@@ -124,10 +157,36 @@ export function CoordinatorHeaderTabs({
   readonly environmentId: EnvironmentId;
   readonly project: EnvironmentProject;
 }) {
-  const settings = useEnvironmentSettings(environmentId);
-  const projectKey = deriveLogicalProjectKeyFromSettings(
-    project,
-    selectProjectGroupingSettings(settings),
+  const projectKey = useProjectKey(environmentId, project);
+  const isPhone = useMediaQuery("max-sm");
+  return isPhone ? null : <ProjectViewTabs projectKey={projectKey} active="conversation" />;
+}
+
+function CoordinatorTabsRowContent({
+  environmentId,
+  project,
+}: {
+  readonly environmentId: EnvironmentId;
+  readonly project: EnvironmentProject;
+}) {
+  return (
+    <ProjectViewTabsRow projectKey={useProjectKey(environmentId, project)} active="conversation" />
   );
-  return <ProjectViewTabs projectKey={projectKey} active="conversation" />;
+}
+
+/** The phone form of CoordinatorHeaderTabs, below the thread header rather than inside it. */
+export function CoordinatorTabsRow({
+  environmentId,
+  project,
+  threadId,
+}: {
+  readonly environmentId: EnvironmentId;
+  readonly project: EnvironmentProject | null;
+  readonly threadId: ThreadId;
+}) {
+  const isCoordinator = useIsProjectCoordinator(environmentId, project?.id, threadId);
+  const isPhone = useMediaQuery("max-sm");
+  return isPhone && isCoordinator && project ? (
+    <CoordinatorTabsRowContent environmentId={environmentId} project={project} />
+  ) : null;
 }

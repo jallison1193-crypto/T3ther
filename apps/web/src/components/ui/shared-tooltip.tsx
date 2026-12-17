@@ -23,6 +23,7 @@ import {
 } from "~/lib/safePolygon";
 
 import {
+  ignoresFocusTooltips,
   Tooltip,
   TooltipPopup,
   TooltipTrigger,
@@ -489,7 +490,7 @@ export function useSharedTooltip(
     onFocus: (event) => {
       // A wrapper's handler sees focus bubble from the control inside it, so check the focused element.
       const focused = event.target instanceof Element ? event.target : event.currentTarget;
-      if (enabled && focused.matches(":focus-visible")) {
+      if (enabled && !ignoresFocusTooltips() && focused.matches(":focus-visible")) {
         anchorRef.current = event.currentTarget;
         api.show(event.currentTarget, content, true);
       }

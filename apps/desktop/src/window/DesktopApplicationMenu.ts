@@ -83,12 +83,71 @@ const trackLabel = (channel: DesktopUpdateChannel) =>
     ? m(msg({ context: "release track" })`Nightly`)
     : m(msg({ context: "release track" })`Stable`);
 
-const checkForUpdatesFromMenu = Effect.gen(function* () {
-  const updates = yield* DesktopUpdates.DesktopUpdates;
+const showUpdateBusy = Effect.gen(function* () {
   const electronDialog = yield* ElectronDialog.ElectronDialog;
-  let updateState = (yield* updates.check("menu")).state;
-  while (updateState.status === "downloaded") {
-    const version = updateState.downloadedVersion ?? updateState.availableVersion;
+  yield* electronDialog.showMessageBox({
+    type: "info",
+    title: m(msg("Update in progress")),
+    message: m(msg("T3ther is busy with another update task. Try again in a moment.")),
+    buttons: [m(msg("OK"))],
+  });
+});
+
+/** Resolves true when the user picks Try again. */
+const showUpdateFailure = Effect.fn("desktop.menu.showUpdateFailure")(function* (failure: {
+  readonly title: string;
+  readonly message: string;
+  readonly detail: string;
+  readonly retryable: boolean;
+}) {
+  const electronDialog = yield* ElectronDialog.ElectronDialog;
+  const { response } = yield* electronDialog.showMessageBox({
+    type: "warning",
+    title: failure.title,
+    message: failure.message,
+    detail: failure.detail,
+    buttons: failure.retryable ? [m(msg("Try again")), m(msg("OK"))] : [m(msg("OK"))],
+    defaultId: 0,
+    cancelId: failure.retryable ? 1 : 0,
+  });
+  return failure.retryable && response === 0;
+});
+
+const unknownUpdateError = () => m(msg("An unknown error occurred. Please try again later."));
+
+/** Installs; resolves to a newer downloaded version when that one needs confirming instead. */
+const installFromMenu = Effect.fn("desktop.menu.install")(function* (version: string | null) {
+  const updates = yield* DesktopUpdates.DesktopUpdates;
+  let retry = true;
+  while (retry) {
+    const { accepted, state } = yield* version === null
+      ? updates.install
+      : updates.installPrepared(version);
+    if (!accepted) {
+      const newer = state.downloadedVersion;
+      if (version !== null && state.status === "downloaded" && newer !== version) return newer;
+      yield* showUpdateBusy;
+      return null;
+    }
+    // Success quits the app; an error context means it is still here.
+    if (state.errorContext !== "install" && state.errorContext !== "download") return null;
+    retry = yield* showUpdateFailure({
+      title: m(msg("Update failed")),
+      message: m(msg("Could not install the update.")),
+      detail: state.message ?? unknownUpdateError(),
+      retryable: true,
+    });
+  }
+  return null;
+});
+
+const offerRestartFromMenu = Effect.fn("desktop.menu.offerRestart")(function* (
+  downloadedVersion: string | null,
+) {
+  const electronDialog = yield* ElectronDialog.ElectronDialog;
+  let version = downloadedVersion;
+  let confirm = true;
+  while (confirm) {
     const { response } = yield* electronDialog.showMessageBox({
       type: "info",
       title: m(msg("Update ready")),
@@ -102,13 +161,44 @@ const checkForUpdatesFromMenu = Effect.gen(function* () {
       cancelId: 1,
     });
     if (response !== 0) return;
-    if (version === null) return yield* updates.install.pipe(Effect.asVoid);
-    const result = yield* updates.installPrepared(version);
-    if (result.accepted || result.state.downloadedVersion === version) return;
-    updateState = result.state;
+    version = yield* installFromMenu(version);
+    confirm = version !== null;
   }
+});
 
-  if (updateState.status === "up-to-date") {
+const downloadFromMenu = Effect.gen(function* () {
+  const updates = yield* DesktopUpdates.DesktopUpdates;
+  let retry = true;
+  while (retry) {
+    const { accepted, completed, state } = yield* updates.download;
+    if (completed) {
+      return yield* offerRestartFromMenu(state.downloadedVersion ?? state.availableVersion);
+    }
+    if (!accepted) return yield* showUpdateBusy;
+    if (state.errorContext !== "download") return;
+    retry = yield* showUpdateFailure({
+      title: m(msg("Update failed")),
+      message: m(msg("Could not download the update.")),
+      detail: state.message ?? unknownUpdateError(),
+      retryable: true,
+    });
+  }
+});
+
+/** Runs one menu check; resolves true when the user asks to run it again. */
+const runMenuUpdateCheck = Effect.gen(function* () {
+  const updates = yield* DesktopUpdates.DesktopUpdates;
+  const electronDialog = yield* ElectronDialog.ElectronDialog;
+  const result = yield* updates.check("menu");
+  const updateState = result.state;
+
+  // A skipped check left an older result behind, unless that result is an update on offer.
+  if (
+    !result.checked &&
+    !["available", "downloading", "downloaded", "manual"].includes(updateState.status)
+  ) {
+    yield* showUpdateBusy;
+  } else if (updateState.status === "up-to-date") {
     yield* electronDialog.showMessageBox({
       type: "info",
       title: m(msg("You're up to date!")),
@@ -148,7 +238,7 @@ const checkForUpdatesFromMenu = Effect.gen(function* () {
       defaultId: 0,
       cancelId: 1,
     });
-    if (response === 0) yield* updates.download;
+    if (response === 0) yield* downloadFromMenu;
   } else if (updateState.status === "downloading") {
     yield* electronDialog.showMessageBox({
       type: "info",
@@ -159,20 +249,33 @@ const checkForUpdatesFromMenu = Effect.gen(function* () {
           : m(msg`T3ther ${{ version: updateState.availableVersion }} is already downloading.`),
       buttons: [m(msg("OK"))],
     });
+  } else if (updateState.status === "downloaded") {
+    yield* offerRestartFromMenu(updateState.downloadedVersion ?? updateState.availableVersion);
   } else if (updateState.status === "error") {
-    yield* electronDialog.showMessageBox({
-      type: "warning",
+    const { trackMismatch } = updateState;
+    return yield* showUpdateFailure({
       title: m(msg("Update check failed")),
       message: m(msg("Could not check for updates.")),
       detail:
-        updateState.trackMismatch !== undefined
+        trackMismatch !== undefined
           ? m(
-              msg`This ${{ build: trackLabel(updateState.trackMismatch.buildChannel) }} build can't update from the ${{ saved: trackLabel(updateState.channel) }} track on its own. Switch the update track back to ${{ build: trackLabel(updateState.trackMismatch.buildChannel) }}, or use Review beside Update track to retry the switch to ${{ saved: trackLabel(updateState.channel) }}.`,
+              msg`This ${{ build: trackLabel(trackMismatch.buildChannel) }} build can't update from the ${{ saved: trackLabel(updateState.channel) }} track on its own. Switch the update track back to ${{ build: trackLabel(trackMismatch.buildChannel) }}, or use Review beside Update track to retry the switch to ${{ saved: trackLabel(updateState.channel) }}.`,
             )
-          : (updateState.message ?? m(msg("An unknown error occurred. Please try again later."))),
-      buttons: [m(msg("OK"))],
+          : updateState.noPublishedRelease
+            ? m(msg("No published release found yet."))
+            : updateState.checkUnreachable
+              ? m(msg("Could not reach the update server. Check your internet connection."))
+              : (updateState.message ?? unknownUpdateError()),
+      // Retrying cannot fix a build that is on the wrong release track.
+      retryable: trackMismatch === undefined,
     });
   }
+  return false;
+});
+
+const checkForUpdatesFromMenu = Effect.gen(function* () {
+  let retry = true;
+  while (retry) retry = yield* runMenuUpdateCheck;
 }).pipe(Effect.withSpan("desktop.menu.checkForUpdates"));
 
 const handleCheckForUpdatesMenuClick = Effect.gen(function* () {

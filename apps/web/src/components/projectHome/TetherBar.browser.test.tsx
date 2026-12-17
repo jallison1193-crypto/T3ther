@@ -15,7 +15,7 @@ import {
 import * as Option from "effect/Option";
 import { Atom } from "effect/reactivity";
 import { describe, expect, it, vi } from "vite-plus/test";
-import { userEvent } from "vite-plus/test/browser";
+import { cdp, page, userEvent } from "vite-plus/test/browser";
 
 import "~/index.css";
 
@@ -156,6 +156,15 @@ function setup(options?: {
     }),
   );
   mocks.permissionAtom.mockReturnValue(Atom.make(options?.canSetTether ?? true));
+}
+
+async function emulateTouch() {
+  await cdp().send("Emulation.setTouchEmulationEnabled", { enabled: true });
+  return {
+    [Symbol.asyncDispose]: async () => {
+      await cdp().send("Emulation.setTouchEmulationEnabled", { enabled: false });
+    },
+  };
 }
 
 describe("TetherBar", () => {
@@ -408,5 +417,46 @@ describe("TetherBar", () => {
     );
     const bar = screen.getByRole("region", { name: "Coordinator tether" });
     await expect.element(bar.getByRole("button", { name: "Detach" })).toBeVisible();
+  });
+
+  it("gives coarse pointers 44px targets and readable single-line text at phone width", async () => {
+    setup({ runStatus: "running" });
+    let pending = true;
+    mocks.read.mockImplementation(async () => ({ _tag: "Success", value: { tethered: pending } }));
+    mocks.command.mockImplementation(async ({ input }) => {
+      pending = Boolean(input.tethered);
+      return { _tag: "Success", value: { tethered: pending } };
+    });
+
+    await page.viewport(375, 667);
+    await using _touch = await emulateTouch();
+    const parentRef = scopeThreadRef(envId, coordinatorId);
+    await using screen = await render(<TetherBar parentRef={parentRef} threadId={childId} />);
+
+    const bar = screen.getByRole("region", { name: "Coordinator tether" });
+    const expectTouchTarget = async (name: string) => {
+      const button = bar.getByRole("button", { name });
+      await expect.element(button).toBeVisible();
+      const element = button.element();
+      const rect = element.getBoundingClientRect();
+      const x = rect.left + rect.width / 2;
+      const middle = rect.top + rect.height / 2;
+      for (const y of [middle - 21, middle + 21]) {
+        expect(element.contains(document.elementFromPoint(x, y))).toBe(true);
+      }
+      expect(Number.parseFloat(getComputedStyle(element).fontSize)).toBeGreaterThanOrEqual(12);
+      expect(getComputedStyle(element).whiteSpace).toBe("nowrap");
+      expect(bar.element().getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+      expect(bar.element().scrollWidth).toBeLessThanOrEqual(bar.element().clientWidth);
+      return button;
+    };
+
+    const detach = await expectTouchTarget("Detach");
+    const label = bar.getByText("Tethered to coordinator · reports every run").element();
+    expect(Number.parseFloat(getComputedStyle(label).fontSize)).toBeGreaterThanOrEqual(12);
+    expect(label.scrollWidth).toBeLessThanOrEqual(label.clientWidth);
+
+    await userEvent.click(detach);
+    await expectTouchTarget("Tether to coordinator");
   });
 });

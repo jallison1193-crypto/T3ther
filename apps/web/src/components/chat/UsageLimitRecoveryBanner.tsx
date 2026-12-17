@@ -13,6 +13,7 @@ import {
   CHATGPT_USAGE_LIMIT_CODE,
   CHATGPT_WORKSPACE_USAGE_LIMIT_CODE,
 } from "@t3tools/shared/usageLimits";
+import { formatDuration } from "@t3tools/shared/usageLimitsCopy";
 import { GaugeIcon } from "lucide-react";
 import { useState } from "react";
 import { useDeadlinePassed } from "../../hooks/useDeadline";
@@ -21,11 +22,14 @@ import { ChatGptUsageButton } from "../settings/ChatGptUsageButton";
 import { Button, InlineButton } from "../ui/button";
 import { formatUpcomingTimestamp } from "../../timestampFormat";
 import { toastManager } from "../ui/toast";
+import { ComposerBanner } from "./ComposerBanner";
 import type { ComposerBannerStackItem } from "./ComposerBannerStack";
 import { copyAdminRequest } from "./ThreadErrorBanner";
 
 type RecoveryProps = {
   runId: RunId;
+  providerName: string;
+  accountEmail?: string | undefined;
   errorCode: string | null;
   resetAt: string | null;
   stoppedAt: string;
@@ -36,6 +40,10 @@ type RecoveryProps = {
   timestampFormat: TimestampFormat;
   resetPassed?: boolean;
   displayPassed?: boolean;
+  retryDisabled?: boolean;
+  switchModelDisabled?: boolean;
+  onRetry: () => void;
+  onSwitchModel: () => void;
   onChange: (recovery: OrchestrationV2LimitRecoveryUpdate) => Promise<void>;
 };
 
@@ -85,67 +93,87 @@ export function useUsageLimitRecoveryBannerItem(
   return usageLimitRecoveryBannerItem({ ...props, resetPassed, displayPassed }, resolve);
 }
 
-function usageLimitRecoveryBannerItem(
+export function formatUsageLimitReset(
+  resetAt: string | null,
+  timestampFormat: TimestampFormat,
+  now: number,
+  resetPassed: boolean,
+  resolve: MessageResolver = mSource,
+): string {
+  const resetMs = parseEpochMs(resetAt);
+  if (resetAt === null || resetMs === null) return resolve(msg("Reset time unknown"));
+  const time = formatUpcomingTimestamp(resetAt, timestampFormat, now, undefined, resolve);
+  if (resetPassed || resetMs <= now) return resolve(msg`Reset ${{ time }}`);
+  const duration = formatDuration(resetMs - now, resolve);
+  return resolve(msg`Resets in ${{ duration }} · ${{ time }}`);
+}
+
+export function usageLimitRecoveryBannerItem(
   props: RecoveryProps,
   resolve: MessageResolver = mSource,
 ): ComposerBannerStackItem {
-  const { runId, errorCode, resetAt, timestampFormat } = props;
+  const { runId, errorCode, resetAt, timestampFormat, providerName, accountEmail } = props;
   const { canSchedule, resumes, displayAt } = limitRecoveryScheduleState(props);
   const resetAtMs = parseEpochMs(resetAt);
   const displayAtMs = parseEpochMs(displayAt);
-  const resetPassed = props.resetPassed ?? (resetAtMs !== null && resetAtMs <= Date.now());
-  const displayPassed = props.displayPassed ?? (displayAtMs !== null && displayAtMs <= Date.now());
+  const now = Date.now();
+  const resetPassed = props.resetPassed ?? (resetAtMs !== null && resetAtMs <= now);
+  const displayPassed = props.displayPassed ?? (displayAtMs !== null && displayAtMs <= now);
   const workspaceLimit = errorCode === CHATGPT_WORKSPACE_USAGE_LIMIT_CODE;
   const chatGptLimit = workspaceLimit || errorCode === CHATGPT_USAGE_LIMIT_CODE;
   const recoveryActions = canSchedule ? (
     <RecoveryActions key={`${runId}:${resetAt}`} {...props} />
   ) : null;
-  const resumesUpcoming = resumes && !displayPassed;
-  const shownAt = resumesUpcoming ? displayAt : resetAt;
-  const formattedTime = shownAt
-    ? formatUpcomingTimestamp(shownAt, timestampFormat, undefined, undefined, resolve)
-    : null;
-  const resetDescription =
-    formattedTime !== null
-      ? resumesUpcoming
-        ? resolve(msg`Resumes ${{ time: formattedTime }}`)
-        : resetPassed
-          ? resolve(msg`Reset ${{ time: formattedTime }}`)
-          : resolve(msg`Resets ${{ time: formattedTime }}`)
-      : resolve(msg("Reset time unavailable; retry manually"));
-  if (!chatGptLimit) {
-    return {
-      id: `usage-limit-recovery:${runId}`,
-      variant: "warning",
-      group: "environment",
-      icon: <GaugeIcon />,
-      title: resolve(msg("Usage limit reached")),
-      description: resetDescription,
-      actions: recoveryActions,
-    };
-  }
+  const resumeTime =
+    resumes && !displayPassed && displayAt
+      ? formatUpcomingTimestamp(displayAt, timestampFormat, now, undefined, resolve)
+      : null;
   // OpenAI's partner guidelines specify this ChatGPT notice and its actions.
   return {
     id: `usage-limit-recovery:${runId}`,
     variant: "warning",
     group: "environment",
-    icon: <OpenAI aria-hidden="true" />,
-    title: resolve(msg("ChatGPT usage limit reached")),
+    icon: chatGptLimit ? <OpenAI aria-hidden="true" /> : <GaugeIcon />,
+    title: chatGptLimit
+      ? resolve(msg("ChatGPT usage limit reached"))
+      : resolve(msg`${{ providerName }} usage limit reached`),
     description: workspaceLimit
       ? resolve(
           msg("You've reached your workspace's limit for using your ChatGPT plan in other apps."),
         )
-      : resetDescription,
+      : resumeTime === null
+        ? undefined
+        : resolve(msg`Resumes ${{ time: resumeTime }}`),
+    children: (
+      <ComposerBanner.Row>
+        <ComposerBanner.Content className="flex-wrap gap-x-2 pb-1 text-xs text-muted-foreground">
+          {chatGptLimit ? <span>{providerName}</span> : null}
+          {accountEmail ? <span className="break-all">{accountEmail}</span> : null}
+          <span>{formatUsageLimitReset(resetAt, timestampFormat, now, resetPassed, resolve)}</span>
+        </ComposerBanner.Content>
+      </ComposerBanner.Row>
+    ),
     actions: (
       <>
+        <Button size="xs" variant="ghost" disabled={props.retryDisabled} onClick={props.onRetry}>
+          <T>Retry</T>
+        </Button>
+        <Button
+          size="xs"
+          variant="ghost"
+          disabled={props.switchModelDisabled}
+          onClick={props.onSwitchModel}
+        >
+          <T>Switch model</T>
+        </Button>
         {recoveryActions}
         {workspaceLimit ? (
           <Button size="xs" variant="ghost" onClick={copyAdminRequest}>
             <T>Copy request for admin</T>
           </Button>
-        ) : (
+        ) : chatGptLimit ? (
           <ChatGptUsageButton size="xs" variant="ghost" />
-        )}
+        ) : null}
       </>
     ),
   };

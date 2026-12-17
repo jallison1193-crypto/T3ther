@@ -1,9 +1,14 @@
 import {
   clampedPositiveInt,
+  HTML_LIBRARY_COMMENT_MAX_LENGTH,
+  HtmlLibraryReview,
+  HtmlLibraryVersionRef,
   IsoDateTime,
   OrchestratorMcpEnvironmentTarget,
   OrchestratorMcpFailure,
   ProjectId,
+  ProviderInstanceId,
+  RunId,
   ThreadId,
   TurnItemId,
 } from "@t3tools/contracts";
@@ -26,6 +31,8 @@ const LibraryPage = Schema.Struct({
   pinnedAt: Schema.optionalKey(IsoDateTime),
   updatedAt: IsoDateTime,
   editedByUser: Schema.optionalKey(Schema.Boolean),
+  providerInstanceId: Schema.optionalKey(ProviderInstanceId),
+  runId: Schema.optionalKey(RunId),
 });
 
 const shared = {
@@ -41,16 +48,18 @@ const shared = {
 const LibraryReadTool = Tool.make("t3_library_read", {
   ...shared,
   description:
-    "List HTML Library pages on this server, optionally filtered by `projectId` or `pinned: true`. Default `limit` is 20 (max 100). Pass a page's `artifactId` to html_render to publish a new version of it.",
+    "List HTML Library pages by project or pin. Pass `version` to read its comments and version history. Use a page's `artifactId` with html_render to publish a new version.",
   parameters: Schema.Struct({
     environmentId: OrchestratorMcpEnvironmentTarget,
     projectId: Schema.optional(ProjectId),
     pinned: Schema.optional(Schema.Boolean),
     limit: Schema.optional(clampedPositiveInt(100)),
+    version: Schema.optional(HtmlLibraryVersionRef),
   }),
   success: Schema.Struct({
     pages: Schema.Array(LibraryPage),
     hasMore: Schema.Boolean,
+    review: Schema.optionalKey(HtmlLibraryReview),
   }),
 })
   .annotate(Tool.Readonly, true)
@@ -59,16 +68,19 @@ const LibraryReadTool = Tool.make("t3_library_read", {
 const LibraryUpdateTool = Tool.make("t3_library_update", {
   ...shared,
   description:
-    "Pin, unpin, or rename (only when the user asks) an HTML Library page by `threadId` and `itemId`. Omit `title` or pass an empty string with `rename` to restore the original title.",
+    "Update a version by threadId and itemId. Use addComment or reply with body; reply, resolve, and reopen take a root commentId. Pin, unpin, or rename only when asked. An empty title restores it.",
   parameters: Schema.Struct({
     environmentId: OrchestratorMcpEnvironmentTarget,
-    action: Schema.Literals(["pin", "unpin", "rename"]),
+    action: Schema.Literals(["pin", "unpin", "rename", "addComment", "reply", "resolve", "reopen"]),
     threadId: ThreadId,
     itemId: TurnItemId,
     title: Schema.optional(Schema.String.check(Schema.isMaxLength(500))),
+    body: Schema.optional(Schema.String.check(Schema.isMaxLength(HTML_LIBRARY_COMMENT_MAX_LENGTH))),
+    commentId: Schema.optional(Schema.String.check(Schema.isUUID())),
   }),
   success: Schema.Struct({
     page: LibraryPage,
+    review: Schema.optionalKey(HtmlLibraryReview),
   }),
 }).annotate(Tool.Destructive, true);
 

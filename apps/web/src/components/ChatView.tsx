@@ -1,3 +1,4 @@
+import { latestRootProviderFailure } from "@t3tools/shared/orchestrationV2ThreadError";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import { msg, useGT, useMessages, plural, part as gtPart } from "gt-react";
@@ -383,6 +384,7 @@ import { ProviderSubagentBar } from "./chat/ProviderSubagentBar";
 import { getTriggerDisplayModelName } from "./chat/providerIconUtils";
 import { resolveScrollToEndClearance } from "./composerFooterLayout";
 import { ChatHeader } from "./chat/ChatHeader";
+import { CoordinatorTabsRow } from "./projectHome/CoordinatorHeaderTabs";
 import { useSideChat } from "./chat/useSideChat";
 import { sideThreadComposer, sideThreadKindOf } from "@t3tools/client-runtime/side-thread";
 import { useOpenSurfaceInMainView } from "../hooks/useOpenSurfaceInMainView";
@@ -1329,7 +1331,7 @@ export default function ChatView(props: ChatViewProps) {
   const activeThreadShell = serverThread;
   const limitRecoveryRun =
     serverRuntime?.status === "failed" && serverRuntime.lastErrorClass === "usage_limit"
-      ? (activeThreadShell?.latestRun ?? null)
+      ? serverLatestRun
       : null;
   // The recovery banner offers Wake now for a snooze it set.
   const limitRecoveryHoldsSnooze = limitRecoveryOwnsSnooze({
@@ -3173,10 +3175,55 @@ export default function ChatView(props: ChatViewProps) {
     );
     return item ? [item] : [];
   });
+  const { onResume, isResuming } = useComposerResume({
+    environmentId,
+    routeThreadKey,
+    currentRouteThreadKeyRef,
+    activeThread,
+    resumableRunId,
+    hasHeldQueuedRuns,
+    canResume: canResume && missingWorkspace === null,
+    isSendBusy,
+    isRevertingCheckpoint,
+    threadDetailLoading,
+    activeEnvironmentUnavailable,
+    runtimeMode,
+    localCheckoutBranchMismatch,
+    composerRef,
+    persistThreadSettingsForNextTurn,
+    clearUsageLimitsFor,
+    scrollToEnd,
+    setThreadError,
+  });
+  const onComposerResumeStable = useStableCallback(onResume);
+  const openUsageLimitModelPicker = useStableCallback(() => {
+    composerRef.current?.openModelPicker();
+  });
+  const limitedRun = serverProjection?.runs.find((run) => run.id === limitRecoveryRun?.runId);
+  const limitedProvider =
+    limitedRun &&
+    providerInstanceEntries.find(
+      (provider) => provider.instanceId === limitedRun?.providerInstanceId,
+    );
   const limitRecoveryBanner = useUsageLimitRecoveryBannerItem(
-    limitRecoveryRun !== null && activeThreadShell !== null
+    limitRecoveryRun !== null && activeThreadShell !== null && limitedRun && serverProjection
       ? {
           runId: limitRecoveryRun.runId,
+          providerName: limitedProvider?.displayName ?? limitedRun.providerInstanceId,
+          accountEmail: latestRootProviderFailure(limitedRun, serverProjection.turnItems)
+            ?.accountEmail,
+          onRetry: onComposerResumeStable,
+          retryDisabled:
+            !canOperateThread ||
+            !canResume ||
+            resumableRunId !== limitedRun.id ||
+            missingWorkspace !== null ||
+            isSendBusy ||
+            isResuming ||
+            threadDetailLoading ||
+            activeEnvironmentUnavailable,
+          onSwitchModel: openUsageLimitModelPicker,
+          switchModelDisabled: !canOperateThread || modelPickerLockedProvider !== null,
           errorCode: serverRuntime?.lastErrorCode ?? null,
           resetAt: serverRuntime?.usageLimitResetAt ?? null,
           stoppedAt: limitRecoveryRun.completedAt ?? activeThreadShell.updatedAt,
@@ -3650,26 +3697,6 @@ export default function ChatView(props: ChatViewProps) {
     setPendingServerThreadStartFromOriginByThreadId,
     scheduleComposerFocus: scheduleComposerFocusStable,
   });
-  const { onResume, isResuming } = useComposerResume({
-    environmentId,
-    routeThreadKey,
-    currentRouteThreadKeyRef,
-    activeThread,
-    resumableRunId,
-    hasHeldQueuedRuns,
-    canResume: canResume && missingWorkspace === null,
-    isSendBusy,
-    isRevertingCheckpoint,
-    threadDetailLoading,
-    activeEnvironmentUnavailable,
-    runtimeMode,
-    localCheckoutBranchMismatch,
-    composerRef,
-    persistThreadSettingsForNextTurn,
-    clearUsageLimitsFor,
-    scrollToEnd,
-    setThreadError,
-  });
   const { onSend, captureDetachedSend } = useComposerSend({
     environmentId,
     workspaceMissing: missingWorkspace !== null,
@@ -3768,7 +3795,6 @@ export default function ChatView(props: ChatViewProps) {
     void onSend(undefined, "auto", "foreground", { annotation, image });
   };
   const sendPreviewAnnotationStable = useStableCallback(sendPreviewAnnotation);
-  const onComposerResumeStable = useStableCallback(onResume);
   const onComposerCompactContextStable = useStableCallback(onCompactContext);
   // Rebuilt on every item update but only read from key handlers, so the composer can skip those.
   const readPromptHistoryStable = useStableCallback(readPromptHistory);
@@ -4254,6 +4280,13 @@ export default function ChatView(props: ChatViewProps) {
               {...(threadFindEnabled ? { onFindInThread: openThreadFindStable } : {})}
             />
           </header>
+        )}
+        {embedded || compact || !isServerThread ? null : (
+          <CoordinatorTabsRow
+            environmentId={activeThread.environmentId}
+            project={activeProject ?? null}
+            threadId={activeThread.id}
+          />
         )}
 
         <div className="relative flex min-h-0 min-w-0 flex-1">
@@ -4780,7 +4813,7 @@ export default function ChatView(props: ChatViewProps) {
                     </div>
                     <div
                       aria-hidden
-                      className="h-[calc(env(safe-area-inset-bottom)+1rem)] sm:h-[calc(env(safe-area-inset-bottom)+1.25rem)]"
+                      className="h-[calc(var(--app-safe-bottom)+1rem)] sm:h-[calc(var(--app-safe-bottom)+1.25rem)]"
                     />
                   </div>
                 </div>

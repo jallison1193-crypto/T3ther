@@ -36,8 +36,10 @@ export function createBrowserPcmCapture(
   let stream: MediaStream | undefined;
   let recordingUri: string | null = null;
   let chunks: Float32Array<ArrayBuffer>[] = [];
+  let recording = false;
   let audioContext: AudioContext | undefined;
   let worklet: AudioWorkletNode | undefined;
+  let processorError: Error | undefined;
   let signal: AbortSignal | undefined;
   let stopAcceptingAudio: (() => void) | undefined;
   let feed: ((pcm: Float32Array) => void) | undefined;
@@ -46,6 +48,8 @@ export function createBrowserPcmCapture(
     | undefined;
 
   const cleanupCapture = () => {
+    recording = false;
+    processorError = undefined;
     worklet?.disconnect();
     worklet?.port.close();
     worklet = undefined;
@@ -115,22 +119,27 @@ export function createBrowserPcmCapture(
             input.onLevel(data);
             return;
           }
-          if (feed) feed(data);
-          else chunks.push(data);
+          // Kept while streaming too, so the audio can still be transcribed from a file.
+          chunks.push(data);
+          feed?.(data);
         };
         node.onprocessorerror = () => {
+          if (worklet !== node) return;
           const error = translatableError(msg("Microphone processing failed."));
+          processorError = error;
           stopped?.reject(error);
           input.onError({ ...messageFromError(error), code: "microphone-failed" });
         };
         for (const track of captured.getTracks())
           track.addEventListener(
             "ended",
-            () =>
-              input.onError({
-                ...translatableMessage(msg("The microphone disconnected.")),
-                code: "microphone-disconnected",
-              }),
+            () => {
+              if (worklet === node)
+                input.onError({
+                  ...translatableMessage(msg("The microphone disconnected.")),
+                  code: "microphone-disconnected",
+                });
+            },
             {
               once: true,
             },
@@ -146,6 +155,7 @@ export function createBrowserPcmCapture(
       }
     },
     record: () => {
+      recording = true;
       // oxlint-disable-next-line unicorn/require-post-message-target-origin -- AudioWorklet MessagePorts do not accept a target origin
       worklet?.port.postMessage("start");
     },
@@ -155,23 +165,25 @@ export function createBrowserPcmCapture(
         cleanupCapture();
         return;
       }
-      const pending = new Promise<void>((resolve, reject) => {
-        stopped = { resolve, reject };
-      });
-      const timeout = setTimeout(
-        () => stopped?.reject(translatableError(msg("Microphone capture did not stop."))),
-        5_000,
-      );
-      // oxlint-disable-next-line unicorn/require-post-message-target-origin -- AudioWorklet MessagePorts do not accept a target origin
-      worklet.port.postMessage("stop");
+      let timeout: ReturnType<typeof setTimeout> | undefined;
       try {
+        if (processorError) throw processorError;
+        const pending = new Promise<void>((resolve, reject) => {
+          stopped = { resolve, reject };
+        });
+        timeout = setTimeout(
+          () => stopped?.reject(translatableError(msg("Microphone capture did not stop."))),
+          5_000,
+        );
+        // oxlint-disable-next-line unicorn/require-post-message-target-origin -- AudioWorklet MessagePorts do not accept a target origin
+        worklet.port.postMessage("stop");
         await pending;
-        if (!feed && chunks.length) {
+      } finally {
+        clearTimeout(timeout);
+        if (!signal?.aborted && chunks.length) {
           const blob = new Blob(chunks, { type: "application/octet-stream" });
           recordingUri = URL.createObjectURL(blob);
         }
-      } finally {
-        clearTimeout(timeout);
         cleanupCapture();
       }
     },
@@ -187,7 +199,7 @@ export function createBrowserPcmCapture(
     transcriber: {
       prepare: async (options: VoiceTranscriptionOptions): Promise<PreparedVoiceTranscription> => {
         signal = options.signal;
-        let acceptingAudio = true;
+        let acceptingAudio = !options.bufferedOnly;
         stopAcceptingAudio = () => {
           acceptingAudio = false;
         };
@@ -202,7 +214,6 @@ export function createBrowserPcmCapture(
               streaming = prepared.streaming;
               feed = prepared.streaming.feed;
               for (const chunk of chunks) feed(chunk);
-              chunks = [];
             }
             return prepared;
           })
@@ -214,7 +225,8 @@ export function createBrowserPcmCapture(
                 : translatableMessage(msg("Could not prepare voice transcription."))),
               cause,
             });
-            if (canStream()) input.onError(messageFromError(error));
+            // While recording, a failed preparation surfaces at stop, which keeps the audio.
+            if (canStream() && !recording) input.onError(messageFromError(error));
             throw error;
           });
         void pending.catch(() => {});

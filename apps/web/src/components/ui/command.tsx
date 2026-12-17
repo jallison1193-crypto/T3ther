@@ -1,6 +1,6 @@
 import { Dialog as CommandDialogPrimitive } from "@base-ui/react/dialog";
 import { SearchIcon } from "lucide-react";
-import { useEffect, useLayoutEffect, useRef } from "react";
+import { createContext, use, useEffect, useLayoutEffect, useRef } from "react";
 import type * as React from "react";
 import { cn } from "~/lib/utils";
 import { useNativeTitlebarHeight } from "~/lib/windowControlsOverlay";
@@ -30,6 +30,13 @@ const CommandDialog = CommandDialogPrimitive.Root;
 
 function CommandDialogPortal(props: CommandDialogPrimitive.Portal.Props) {
   return <CommandDialogPrimitive.Portal container={usePortalContainer()} {...props} />;
+}
+
+const InCommandDialogContext = createContext(false);
+
+// Palette content also renders without a dialog, where there is nothing to close.
+function CommandDialogClose(props: CommandDialogPrimitive.Close.Props) {
+  return use(InCommandDialogContext) ? <CommandDialogPrimitive.Close {...props} /> : null;
 }
 
 function CommandDialogTrigger(props: CommandDialogPrimitive.Trigger.Props) {
@@ -126,11 +133,12 @@ function CommandDialogPopup({
       <CommandDialogViewport>
         <CommandDialogPrimitive.Popup
           // The first tabbable can be an input addon, such as a submenu's Back button.
-          // Skip disabled inputs and Autocomplete's hidden sync input so Base UI focuses the popup.
+          // Skip disabled inputs and Autocomplete's hidden sync input and focus the popup, not
+          // whatever button comes first.
           initialFocus={() =>
             popupRef.current?.querySelector<HTMLInputElement>(
               'input:not(:disabled):not([aria-hidden="true"])',
-            ) ?? true
+            ) ?? popupRef.current
           }
           finalFocus={resolveFinalFocus}
           ref={popupRef}
@@ -143,7 +151,7 @@ function CommandDialogPopup({
           data-slot="command-dialog-popup"
           {...props}
         >
-          {children}
+          <InCommandDialogContext value>{children}</InCommandDialogContext>
         </CommandDialogPrimitive.Popup>
       </CommandDialogViewport>
     </CommandDialogPortal>
@@ -336,6 +344,7 @@ export {
   Command,
   CommandCollection,
   CommandDialog,
+  CommandDialogClose,
   CommandDialogPopup,
   CommandDialogTrigger,
   CommandFooter,

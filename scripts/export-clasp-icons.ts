@@ -52,6 +52,16 @@ const renderPng = (clasp: string, layout: TileLayout, size: number) =>
       .toBuffer(),
   );
 
+// The OS masks these itself, so they are square, borderless and without an alpha channel. At
+// the iOS scale the mark stays inside the central 80% circle that maskable icons guarantee.
+const renderOpaquePng = (clasp: string, size: number) =>
+  Effect.promise(() =>
+    sharp(Buffer.from(clearBackground(clasp, IOS, size)), { density: 72 })
+      .flatten({ background: PAPER })
+      .png({ compressionLevel: 9 })
+      .toBuffer(),
+  );
+
 function layoutForSize(size: number): TileLayout {
   return size < 64 ? SMALL : UNIVERSAL;
 }
@@ -103,7 +113,7 @@ const exportClaspIcons = Effect.gen(function* () {
     [
       BRAND_ASSET_PATHS.productionWebAppleTouchIconPng,
       "apple-touch-icon.png",
-      yield* renderPng(clasp, UNIVERSAL, 180),
+      yield* renderOpaquePng(clasp, 180),
     ],
     [
       BRAND_ASSET_PATHS.productionWebIcon192Png,
@@ -116,6 +126,13 @@ const exportClaspIcons = Effect.gen(function* () {
       yield* renderPng(clasp, UNIVERSAL, 512),
     ],
   ] as const;
+
+  for (const size of [192, 512]) {
+    yield* write(
+      `${WEB_PUBLIC_DIRECTORY}/icon-maskable-${size}x${size}.png`,
+      yield* renderOpaquePng(clasp, size),
+    );
+  }
 
   for (const [assetPath, publicName, contents] of webOutputs) {
     yield* write(assetPath, contents);

@@ -1968,6 +1968,7 @@ export const OrchestrationV2ProviderFailure = Schema.Struct({
   code: Schema.NullOr(OrchestrationV2ProviderFailureCode),
   retryable: Schema.NullOr(Schema.Boolean),
   resetAt: Schema.optional(Schema.NullOr(IsoDateTime)),
+  accountEmail: Schema.optionalKey(TrimmedNonEmptyString),
   verificationUrl: Schema.optionalKey(GoogleAccountVerificationUrl),
 });
 export type OrchestrationV2ProviderFailure = typeof OrchestrationV2ProviderFailure.Type;
@@ -4423,6 +4424,10 @@ export const ORCHESTRATION_V2_WS_METHODS = {
   searchThreads: "orchestration.searchThreads",
   listHtmlLibrary: "orchestration.listHtmlLibrary",
   saveHtmlLibraryVersion: "orchestration.saveHtmlLibraryVersion",
+  getHtmlLibraryHistory: "orchestration.getHtmlLibraryHistory",
+  subscribeHtmlLibraryHistory: "orchestration.subscribeHtmlLibraryHistory",
+  subscribeHtmlLibraryReview: "orchestration.subscribeHtmlLibraryReview",
+  updateHtmlLibraryReview: "orchestration.updateHtmlLibraryReview",
   listLibraryFiles: "orchestration.listLibraryFiles",
   searchThread: "orchestration.searchThread",
   searchThreadStream: "orchestration.searchThreadStream",
@@ -5188,6 +5193,9 @@ export const HtmlLibraryEntry = Schema.Struct({
   pinnedAt: Schema.optionalKey(IsoDateTime),
   // A version the user saved from the Library, not one an agent published.
   editedByUser: Schema.optionalKey(Schema.Boolean),
+  restoredFromVersion: Schema.optionalKey(Schema.Int.check(Schema.isGreaterThan(0))),
+  providerInstanceId: Schema.optionalKey(ProviderInstanceId),
+  runId: Schema.optionalKey(RunId),
 });
 
 export const OrchestrationV2ListHtmlLibraryResult = Schema.Struct({

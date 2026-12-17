@@ -485,7 +485,7 @@ export function AppSidebarLayout({
   return (
     <PanelAnimationSuppressionProvider value={panelAnimationsSuppressed}>
       <SidebarProvider
-        className="h-dvh! min-h-0! md:[&_[data-slot=sidebar-restore-edge]]:translate-x-[52px]"
+        className="h-(--app-height)! min-h-0! sidebar-desktop:[&_[data-slot=sidebar-restore-edge]]:translate-x-[52px]"
         data-panel-animations={routePanelAnimationsActive ? "true" : "false"}
         storageKey="chat_thread_sidebar_open"
         style={sidebarProviderStyle}
@@ -497,7 +497,7 @@ export function AppSidebarLayout({
             <Sidebar
               side="left"
               collapsible="offcanvas"
-              className="md:translate-x-[52px]"
+              className="sidebar-desktop:translate-x-[52px]"
               data-app-sidebar=""
               {...sidebarArea}
               role="navigation"

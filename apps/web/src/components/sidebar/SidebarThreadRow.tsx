@@ -168,6 +168,7 @@ import { ActivityShimmerOverlay } from "../chat/TimelineRowParts";
 import { observeVisibleAnimation } from "~/lib/visibleAnimation";
 import { useThreadHasUnsentDraft } from "../../composerDraftStore";
 import { useThreadIntentPrefetch } from "./useThreadIntentPrefetch";
+import { SidebarRowMenuButton } from "./SidebarRowMenuButton";
 
 // The fields thread rows show. Provider status pushes refresh `checkedAt`,
 // status and auth on every provider; leaving those out keeps each
@@ -1184,6 +1185,13 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     event.preventDefault();
     onContextMenu(threadRef, { x: event.clientX, y: event.clientY }, contextMenuSourceOf(event));
   };
+  const rowMenuButton =
+    isRenaming || props.preview || props.sortable?.isDragging ? null : (
+      <SidebarRowMenuButton
+        label={gt`Thread actions for ${{ title: thread.title }}`}
+        onOpen={(position, source) => onContextMenu(threadRef, position, source)}
+      />
+    );
   const handleKeyDown = (event: ReactKeyboardEvent) => {
     if (event.target !== event.currentTarget) return;
     if (
@@ -2157,7 +2165,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                 {jumpHintLabel ? <JumpHintBadge label={jumpHintLabel} /> : null}
               </span>
             )}
-            {props.sweepAction !== null ? dragDestination : null}
+            {props.sweepAction !== null ? dragDestination : rowMenuButton}
           </div>
           {multiline ? metaLine : null}
         </ThreadHoverCardTrigger>
@@ -2340,7 +2348,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                 {jumpHintLabel ? <JumpHintBadge label={jumpHintLabel} /> : null}
               </span>
             )}
-            {props.sweepAction !== null ? dragDestination : null}
+            {props.sweepAction !== null ? dragDestination : rowMenuButton}
           </div>
           {middleFolds ? null : (
             <div
