@@ -1665,7 +1665,7 @@ const seedRestartCancelledChild = (input: {
   readonly name: string;
   readonly completionWake: "always" | "settled_only";
   readonly continuationPending: boolean;
-  readonly runStatus?: "cancelled" | "completed" | "interrupted";
+  readonly runStatus?: "cancelled" | "completed" | "interrupted" | "running";
   readonly lostWork?: OrchestrationV2Run["restartCancelledBackgroundWork"];
   readonly now: DateTime.Utc;
 }) =>
@@ -4927,21 +4927,21 @@ it.layer(Layer.merge(layerTest, ProviderContinuationRequests.layer))(
         }),
     );
 
-    it.effect("tracks a child's usage-limit auto-resume as a follow-up", () =>
+    const exerciseLimitRecovery = (scenario: "resume" | "cancel" | "replace") =>
       Effect.gen(function* () {
         const orchestrator = yield* Orchestrator.OrchestratorV2;
         const eventSink = yield* EventSink.EventSinkV2;
         const now = yield* DateTime.now;
-        const parentThreadId = ThreadId.make("thread:limit-resume-parent");
-        const projectId = ProjectId.make("project:limit-resume");
-        const parentRunId = RunId.make("run:limit-resume-parent");
-        const rootNodeId = NodeId.make("node:limit-resume-parent");
+        const parentThreadId = ThreadId.make(`thread:limit-resume-parent:${scenario}`);
+        const projectId = ProjectId.make(`project:limit-resume:${scenario}`);
+        const parentRunId = RunId.make(`run:limit-resume-parent:${scenario}`);
+        const rootNodeId = NodeId.make(`node:limit-resume-parent:${scenario}`);
         yield* seedParentWithTerminalTask({
           threadId: parentThreadId,
           projectId,
           runId: parentRunId,
           rootNodeId,
-          taskId: NodeId.make("node:limit-resume-seed"),
+          taskId: NodeId.make(`node:limit-resume-seed:${scenario}`),
           deliveryState: "acknowledged",
           now,
         });
@@ -4950,18 +4950,19 @@ it.layer(Layer.merge(layerTest, ProviderContinuationRequests.layer))(
           projectId,
           parentRunId,
           rootNodeId,
-          name: "limit-resume-child",
+          name: `limit-resume-child:${scenario}`,
           completionWake: "always",
           continuationPending: false,
           runStatus: "completed",
           now,
         });
         const childRun = (yield* orchestrator.getThreadProjection(child.childThreadId)).runs[0]!;
+        const queuedRunId = RunId.make(`run:limit-resume-child:queued:${scenario}`);
         yield* eventSink.write({
-          commandId: reconcileCommandId("limit-resume-child-limited"),
+          commandId: reconcileCommandId(`limit-resume-child-limited:${scenario}`),
           events: [
             {
-              id: EventId.make("event:limit-resume-child-failed"),
+              id: EventId.make(`event:limit-resume-child-failed:${scenario}`),
               type: "run.updated",
               threadId: child.childThreadId,
               runId: childRun.id,
@@ -4969,12 +4970,12 @@ it.layer(Layer.merge(layerTest, ProviderContinuationRequests.layer))(
               payload: { ...childRun, status: "failed", completedAt: now },
             },
             {
-              id: EventId.make("event:limit-resume-child-error"),
+              id: EventId.make(`event:limit-resume-child-error:${scenario}`),
               type: "turn-item.updated",
               threadId: child.childThreadId,
               occurredAt: now,
               payload: {
-                id: TurnItemId.make("turn-item:limit-resume-child-error"),
+                id: TurnItemId.make(`turn-item:limit-resume-child-error:${scenario}`),
                 type: "error",
                 threadId: child.childThreadId,
                 runId: childRun.id,
@@ -4998,9 +4999,25 @@ it.layer(Layer.merge(layerTest, ProviderContinuationRequests.layer))(
                 },
               },
             },
+            {
+              id: EventId.make(`event:limit-resume-child-queued:${scenario}`),
+              type: "run.created",
+              threadId: child.childThreadId,
+              runId: queuedRunId,
+              occurredAt: now,
+              payload: {
+                ...childRun,
+                id: queuedRunId,
+                userMessageId: MessageId.make(`message:limit-resume-child:queued:${scenario}`),
+                status: "queued",
+                ordinal: childRun.ordinal + 1,
+                startedAt: null,
+                completedAt: null,
+                queuePosition: 1,
+              },
+            },
           ],
         });
-        yield* orchestrator.recoverDelegatedTasks;
         const childShell = Effect.map(orchestrator.getShellSnapshot(), (snapshot) =>
           snapshot.threads.find((thread) => thread.id === child.childThreadId),
         );
@@ -5011,6 +5028,11 @@ it.layer(Layer.merge(layerTest, ProviderContinuationRequests.layer))(
           threadId: arm.threadId,
           limitRecovery: arm.limitRecovery,
         });
+        if (scenario !== "resume") {
+          yield* orchestrator.recoverDelegatedTask(child.childThreadId, {
+            sourceRunId: childRun.id,
+          });
+        }
         yield* TestClock.adjust("1 minute");
         const resume = limitRecoveryCommand(
           (yield* childShell)!,
@@ -5018,18 +5040,67 @@ it.layer(Layer.merge(layerTest, ProviderContinuationRequests.layer))(
           DateTime.toEpochMillis(yield* DateTime.now),
         );
         assert(resume?.type === "message.dispatch");
+        const manualRetry = {
+          type: "message.dispatch",
+          commandId: CommandId.make(`command:retry-limited-child:${scenario}`),
+          messageId: MessageId.make(`message:retry-limited-child:${scenario}`),
+          threadId: child.childThreadId,
+          text: "Retry the work.",
+          attachments: [],
+          dispatchMode: { type: "start_immediately" },
+          manualContinuationOfRunId: childRun.id,
+          createdBy: "user",
+          creationSource: "web",
+        } as const;
+        if (scenario === "cancel") {
+          yield* orchestrator.cancelDelegatedTask({
+            parentThreadId,
+            taskId: child.taskId,
+            command: {
+              type: "thread.stop",
+              commandId: CommandId.make("command:cancel-limited-child"),
+              threadId: child.childThreadId,
+            },
+            stopDescendants: () => Effect.void,
+          });
+          assert.isFalse((yield* childShell)?.limitRecovery?.autoResume);
+        } else if (scenario === "replace") {
+          yield* orchestrator.dispatch(manualRetry);
+        }
         yield* orchestrator.dispatch(resume);
+        yield* orchestrator.dispatch(resume);
+        const reported = yield* orchestrator.getThreadProjection(parentThreadId);
+        const taskResult =
+          reported.subagents.find((task) => task.id === child.taskId)?.result ?? "";
+        assert.include(taskResult, "Stopped at the provider usage limit");
+        assert.include(taskResult, `Automatic resume is set for ${arm.limitRecovery.resetAt}`);
+        assert.lengthOf(
+          reported.contextTransfers.filter(
+            (transfer) => transfer.sourcePoint.runId === childRun.id,
+          ),
+          1,
+        );
 
         const resumed = (yield* orchestrator.getThreadProjection(child.childThreadId)).runs.find(
           (run) => run.userMessageId === resume.messageId,
         );
+        if (scenario !== "resume") {
+          assert.isUndefined(resumed);
+          return;
+        }
         assert.isDefined(resumed?.delegatedTaskId);
+        const staleRetry = yield* orchestrator.dispatch(manualRetry).pipe(Effect.exit);
+        assert.equal(staleRetry._tag, "Failure");
         const followup = (yield* orchestrator.getThreadProjection(parentThreadId)).subagents.find(
           (task) => task.id === resumed?.delegatedTaskId,
         );
         assert.equal(followup?.childThreadId, child.childThreadId);
         assert.isNull(followup?.result);
-      }),
+      });
+
+    it.effect.each(["resume", "cancel", "replace"] as const)(
+      "reports the usage limit before %s",
+      exerciseLimitRecovery,
     );
 
     it.effect("serializes a recovered child answer with its parent and tracks the follow-up", () =>
@@ -5491,6 +5562,56 @@ it.layer(layerTest)("delegated tasks across a server restart", (it) => {
       const finishedTask = finished.subagents.find((row) => row.id === resumed.taskId);
       assert.equal(finishedTask?.status, "completed");
       assert.equal(finishedTask?.result, "Finished after the restart.");
+    }),
+  );
+
+  it.effect("reports a running child with no provider session as interrupted on startup", () =>
+    Effect.gen(function* () {
+      const orchestrator = yield* Orchestrator.OrchestratorV2;
+      const recovery = yield* ProviderRuntimeRecovery.ProviderRuntimeRecoveryService;
+      const now = yield* DateTime.now;
+      const parentThreadId = ThreadId.make("thread:orphaned-child-parent");
+      const projectId = ProjectId.make("project:orphaned-child");
+      const parentRunId = RunId.make("run:orphaned-child-parent");
+      const rootNodeId = NodeId.make("node:orphaned-child-parent");
+      yield* seedParentWithTerminalTask({
+        threadId: parentThreadId,
+        projectId,
+        runId: parentRunId,
+        rootNodeId,
+        taskId: NodeId.make("node:orphaned-child-parent-settled"),
+        deliveryState: "acknowledged",
+        now,
+      });
+      const child = yield* seedRestartCancelledChild({
+        parentThreadId,
+        projectId,
+        parentRunId,
+        rootNodeId,
+        name: "orphaned-child",
+        completionWake: "always",
+        continuationPending: false,
+        runStatus: "running",
+        now,
+      });
+      const orphan = yield* orchestrator.getThreadProjection(child.childThreadId);
+      assert.isEmpty(orphan.providerSessions);
+      assert.equal(orphan.runs[0]?.status, "running");
+
+      yield* recovery.recover;
+      yield* orchestrator.recoverDelegatedTasks;
+      yield* orchestrator.recoverDelegatedTasks;
+      const parent = yield* orchestrator.getThreadProjection(parentThreadId);
+      const task = parent.subagents.find((candidate) => candidate.id === child.taskId);
+      assert.equal(task?.status, "interrupted");
+      assert.include(task?.result ?? "", "Interrupted when the server restarted.");
+      assert.lengthOf(
+        parent.contextTransfers.filter(
+          (transfer) => transfer.sourcePoint.runId === child.childRunId,
+        ),
+        1,
+      );
+      assert.isFalse(yield* orchestrator.restartContinuationPending(orphan.runs[0]!));
     }),
   );
 

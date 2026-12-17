@@ -17,6 +17,7 @@ import {
 import { threadIssueKeysEqual } from "@t3tools/contracts";
 import { canonicalizeGitCafePullRequestUrl } from "@t3tools/source-control-definitions/registry";
 import { threadPullRequestsOf } from "../sourceControl/threadPullRequests.ts";
+import { processLossReport, usageLimitReport } from "./runRecoveryReport.ts";
 import {
   normalizeThreadPullRequestKey,
   visibleThreadPullRequests,
@@ -16275,6 +16276,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         readonly syncRunId?: RunId;
         readonly task: OrchestrationV2Subagent;
         readonly resultRun?: OrchestrationV2Run;
+        readonly limitedRun?: OrchestrationV2Run;
       },
     ) {
       const childThreadId = childControls.thread.id;
@@ -16288,11 +16290,12 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       }
       const taskRuns = delegatedTaskRuns(childControls, options.task.id);
       const childRun =
-        taskRuns.length === 0
+        options.limitedRun ??
+        (taskRuns.length === 0
           ? options.task.id === forkedFrom.nodeId
             ? options.resultRun
             : undefined
-          : delegatedTaskResultRun(taskRuns);
+          : delegatedTaskResultRun(taskRuns));
       if (childRun === undefined) return;
       let outcome = runOutcome(childRun);
       let terminalStatus = delegatedTaskTerminalStatus(outcome);
@@ -16355,6 +16358,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       // A follow-up ends with the work it awaits, as the original task does. A cancelled task
       // does not wait for the background work its cancel is stopping.
       if (
+        options.limitedRun === undefined &&
         delegatedTaskAwaitsWork(
           taskRuns,
           options.task.cancelledRunId === undefined
@@ -16449,6 +16453,8 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         );
       if ((cancelled || stopped) && terminalStatus === "completed")
         outcome = terminalStatus = "interrupted";
+      const processLoss = processLossReport(childRun, childResult.turnItems);
+      if (processLoss !== undefined) outcome = terminalStatus = "interrupted";
       // Every result the child sent is among its own transfers, far fewer than the parent's.
       const childTransfers = yield* projectionStore.getThreadRecords(childThreadId, [
         "contextTransfers",
@@ -16467,6 +16473,19 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
 
       const now = yield* DateTime.now;
       const result = subagentResultForRun(childProjection, { ...childRun, status: outcome });
+      const failure = latestRootProviderFailure(childRun, childResult.turnItems);
+      const recoveryReport =
+        failure?.class === "usage_limit"
+          ? usageLimitReport(
+              childRun,
+              childControls.thread,
+              failure,
+              (yield* serverSettings.getSettings.pipe(Effect.orElseSucceed(() => null)))
+                ?.autoResumeLimitedThreads === true,
+            )
+          : processLoss;
+      const resultText =
+        recoveryReport === undefined ? result.text : `${recoveryReport}\n\n${result.text}`;
       const { parentRun, ...parentProjection } = yield* readDelegatedCompletionPlanRecords(
         parentThreadId,
         task,
@@ -16479,7 +16498,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         ...task,
         providerThreadId: childRun.providerThreadId,
         status: terminalStatus,
-        result: result.text,
+        result: resultText,
         completedAt: now,
         updatedAt: now,
         // The cancelling parent gets no wake, and the task records the run it settled from.
@@ -16572,7 +16591,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
                 payload: {
                   ...parentTurnItem,
                   status: terminalStatus,
-                  result: result.text,
+                  result: resultText,
                   completedAt: now,
                   updatedAt: now,
                 },
@@ -16644,10 +16663,28 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       },
     );
     const cancelAwaitsWork = progress.state === "working" && !progress.onlyAwaitsUserRun;
+    // The paused queue and background work cannot finish this attempt while its provider is limited.
+    const latest = latestExecutedRun(childControls.runs);
+    const limitedRun =
+      openTasks.length > 0 &&
+      progress.state !== "result_available" &&
+      latest?.status === "failed" &&
+      latestRootProviderFailure(
+        latest,
+        (yield* projectionStore.getThreadRecords(childThreadId, ["turnItems"], {
+          turnItemTypes: ["error"],
+          turnItemRunIds: [latest.id],
+        })).turnItems,
+      )?.class === "usage_limit"
+        ? latest
+        : undefined;
     for (const task of openTasks) {
       // A cancelled task does not wait for the work its cancel is stopping.
       const cancelled = task.cancelledRunId !== undefined;
+      const stoppedAtLimit =
+        limitedRun !== undefined && (limitedRun.delegatedTaskId ?? forkedFrom.nodeId) === task.id;
       if (
+        !stoppedAtLimit &&
         task.id === forkedFrom.nodeId &&
         (cancelled ? cancelAwaitsWork : progress.state !== "result_available")
       )
@@ -16655,6 +16692,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       yield* finalizeAppOwnedSubagentTask(childControls, {
         ...options,
         task,
+        ...(stoppedAtLimit ? { limitedRun } : {}),
         ...(progress.resultRun === undefined ? {} : { resultRun: progress.resultRun }),
       });
     }
@@ -17867,16 +17905,24 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
   };
 
   // Follow-up intake and Stop serialize on the parent before taking the child lock.
-  const withSubagentParentLock = <A, E, R>(threadId: ThreadId, dispatch: Effect.Effect<A, E, R>) =>
+  const withSubagentParentLock = <A, E, R>(
+    threadId: ThreadId,
+    dispatch: Effect.Effect<A, E, R>,
+    beforeDispatch: Effect.Effect<void, OrchestratorV2Error> = Effect.void,
+  ) =>
     appOwnedSubagentParentThreadId(threadId).pipe(
       Effect.mapError((cause) => new OrchestratorProjectionError({ threadId, cause })),
       Effect.flatMap((parentThreadId) =>
-        parentThreadId === undefined ? dispatch : threadDispatch.withLock(parentThreadId, dispatch),
+        parentThreadId === undefined
+          ? dispatch
+          : threadDispatch.withLock(parentThreadId, beforeDispatch.pipe(Effect.andThen(dispatch))),
       ),
     );
 
   // dispatchCommandWithReceipt owns the dispatch span; this wrapper selects the thread locks.
-  const dispatchWithReceipt = Effect.fnUntraced(function* (command: OrchestrationV2ServerCommand) {
+  const dispatchWithReceipt = Effect.fnUntraced(function* (
+    command: OrchestrationV2ServerCommand,
+  ): Effect.fn.Return<OrchestratorV2DispatchResult, OrchestratorV2Error> {
     // The latest stable run is the one with a checkpoint. Wait for a just-completed run's capture,
     // outside the locks its commit takes, so a fork right after a turn starts from that turn.
     if (
@@ -17952,7 +17998,15 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       return yield* messageIntake.withLock(
         message.threadId,
         mayStartSubagentFollowup(message)
-          ? withSubagentParentLock(message.threadId, dispatch)
+          ? withSubagentParentLock(
+              message.threadId,
+              dispatch,
+              // A retry can beat the terminal event listener and hide the ended attempt.
+              message.usageLimitContinuationOfRunId !== undefined ||
+                message.manualContinuationOfRunId !== undefined
+                ? finalizeAppOwnedSubagent(message.threadId).pipe(mapDispatchError(message))
+                : Effect.void,
+            )
           : dispatch,
       );
     // Answering a message-mode question can also start a follow-up.
