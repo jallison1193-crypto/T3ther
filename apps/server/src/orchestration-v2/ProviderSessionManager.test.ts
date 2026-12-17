@@ -1510,6 +1510,8 @@ it.effect("ProviderSessionManagerV2 does not idle out a session while it is kept
           idleTimeoutMs: 1_000,
           maxIdlePinMs: 2_000,
           hasPendingBackgroundWork: Effect.succeed(true),
+          // Upstream never caps a pin on work that would end with the process.
+          backgroundTasksEndWithProcess: false,
         }),
       ),
       Effect.scoped,
