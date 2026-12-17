@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vite-plus/test";
-import { page, userEvent } from "vite-plus/test/browser";
+import { cdp, page, userEvent } from "vite-plus/test/browser";
 
 import "~/index.css";
 
@@ -99,4 +99,19 @@ it("uses full width with safe-area padding and a back button on phones, and stay
     expect(dialog.element().getBoundingClientRect().width).toBeLessThanOrEqual(450);
   });
   await expect.element(backButton).not.toBeInTheDocument();
+});
+
+it("focuses the sheet, not its first field, on touch so the keyboard stays down", async () => {
+  const session = cdp() as unknown as { send: (method: string, params: object) => Promise<void> };
+  await session.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
+  await using _touch = {
+    [Symbol.asyncDispose]: () =>
+      session.send("Emulation.setTouchEmulationEnabled", { enabled: false }),
+  };
+  await using _screen = await render(
+    <RightPanelSheet open animationDurationMs={0} onClose={() => {}}>
+      <input aria-label="Search panel" />
+    </RightPanelSheet>,
+  );
+  await expect.element(page.getByRole("dialog")).toHaveFocus();
 });

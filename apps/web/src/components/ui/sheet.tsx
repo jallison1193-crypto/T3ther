@@ -1,7 +1,7 @@
 import { Dialog as SheetPrimitive } from "@base-ui/react/dialog";
 import { useGT } from "gt-react";
 import { XIcon } from "lucide-react";
-import type { CSSProperties } from "react";
+import { useRef, type CSSProperties } from "react";
 import { cn } from "~/lib/utils";
 import { Button } from "~/components/ui/button";
 import { ControlledOpenContext, renderRetainedPopup } from "~/components/ui/dialog";
@@ -78,6 +78,12 @@ function SheetPopup({
       ? undefined
       : ({ transitionDuration: `${transitionDurationMs}ms` } satisfies CSSProperties);
   const instant = transitionDurationMs === 0;
+  const popupRef = useRef<HTMLDivElement>(null);
+  // On touch, focusing the first field raises the on-screen keyboard over the sheet.
+  const initialFocus = (openType: string) =>
+    openType === "touch" || window.matchMedia("(pointer: coarse)").matches
+      ? popupRef.current
+      : true;
 
   return (
     <SheetPortal keepMounted={keepMounted}>
@@ -91,6 +97,8 @@ function SheetPopup({
       />
       <SheetViewport side={side} variant={variant}>
         <SheetPrimitive.Popup
+          ref={popupRef}
+          initialFocus={initialFocus}
           className={cn(
             "relative flex max-h-full min-h-0 w-full min-w-0 flex-col bg-popover not-dark:bg-clip-padding text-popover-foreground shadow-lg/5 transition-[opacity,translate] duration-200 ease-in-out will-change-transform before:pointer-events-none before:absolute before:inset-0 before:shadow-[0_1px_--theme(--color-black/4%)] data-ending-style:opacity-0 data-starting-style:opacity-0 max-sm:before:hidden dark:before:shadow-[0_-1px_--theme(--color-white/6%)]",
             side === "bottom" &&

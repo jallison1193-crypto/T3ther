@@ -244,6 +244,24 @@ describe("CommandPaletteContent", () => {
     await expect.element(page.getByRole("dialog", { name: "File picker" })).toHaveFocus();
   });
 
+  it("closes from a Close button on a phone, and only there", async () => {
+    const viewport = { width: window.innerWidth, height: window.innerHeight };
+    await using _viewport = {
+      [Symbol.asyncDispose]: () => page.viewport(viewport.width, viewport.height),
+    };
+    await page.viewport(1280, 800);
+    await using _screen = await render(<SubmenuPalette />);
+    await userEvent.click(page.getByRole("button", { name: "Open" }));
+    await expect.element(page.getByPlaceholder("Search projects")).toBeVisible();
+    await expect
+      .element(page.getByRole("button", { name: "Close", exact: true }))
+      .not.toBeInTheDocument();
+
+    await page.viewport(390, 844);
+    await userEvent.click(page.getByRole("button", { name: "Close", exact: true }));
+    await expect.element(page.getByRole("dialog")).not.toBeInTheDocument();
+  });
+
   it.each([
     { height: 900, top: 225 },
     { height: 620, top: 138 },

@@ -11,6 +11,7 @@ import { readLocalApi } from "../../localApi";
 import type { SidebarProjectSnapshot } from "../../sidebarProjectGrouping";
 import { ProjectFavicon } from "../ProjectFavicon";
 import { SidebarMenuButton } from "../ui/sidebar";
+import { SidebarRowMenuButton } from "./SidebarRowMenuButton";
 
 export function PinnedProjectRow({
   group,
@@ -116,6 +117,11 @@ export function PinnedProjectRow({
           ) : null}
         </SidebarMenuButton>
       </div>
+      <SidebarRowMenuButton
+        size="icon-xs"
+        label={gt`Project actions for ${{ name: group.displayName }}`}
+        onOpen={(position, source) => void showMenu(position, source)}
+      />
       {hasThreads ? (
         <button
           type="button"
@@ -126,7 +132,7 @@ export function PinnedProjectRow({
               : gt`Expand ${{ name: group.displayName }}`
           }
           onClick={onToggle}
-          className="grid size-7 shrink-0 cursor-pointer place-items-center rounded-(--control-radius) text-sidebar-muted-foreground outline-none hover:bg-sidebar-row-hover hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+          className="relative grid size-7 shrink-0 cursor-pointer place-items-center rounded-(--control-radius) text-sidebar-muted-foreground outline-none hover:bg-sidebar-row-hover hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
         >
           <ChevronDownIcon aria-hidden className={cn("size-3.5", !expanded && "-rotate-90")} />
         </button>

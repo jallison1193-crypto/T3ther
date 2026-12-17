@@ -1,9 +1,12 @@
 import { T } from "gt-react";
 import { ArrowLeftIcon } from "lucide-react";
-import { type ReactNode } from "react";
+import { createContext, useState, type ReactNode } from "react";
 
 import { Button } from "./ui/button";
 import { Sheet, SheetHeader, SheetPopup, SheetTitle } from "./ui/sheet";
+
+/** The phone sheet's Back bar, where a pane puts the header action the sheet hides. */
+export const RightPanelSheetBarContext = createContext<HTMLElement | null>(null);
 
 export function RightPanelSheet(props: {
   animationDurationMs: number;
@@ -11,6 +14,7 @@ export function RightPanelSheet(props: {
   open: boolean;
   onClose: () => void;
 }) {
+  const [barActions, setBarActions] = useState<HTMLDivElement | null>(null);
   return (
     <Sheet
       open={props.open}
@@ -44,8 +48,11 @@ export function RightPanelSheet(props: {
               <ArrowLeftIcon />
               <T>Back</T>
             </Button>
+            <div ref={setBarActions} className="ml-auto flex" />
           </div>
-          <div className="flex min-h-0 min-w-0 flex-1 flex-col">{props.children}</div>
+          <RightPanelSheetBarContext value={barActions}>
+            <div className="flex min-h-0 min-w-0 flex-1 flex-col">{props.children}</div>
+          </RightPanelSheetBarContext>
         </div>
       </SheetPopup>
     </Sheet>

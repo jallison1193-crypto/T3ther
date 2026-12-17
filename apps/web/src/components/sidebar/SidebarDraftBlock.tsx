@@ -36,6 +36,7 @@ import {
   JumpHintBadge,
   sidebarCardHeightRem,
 } from "./SidebarThreadRow";
+import { SidebarRowMenuButton } from "./SidebarRowMenuButton";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { resolveSidebarRowLines, type SidebarRowLayout } from "./sidebarRowLayout";
 
@@ -261,6 +262,10 @@ const SidebarDraftRow = memo(function SidebarDraftRow(props: {
               />
               {props.jumpLabel ? <JumpHintBadge label={props.jumpLabel} /> : null}
             </span>
+            <SidebarRowMenuButton
+              label={gt`Thread actions for ${{ title: preview }}`}
+              onOpen={(position, source) => onContextMenu(draftId, position, source)}
+            />
           </div>
           <div
             className="mt-0.5 truncate text-start text-sm font-medium text-foreground/90"
