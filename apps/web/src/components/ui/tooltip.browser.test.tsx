@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vite-plus/test";
-import { page, userEvent } from "vite-plus/test/browser";
+import { cdp, page, userEvent } from "vite-plus/test/browser";
 
 import "~/index.css";
 import { act, fakeTimers, render } from "../../../test/render";
@@ -31,6 +31,24 @@ function TimelineAction({ shared }: { shared: boolean }) {
     </Tooltip>
   );
 }
+
+it.each([{ shared: false }, { shared: true }])(
+  "does not open from focus on touch, where it would stick after a tap (shared: $shared)",
+  async (c) => {
+    const session = cdp() as unknown as { send: (method: string, params: object) => Promise<void> };
+    await session.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
+    await using _touch = {
+      [Symbol.asyncDispose]: () =>
+        session.send("Emulation.setTouchEmulationEnabled", { enabled: false }),
+    };
+    using _timers = fakeTimers();
+    await using screen = await render(<TimelineAction shared={c.shared} />);
+    await userEvent.keyboard("{Tab}");
+    await expect.element(screen.getByRole("button", { name: "Timeline action" })).toHaveFocus();
+    await act(() => vi.advanceTimersByTimeAsync(2_000));
+    expect(page.getByText("Description").query()).toBeNull();
+  },
+);
 
 it.each([
   { shared: false, focus: "mouse", keptOpen: false },

@@ -4,7 +4,8 @@ import { useNavigate } from "@tanstack/react-router";
 import { T, useGT } from "gt-react";
 import { ChevronRightIcon, Maximize2Icon, XIcon } from "lucide-react";
 import { Option } from "effect";
-import { useEffect } from "react";
+import { use, useEffect } from "react";
+import { createPortal } from "react-dom";
 
 import { ComposerHandleContext } from "../../composerHandleContext";
 import type { SideChatParentPanel } from "../../lib/sideChatPane";
@@ -14,6 +15,7 @@ import { useEnvironmentThread } from "../../state/threads";
 import { buildThreadRouteParams } from "../../threadRoutes";
 import ChatView from "../ChatView";
 import { BackgroundThreadContext } from "../chat/backgroundThread";
+import { RightPanelSheetBarContext } from "../RightPanelSheet";
 import { Button } from "../ui/button";
 import { TetherBar } from "./TetherBar";
 
@@ -42,6 +44,12 @@ export default function ThreadBesidePane(props: {
   );
   const title =
     shell?.title ?? Option.getOrNull(Option.map(detail.data, (data) => data.thread.title));
+  const sheetBar = use(RightPanelSheetBarContext);
+  const openFullSize = () =>
+    void navigate({
+      to: "/$environmentId/$threadId",
+      params: buildThreadRouteParams(threadRef),
+    });
 
   return (
     // The side chat marker keeps the coordinator's shortcuts and focus out of this chat.
@@ -61,12 +69,7 @@ export default function ThreadBesidePane(props: {
           variant="ghost"
           size="icon-xs"
           aria-label={gt`Open full size`}
-          onClick={() =>
-            void navigate({
-              to: "/$environmentId/$threadId",
-              params: buildThreadRouteParams(threadRef),
-            })
-          }
+          onClick={openFullSize}
         >
           <Maximize2Icon />
         </Button>
@@ -79,6 +82,15 @@ export default function ThreadBesidePane(props: {
           <XIcon />
         </Button>
       </div>
+      {sheetBar
+        ? createPortal(
+            <Button variant="ghost" size="sm-touch" onClick={openFullSize}>
+              <Maximize2Icon />
+              <T>Open full size</T>
+            </Button>,
+            sheetBar,
+          )
+        : null}
       <TetherBar
         key={`${parentRef.environmentId}:${parentRef.threadId}:${threadId}`}
         parentRef={parentRef}

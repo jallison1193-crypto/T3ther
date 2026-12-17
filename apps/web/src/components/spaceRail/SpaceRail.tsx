@@ -15,7 +15,13 @@ import { SidebarUtilityMenu } from "../sidebar/SidebarChrome";
 import { isAppModalPage, useNavigateToMainApp } from "../sidebar/mainAppLocation";
 import { useSidebarModeTabs } from "../sidebar/useSidebarModeTabs";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
-import { SidebarMenu, SidebarMenuButton, SidebarMenuItem, useSidebar } from "../ui/sidebar";
+import {
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  SidebarRailLabel,
+  useSidebar,
+} from "../ui/sidebar";
 import { isLibraryRoute } from "./LibraryDrawer.logic";
 import { waitingSpacesForNeedsYou, type WaitingDotSpace } from "./needsYou.logic";
 import { registerSpaceNavigation, type Space } from "./spaceNavigation";
@@ -134,11 +140,11 @@ function SpaceRailContent() {
       aria-label={gt`Spaces`}
       data-space-rail=""
       className={cn(
-        "relative z-20 flex h-full w-[52px] shrink-0 flex-col border-r border-sidebar-border bg-sidebar surface-grain text-sidebar-foreground [-webkit-app-region:no-drag]",
+        "relative z-20 flex h-full w-[52px] shrink-0 flex-col sidebar-mobile:w-16 border-r border-sidebar-border bg-sidebar surface-grain text-sidebar-foreground [-webkit-app-region:no-drag]",
         !isMobile && "pt-(--workspace-topbar-height)",
       )}
     >
-      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-2.25 py-2">
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-2.25 py-2 pointer-coarse:px-1 sidebar-mobile:px-1">
         <SidebarMenu>
           {spaces.map(({ space, label, icon: Icon }) => {
             const active = activeSpace === space;
@@ -155,7 +161,7 @@ function SpaceRailContent() {
                 <SharedTooltipTrigger
                   render={
                     <SidebarMenuButton
-                      size="icon"
+                      size="rail"
                       isActive={active}
                       aria-label={hasWaiting ? gt`${{ space: label }} (waiting on you)` : label}
                       aria-pressed={active}
@@ -163,6 +169,7 @@ function SpaceRailContent() {
                       onClick={() => void goToSpace(space, true)}
                     >
                       <Icon />
+                      <SidebarRailLabel variant="rail">{label}</SidebarRailLabel>
                     </SidebarMenuButton>
                   }
                   label={tooltip}

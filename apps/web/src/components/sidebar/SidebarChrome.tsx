@@ -22,6 +22,7 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
+  SidebarRailLabel,
   SidebarTrigger,
   useSidebarMobile,
 } from "../ui/sidebar";
@@ -205,8 +206,9 @@ function SidebarUtilityItem({
     <SidebarMenuItem className="shrink-0">
       <SharedTooltipTrigger
         render={
-          <SidebarMenuButton aria-label={label} onClick={onClick} size="icon">
+          <SidebarMenuButton aria-label={label} onClick={onClick} size="rail">
             {icon}
+            <SidebarRailLabel variant="rail">{label}</SidebarRailLabel>
           </SidebarMenuButton>
         }
         label={label}

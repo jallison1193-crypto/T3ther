@@ -309,7 +309,7 @@ describe("ProjectHome mobile web layouts", () => {
     const onCloseThread = vi.fn();
     await page.viewport(393, 852);
     const parentRef = scopeThreadRef(envId, coordinatorId);
-    await using _screen = await render(
+    await using screen = await render(
       <RightPanelSheet open animationDurationMs={0} onClose={onCloseSheet}>
         <ThreadBesidePane
           parentRef={parentRef}
@@ -335,6 +335,14 @@ describe("ProjectHome mobile web layouts", () => {
     await expect.element(backButton).toBeVisible();
     await userEvent.click(backButton);
     expect(onCloseSheet).toHaveBeenCalledTimes(1);
+
+    // The hidden header's "open full size" moves to the sheet's Back bar.
+    await page.getByRole("button", { name: "Open full size" }).click();
+    await vi.waitFor(() =>
+      expect(decodeURIComponent(screen.router?.state.location.pathname ?? "")).toBe(
+        `/${envId}/${waitingThreadId}`,
+      ),
+    );
 
     await page.viewport(1280, 800);
     await expect.element(besideHeader).toBeVisible();

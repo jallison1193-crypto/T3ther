@@ -3,7 +3,7 @@ import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import type { EnvironmentServerConfig } from "@t3tools/client-runtime/connection";
 import { describe, expect, it, vi } from "vite-plus/test";
-import { page, userEvent } from "vite-plus/test/browser";
+import { cdp, page, userEvent } from "vite-plus/test/browser";
 
 import "~/index.css";
 
@@ -309,6 +309,42 @@ describe("SpaceRail", () => {
       .getByRole("button", { name: "Work", exact: true })
       .click();
     await expect.element(page.getByTestId("drawer-mode")).toHaveTextContent("work");
+  });
+
+  it("captions its buttons and gives them 44px targets on a touch phone", async () => {
+    setup();
+    const session = cdp() as unknown as { send: (method: string, params: object) => Promise<void> };
+    await session.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
+    await using _touch = {
+      [Symbol.asyncDispose]: async () => {
+        await session.send("Emulation.setTouchEmulationEnabled", { enabled: false });
+        await page.viewport(1280, 800);
+      },
+    };
+    await page.viewport(390, 844);
+    await using screen = await render(
+      <AppSidebarLayout>
+        <main />
+      </AppSidebarLayout>,
+    );
+    await screen.getByRole("button", { name: "Toggle main sidebar" }).click();
+    const rail = page.getByRole("navigation", { name: "Spaces" });
+    const modes = page.getByRole("group", { name: "Thread mode" });
+    await expect.element(rail.getByText("Plugins", { exact: true })).toBeVisible();
+    await expect.element(rail.getByText("Scheduled tasks", { exact: true })).toBeVisible();
+    await expect.element(rail.getByText("Settings", { exact: true })).toBeVisible();
+    await expect.element(modes.getByText("Work", { exact: true })).toBeVisible();
+
+    const buttons = [
+      ...rail.element().querySelectorAll("button"),
+      ...modes.element().querySelectorAll("button"),
+    ];
+    expect(buttons.length).toBeGreaterThan(6);
+    for (const button of buttons) {
+      // The layout size, not the rect, which the sheet's opening transition scales.
+      expect(button.offsetWidth, button.textContent ?? "").toBeGreaterThanOrEqual(44);
+      expect(button.offsetHeight, button.textContent ?? "").toBeGreaterThanOrEqual(44);
+    }
   });
 
   it("leaves Bots out of the rail when bots are off", async () => {

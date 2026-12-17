@@ -40,11 +40,14 @@ export function SidebarModeToggle() {
               aria-pressed={effectiveModeFilter === mode}
               onClick={() => navigateToSpace(mode)}
               className={cn(
-                "relative grid h-6 w-7 cursor-pointer place-items-center rounded-sm text-sidebar-muted-foreground outline-none hover:bg-sidebar-row-hover hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+                "relative grid h-6 w-7 cursor-pointer place-items-center rounded-sm pointer-coarse:h-11 pointer-coarse:min-w-11 sidebar-mobile:flex sidebar-mobile:w-auto sidebar-mobile:items-center sidebar-mobile:justify-center sidebar-mobile:gap-1 sidebar-mobile:px-2 text-sidebar-muted-foreground outline-none hover:bg-sidebar-row-hover hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
                 effectiveModeFilter === mode && "bg-sidebar-row-selected text-sidebar-foreground",
               )}
             >
               <Icon aria-hidden className="size-3.5" />
+              <span aria-hidden className="hidden text-xs font-medium sidebar-mobile:inline">
+                {label}
+              </span>
               {waiting?.has(mode) ? (
                 <span
                   aria-hidden

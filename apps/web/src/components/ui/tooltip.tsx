@@ -19,6 +19,9 @@ const TooltipProvider = TooltipPrimitive.Provider;
 
 type TooltipActionsRef = RefObject<TooltipPrimitive.Root.Actions | null>;
 
+// A tap leaves its target focused, so a tooltip opened by focus would stay over the page.
+const ignoresFocusTooltips = () => window.matchMedia("(pointer: coarse)").matches;
+
 // The compiler freezes context values; update hovered tooltips through calls instead of shared ref writes.
 function createTooltipHoverTracker() {
   let hovered: { trigger: HTMLElement; owner: object; close: () => void } | null = null;
@@ -75,17 +78,21 @@ function Tooltip<Payload>(props: TooltipPrimitive.Root.Props<Payload>) {
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- releases this tooltip from the scroll tracker on unmount
   useEffect(() => () => tracker?.release(actionsRef), [actionsRef, tracker]);
 
-  if (!tracker) return <TooltipPrimitive.Root {...props} />;
+  const handleOpenChange: NonNullable<TooltipPrimitive.Root.Props["onOpenChange"]> = (
+    open,
+    details,
+  ) => {
+    if (open && details.reason === "trigger-focus" && ignoresFocusTooltips()) {
+      details.cancel();
+      return;
+    }
+    props.onOpenChange?.(open, details);
+    if (!open && !details.isCanceled) tracker?.release(actionsRef);
+  };
+  if (!tracker) return <TooltipPrimitive.Root {...props} onOpenChange={handleOpenChange} />;
   return (
     <TooltipHoverContext value={actionsRef}>
-      <TooltipPrimitive.Root
-        {...props}
-        actionsRef={actionsRef}
-        onOpenChange={(open, details) => {
-          props.onOpenChange?.(open, details);
-          if (!open && !details.isCanceled) tracker.release(actionsRef);
-        }}
-      />
+      <TooltipPrimitive.Root {...props} actionsRef={actionsRef} onOpenChange={handleOpenChange} />
     </TooltipHoverContext>
   );
 }
@@ -192,6 +199,7 @@ const useTooltipScrollTracker = () => use(TooltipScrollContext)?.tracker ?? null
 const useTooltipHoldPositionOnExit = () => use(TooltipScrollContext)?.holdPositionOnExit ?? false;
 
 export {
+  ignoresFocusTooltips,
   TooltipProvider,
   Tooltip,
   TooltipTrigger,

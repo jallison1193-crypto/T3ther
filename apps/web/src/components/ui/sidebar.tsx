@@ -902,6 +902,11 @@ const sidebarMenuButtonVariants = cva(
         icon: "size-8 justify-center rounded-[var(--control-radius)] p-0",
         lg: "h-12 rounded-[var(--control-radius)] px-[var(--sidebar-row-content-inset)] py-2 text-sm group-data-[collapsible=icon]:p-0!",
         sm: "h-7 rounded-[var(--control-radius)] px-[var(--sidebar-row-content-inset)] py-2 text-xs",
+        // Icon tile that phones caption, since they have no tooltips. Pair with SidebarRailLabel.
+        rail: "size-8 flex-col justify-center gap-0.5 rounded-[var(--control-radius)] p-0 text-center pointer-coarse:min-h-11 pointer-coarse:min-w-11 sidebar-mobile:h-auto sidebar-mobile:w-full sidebar-mobile:py-1",
+        // A row from md up, a captioned icon tile below it.
+        collapsing:
+          "h-8 rounded-[var(--control-radius)] px-[var(--sidebar-row-content-inset)] py-1.5 text-sm pointer-coarse:min-h-11 max-md:h-auto max-md:flex-col max-md:justify-center max-md:gap-0.5 max-md:px-0 max-md:py-1 max-md:text-center",
       },
       variant: {
         default: "font-medium text-sidebar-muted-foreground/80",
@@ -910,6 +915,29 @@ const sidebarMenuButtonVariants = cva(
     },
   },
 );
+
+// A <small>, not a <span>, so the button's one-line truncation of its last span does not apply.
+// `variant` matches the button size it captions.
+function SidebarRailLabel({
+  variant,
+  className,
+  ...props
+}: React.ComponentProps<"small"> & { variant: "rail" | "collapsing" }) {
+  return (
+    <small
+      className={cn(
+        "w-full break-words text-2xs font-normal leading-tight hyphens-auto",
+        variant === "rail"
+          ? "hidden sidebar-mobile:line-clamp-2"
+          : "max-md:line-clamp-2 md:truncate md:text-sm md:font-medium",
+        className,
+      )}
+      data-sidebar="rail-label"
+      data-slot="sidebar-rail-label"
+      {...props}
+    />
+  );
+}
 
 function SidebarMenuButton({
   isActive = false,
@@ -1033,6 +1061,7 @@ export {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
+  SidebarRailLabel,
   SidebarMenuSub,
   SidebarMenuSubButton,
   SidebarMenuSubItem,
