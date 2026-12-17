@@ -61,10 +61,11 @@ it("flushes the unposted PCM tail when a real audio track ends during recording"
     // Programmatic stop does not dispatch the hardware disconnect event.
     track.dispatchEvent(new Event("ended"));
     await ended.promise;
-    expect(recordDraft).toHaveBeenCalledExactlyOnceWith("existing partial words", {
-      start: 22,
-      end: 22,
-    });
+    expect(recordDraft).toHaveBeenCalledExactlyOnceWith(
+      "existing partial words",
+      { start: 22, end: 22 },
+      expect.any(Function),
+    );
   } finally {
     startRecording.remove();
     controller.dispose();

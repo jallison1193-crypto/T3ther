@@ -2047,7 +2047,7 @@ describe("sidebar thread menu on a phone", () => {
     const more = page.getByRole("button", { name: "Thread actions for Thread 0" });
     await expect.element(more).toBeVisible();
     await more.click();
-    await page.getByRole("menuitem", { name: "Rename thread" }).click();
+    await page.getByRole("menuitem", { name: "Rename…" }).click();
     await expect.element(page.getByRole("textbox", { name: "Thread title" })).toBeVisible();
     await expect.element(screen.getByRole("button", { name: "Sheet open" })).toBeInTheDocument();
   });

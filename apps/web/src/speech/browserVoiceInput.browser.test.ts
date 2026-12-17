@@ -270,9 +270,17 @@ it("streams the opening audio in order when the destination becomes ready during
   ready.resolve();
   await vi.waitFor(() => expect(feed).toHaveBeenCalledExactlyOnceWith(opening));
   microphone.feed(continuing);
+  using _recording = {
+    [Symbol.dispose]: () => {
+      const uri = platform.recorder.uri;
+      if (uri) platform.deleteRecording(uri);
+    },
+  };
   await platform.recorder.stop();
   expect(feed.mock.calls).toEqual([[opening], [continuing]]);
-  expect(platform.recorder.uri).toBeNull();
+  expect(platform.recorder.uri).not.toBeNull();
+  const saved = new Float32Array(await (await fetch(platform.recorder.uri!)).arrayBuffer());
+  expect([...saved]).toEqual([...opening, ...continuing]);
   await expect(transcription.streaming?.finish({ signal: abort.signal })).resolves.toBe("hello");
 });
 
