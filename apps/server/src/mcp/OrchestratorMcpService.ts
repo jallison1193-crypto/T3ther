@@ -70,7 +70,7 @@ import {
 } from "@t3tools/contracts";
 import { getProviderOptionCurrentValue, withLegacyUltracodeEffort } from "@t3tools/shared/model";
 import { backgroundWorkHoldsCompletion } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
-import { runRanAfter } from "@t3tools/shared/orchestrationV2ThreadError";
+import { latestRootProviderFailure, runRanAfter } from "@t3tools/shared/orchestrationV2ThreadError";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import { formatThreadLink } from "@t3tools/shared/threadLinks";
 import { threadPullRequestUpdatedAtMs } from "@t3tools/shared/threadPullRequests";
@@ -114,6 +114,7 @@ import {
   delegatedTaskRuns,
   runOutcome,
 } from "../orchestration-v2/RestartBackgroundNote.ts";
+import { processLossReport, usageLimitReport } from "../orchestration-v2/runRecoveryReport.ts";
 import * as CompletionWake from "../orchestration-v2/CompletionWakeService.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
 import { placeholderThreadTitle } from "../orchestration-v2/placeholderThreadTitle.ts";
@@ -2078,14 +2079,30 @@ const make = Effect.gen(function* () {
       messages: [...childControls.messages, ...resultRecords.messages],
       turnItems: resultRecords.turnItems,
     };
-    const resultText = (run: OrchestrationV2Run) =>
-      subagentResultForRun(
+    const resultText = Effect.fn("OrchestratorMcpService.taskResultText")(function* (
+      run: OrchestrationV2Run,
+    ) {
+      const interrupted = processLossReport(run, childProjection.turnItems);
+      const result = subagentResultForRun(
         { ...childProjection, runs: run.id === taskResultRun?.id ? reportRuns : [] },
-        run,
+        interrupted === undefined ? run : { ...run, status: "interrupted" },
       ).text;
+      const failure = latestRootProviderFailure(run, childProjection.turnItems);
+      if (failure?.class !== "usage_limit") {
+        return interrupted === undefined ? result : `${interrupted}\n\n${result}`;
+      }
+      const settings = yield* serverSettings.getSettings.pipe(
+        Effect.orElseSucceed(() => undefined),
+      );
+      return `${usageLimitReport(run, childControls.thread, failure, settings?.autoResumeLimitedThreads === true)}\n\n${result}`;
+    });
+    const reportedRunStatus = (run: OrchestrationV2Run | undefined) =>
+      run !== undefined && processLossReport(run, childProjection.turnItems) !== undefined
+        ? ("interrupted" as const)
+        : taskStatusForRun(run);
     const workState =
       task.result !== null ? "result_available" : heldForRestart ? "working" : taskWorkState;
-    const runStatus = taskStatusForRun(taskResultRun ?? childRun);
+    const runStatus = reportedRunStatus(taskResultRun ?? childRun);
     const status =
       task.result !== null
         ? taskStatusForRun(
@@ -2108,7 +2125,7 @@ const make = Effect.gen(function* () {
       task.result !== null
         ? task.result
         : taskResultRun !== undefined && isTerminalTaskStatus(status)
-          ? resultText(taskResultRun)
+          ? yield* resultText(taskResultRun)
           : null;
     const resultTransfers = childControls.contextTransfers.filter(
       (transfer) =>
@@ -2125,11 +2142,11 @@ const make = Effect.gen(function* () {
             : undefined) ??
           null);
     const resultTransfer = taskResultTransfer(scope.thread.threadId, childProjection, task) ?? null;
-    const terminalStatus = terminalRun === undefined ? null : taskStatusForRun(terminalRun);
+    const terminalStatus = terminalRun === undefined ? null : reportedRunStatus(terminalRun);
     const latestTerminalSummary = canExposeTaskRunResult(terminalRun)
       ? terminalRun.id === childRun?.id
         ? derivedResult
-        : resultText(terminalRun)
+        : yield* resultText(terminalRun)
       : null;
     const resultContextTransferId = resultTransfer?.id ?? null;
     const latestTerminalResultContextTransferId = resultTransferForRun(terminalRun)?.id ?? null;
@@ -3448,11 +3465,27 @@ const make = Effect.gen(function* () {
             (run.delegatedTaskId === input.taskId || run.id === current.childRunId),
         )
       ) {
-        if (yield* cancelOrphan) return { taskId: input.taskId, status: "cancelled" };
-        return yield* failure(
-          "task_not_cancellable",
-          `Delegated task ${input.taskId} has no interruptible child run.`,
-        );
+        // A limited child can have no active run before its failed result reaches the parent.
+        const shell = yield* threadManagement
+          .getThreadShell(childThreadId)
+          .pipe(Effect.mapError(threadManagementFailure));
+        const limited =
+          shell?.lastErrorClass === "usage_limit"
+            ? child.runs.find((run) => run.id === shell.latestRunId)
+            : undefined;
+        const ownsLimitedRun =
+          limited !== undefined &&
+          (limited.delegatedTaskId === input.taskId ||
+            (limited.delegatedTaskId === undefined &&
+              child.thread.forkedFrom?.type === "node" &&
+              child.thread.forkedFrom.nodeId === input.taskId));
+        if (!ownsLimitedRun) {
+          if (yield* cancelOrphan) return { taskId: input.taskId, status: "cancelled" };
+          return yield* failure(
+            "task_not_cancellable",
+            `Delegated task ${input.taskId} has no interruptible child run.`,
+          );
+        }
       }
       yield* stopWithinLimit;
       yield* disposeCompletionDelivery.pipe(

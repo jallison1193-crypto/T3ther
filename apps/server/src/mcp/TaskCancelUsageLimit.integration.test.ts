@@ -197,6 +197,7 @@ const makeLayer = (
 // Once its parent cancels the task, nothing is waiting for that continuation.
 it.effect.each([
   { cancel: "after its limit", cancelStatus: "failed", resumed: false },
+  { cancel: "with queued work", cancelStatus: "failed", resumed: false },
   { cancel: "as its limit lands", cancelStatus: "cancel_requested", resumed: false },
   { cancel: "never", cancelStatus: null, resumed: true },
 ] as const)(
@@ -283,6 +284,19 @@ it.effect.each([
         const child = turns.find((entry) => entry.turn.threadId === childThreadId)!;
         const childTurn = (yield* orchestrator.getThreadProjection(childThreadId))
           .providerTurns[0]!;
+        if (cancel === "with queued work") {
+          yield* orchestrator.dispatch({
+            type: "message.dispatch",
+            commandId: CommandId.make("queue-child-follow-up"),
+            threadId: childThreadId,
+            messageId: MessageId.make("message:queue-child-follow-up"),
+            text: "Follow up on the review",
+            attachments: [],
+            dispatchMode: { type: "queue_after_active" },
+            createdBy: "user",
+            creationSource: "web",
+          });
+        }
 
         const scope: McpInvocationScope = {
           environmentId: EnvironmentId.make("environment:task-cancel-limit"),
@@ -352,15 +366,25 @@ it.effect.each([
 
         // The sweep runs every few seconds, so it arms the child before a parent reacts.
         yield* sweep;
-        if (cancel === "after its limit") cancelled = yield* cancelTask;
-        assert.equal(cancelled, cancelStatus);
+        if (cancel === "after its limit" || cancel === "with queued work") {
+          cancelled = yield* cancelTask;
+        }
+        if (cancel === "with queued work") {
+          assert.oneOf(cancelled, ["failed", "cancel_requested"]);
+        } else {
+          assert.equal(cancelled, cancelStatus);
+        }
 
         yield* TestClock.adjust("1 minute");
         yield* sweep;
         const childAfter = yield* orchestrator.getThreadProjection(childThreadId);
         assert.deepEqual(
           childAfter.messages.flatMap((message) => (message.role === "user" ? [message.text] : [])),
-          resumed ? ["Review the change", "Continue where you left off."] : ["Review the change"],
+          [
+            "Review the change",
+            ...(resumed ? ["Continue where you left off."] : []),
+            ...(cancel === "with queued work" ? ["Follow up on the review"] : []),
+          ],
         );
       }).pipe(Effect.provide(layerTest));
     }),

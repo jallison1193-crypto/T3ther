@@ -22,6 +22,7 @@ import {
   type OrchestrationV2TurnItem,
 } from "@t3tools/contracts";
 import { assert, describe, it } from "@effect/vitest";
+import { derive } from "@t3tools/provider-core/server/IdAllocator";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
@@ -177,6 +178,10 @@ function makeHarness(options?: {
   readonly coordinatorByProject?: Readonly<Record<string, ThreadId | undefined>>;
   readonly asyncRecords?: boolean;
   readonly environmentId?: EnvironmentId;
+  readonly restartContinuation?: {
+    readonly runId: RunId;
+    readonly settled: Deferred.Deferred<void>;
+  };
 }) {
   const records = options?.records ?? new Map<ThreadId, ThreadRecordEntry>();
   const stateRoot =
@@ -191,6 +196,16 @@ function makeHarness(options?: {
     const streamStarted = yield* Deferred.make<void>();
 
     const baseDeps = Layer.mergeAll(
+      Layer.mock(Orchestrator.OrchestratorV2)({
+        restartContinuationPending: (run) =>
+          options?.restartContinuation?.runId === run.id
+            ? Effect.map(Deferred.isDone(options.restartContinuation.settled), (done) => !done)
+            : Effect.succeed(false),
+        awaitRestartContinuation: () =>
+          options?.restartContinuation === undefined
+            ? Effect.void
+            : Deferred.await(options.restartContinuation.settled),
+      }),
       Layer.mock(EventSink.EventSinkV2)({
         latestSequence: () => Effect.succeed(0),
         stream: () =>
@@ -891,6 +906,7 @@ describe("CompletionWakeService", () => {
             runs: [completedRun],
           });
           yield* service.handle(makeRunUpdatedEvent(workerId, completedRun, 2));
+          yield* service.isWakePending({ childThreadId: workerId, notifyThreadId: coordinatorId });
 
           assert.lengthOf(harness.sent, 1);
           assert.equal(harness.sent[0]?.threadId, coordinatorId);
@@ -915,27 +931,104 @@ describe("CompletionWakeService", () => {
       }),
   );
 
-  it.effect("keeps pending wakes across a restart", () =>
-    Effect.gen(function* () {
-      const coordinatorId = ThreadId.make("thread:coordinator");
-      const workerId = ThreadId.make("thread:worker");
-      const before = yield* makeHarness();
-      before.records.set(coordinatorId, { thread: makeThread(coordinatorId), runs: [] });
-      before.records.set(workerId, { thread: makeThread(workerId), runs: [] });
-      yield* Effect.gen(function* () {
-        const service = yield* CompletionWakeService.CompletionWakeService;
-        yield* service.registerWake({ childThreadId: workerId, notifyThreadId: coordinatorId });
-      }).pipe(Effect.provide(before.layer));
+  it.effect(
+    "recovers a pending wake when the child stopped before the event listener started",
+    () =>
+      Effect.gen(function* () {
+        const coordinatorId = ThreadId.make("thread:coordinator");
+        const workerId = ThreadId.make("thread:worker");
+        const before = yield* makeHarness();
+        before.records.set(coordinatorId, { thread: makeThread(coordinatorId), runs: [] });
+        before.records.set(workerId, { thread: makeThread(workerId), runs: [] });
+        yield* Effect.gen(function* () {
+          const service = yield* CompletionWakeService.CompletionWakeService;
+          yield* service.registerWake({ childThreadId: workerId, notifyThreadId: coordinatorId });
+        }).pipe(Effect.provide(before.layer));
 
-      const after = yield* makeHarness({ records: before.records, stateRoot: before.stateRoot });
-      const completedRun = makeRun(RunId.make("run:worker-1"), workerId, "completed");
-      after.records.set(workerId, { thread: makeThread(workerId), runs: [completedRun] });
-      yield* Effect.gen(function* () {
-        const service = yield* CompletionWakeService.CompletionWakeService;
-        yield* service.handle(makeRunUpdatedEvent(workerId, completedRun, 1));
-      }).pipe(Effect.provide(after.layer));
-      assert.lengthOf(after.sent, 1);
-      assert.equal(after.sent[0]?.threadId, coordinatorId);
+        const after = yield* makeHarness({ records: before.records, stateRoot: before.stateRoot });
+        const interruptedRun = makeRun(RunId.make("run:worker-1"), workerId, "interrupted");
+        after.records.set(workerId, { thread: makeThread(workerId), runs: [interruptedRun] });
+        yield* after.runStartup;
+        assert.lengthOf(after.sent, 1);
+        yield* Effect.gen(function* () {
+          const service = yield* CompletionWakeService.CompletionWakeService;
+          yield* service.handle(makeRunUpdatedEvent(workerId, interruptedRun));
+          yield* service.isWakePending({ childThreadId: workerId, notifyThreadId: coordinatorId });
+        }).pipe(Effect.provide(after.layer));
+        assert.lengthOf(after.sent, 1);
+        assert.equal(after.sent[0]?.threadId, coordinatorId);
+        assert.include(after.sent[0]?.text, '"interrupted"');
+      }),
+  );
+
+  it.effect("reports either the restart interruption or the continuation result once", () =>
+    Effect.gen(function* () {
+      for (const resumed of [false, true]) {
+        const coordinatorId = ThreadId.make("thread:restart-coordinator");
+        const childId = ThreadId.make("thread:restart-child");
+        const runId = RunId.make("run:restart-child");
+        const settled = yield* Deferred.make<void>();
+        const sent = yield* Deferred.make<SentMessage>();
+        const harness = yield* makeHarness({
+          coordinatorByProject: { [PROJECT_ID]: coordinatorId },
+          restartContinuation: { runId, settled },
+          onSend: (message) => Deferred.succeed(sent, message).pipe(Effect.asVoid),
+        });
+        harness.records.set(coordinatorId, { thread: makeThread(coordinatorId), runs: [] });
+        harness.records.set(childId, {
+          thread: makeThread(childId),
+          runs: [makeRun(runId, childId, "running")],
+        });
+        const interrupted = makeRun(runId, childId, "cancelled");
+        const notice: OrchestrationV2TurnItem = {
+          id: derive.runSignalTurnItem({ runId, signal: "server-recovery" }),
+          type: "system_notice",
+          title: "Server restarted",
+          message: "Cancelled because the server restarted before the provider work completed.",
+          threadId: childId,
+          runId,
+          nodeId: null,
+          providerThreadId: null,
+          providerTurnId: null,
+          nativeItemRef: null,
+          parentItemId: null,
+          ordinal: 1,
+          status: "completed",
+          startedAt: NOW,
+          completedAt: NOW,
+          updatedAt: NOW,
+        };
+        const interruptedRecords = {
+          thread: makeThread(childId),
+          runs: [interrupted],
+          turnItems: [notice],
+        };
+        const link = { childThreadId: childId, notifyThreadId: coordinatorId };
+        yield* Effect.gen(function* () {
+          const service = yield* CompletionWakeService.CompletionWakeService;
+          yield* service.registerCoordinatorTether({
+            childThreadId: childId,
+            projectId: PROJECT_ID,
+          });
+          harness.records.set(childId, interruptedRecords);
+          yield* service.handle(makeRunUpdatedEvent(childId, interrupted));
+          yield* service.isWakePending(link);
+          assert.lengthOf(harness.sent, 0);
+          if (resumed) {
+            const continued = makeRun(RunId.make("run:continued-child"), childId, "completed", 2, {
+              restartContinuationOfRunId: runId,
+            });
+            harness.records.set(childId, { ...interruptedRecords, runs: [interrupted, continued] });
+            yield* service.handle(makeRunUpdatedEvent(childId, continued, 2));
+          }
+          yield* Deferred.succeed(settled, undefined);
+          const message = yield* Deferred.await(sent);
+          assert.include(message.text, resumed ? '"completed"' : '"interrupted"');
+          yield* service.handle(makeRunUpdatedEvent(childId, interrupted, 3));
+          yield* service.isWakePending(link);
+          assert.lengthOf(harness.sent, 1);
+        }).pipe(Effect.provide(harness.layer));
+      }
     }),
   );
 
@@ -997,6 +1090,7 @@ describe("CompletionWakeService", () => {
           yield* service.handle(
             makeRunUpdatedEvent(workerId, makeRun(run1, workerId, "completed", 1), 1),
           );
+          yield* service.isWakePending({ childThreadId: workerId, notifyThreadId: coordinatorId });
           assert.lengthOf(harness.sent, 0);
 
           // Second run fails -> now all runs are terminal -> wakes coordinator
@@ -1005,7 +1099,11 @@ describe("CompletionWakeService", () => {
             thread: makeThread(workerId, { title: "Multi Worker" }),
             runs: [makeRun(run1, workerId, "completed", 1), failedRun2],
           });
-          yield* service.handle(makeRunUpdatedEvent(workerId, failedRun2, 2));
+          yield* service.handle(
+            makeRunUpdatedEvent(workerId, makeRun(run1, workerId, "completed", 1), 2),
+          );
+          yield* service.handle(makeRunUpdatedEvent(workerId, failedRun2, 3));
+          yield* service.isWakePending({ childThreadId: workerId, notifyThreadId: coordinatorId });
           assert.lengthOf(harness.sent, 1);
           assert.include(harness.sent[0]?.text ?? "", "failed");
         }).pipe(Effect.provide(harness.layer));
