@@ -192,6 +192,7 @@
   "apps/server/src/bots/botAllowRuleFlow.test.ts",
   "apps/server/src/bots/botProviderConformance.test.ts",
   "apps/server/src/bots/botRuntimeGate.test.ts",
+  "apps/server/src/mcp/TaskCancelUsageLimit.integration.test.ts",
   "apps/server/src/mcp/toolkits/bot/handlers.test.ts",
   "apps/server/src/mcp/toolkits/core.test.ts",
   "apps/server/src/mcp/toolkits/folder/handlers.test.ts",

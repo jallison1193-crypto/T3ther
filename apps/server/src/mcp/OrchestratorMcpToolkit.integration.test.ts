@@ -220,22 +220,6 @@ describe("orchestrator MCP toolkit", () => {
         Layer.provideMerge(layerSettings),
         Layer.provideMerge(layerConfig),
       );
-      const project = {
-        id: projectId,
-        title: "Report back",
-        workspaceRoot: cwd,
-        repositoryIdentity: null,
-        faviconPath: null,
-        defaultModelSelection: codexSelection,
-        defaultThreadEnvMode: null,
-        scripts: [],
-        trackedFolders: [],
-        pinnedAt: null,
-        archivedAt: null,
-        createdAt: "2026-12-09T00:00:00.000Z",
-        updatedAt: "2026-12-09T00:00:00.000Z",
-        deletedAt: null,
-      };
       const layerPeers = PeerMcpClient.layer.pipe(
         Layer.provideMerge(PeerLinks.layer),
         Layer.provide(FetchHttpClient.layer),
@@ -248,15 +232,6 @@ describe("orchestrator MCP toolkit", () => {
         Layer.provide(FetchHttpClient.layer),
         Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
       );
-      const layerProjectOverride = Layer.effect(
-        ProjectService.ProjectService,
-        Effect.map(ProjectService.ProjectService, (real) =>
-          ProjectService.ProjectService.of({
-            ...real,
-            getById: (id) => (id === projectId ? Effect.succeedSome(project) : real.getById(id)),
-          }),
-        ),
-      ).pipe(Layer.provide(layerSupport));
       const layerProviderRegistry = ProviderRegistryMock.layer([codexProviderSnapshot]);
       const layerAdapterRegistry = layerRegistry.pipe(Layer.provide(McpProviderSessions.layer));
       const layerTest = Layer.merge(
@@ -267,7 +242,6 @@ describe("orchestrator MCP toolkit", () => {
         Layer.provide(layerAdapterRegistry),
         Layer.provide(layerProviderRegistry),
         Layer.provide(DocumentText.layer.pipe(Layer.provide(NodeServices.layer))),
-        Layer.provideMerge(layerProjectOverride),
         Layer.provideMerge(layerSupport),
       );
 
@@ -321,6 +295,14 @@ describe("orchestrator MCP toolkit", () => {
               branch: null,
               worktreePath: cwd,
             });
+          const projects = yield* ProjectService.ProjectService;
+          yield* projects.create({
+            commandId: CommandId.make("command:mcp-report-back:project"),
+            projectId,
+            title: "Report back",
+            workspaceRoot: cwd,
+            defaultModelSelection: codexSelection,
+          });
           yield* createThread(parentThreadId, "Coordinator");
           yield* createThread(oldThreadId, "Existing thread");
           const start = Effect.fnUntraced(function* (threadId: ThreadId, text: string) {
