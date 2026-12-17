@@ -6,6 +6,7 @@ import { useHtmlRenderTheme } from "~/hooks/useHtmlRenderTheme";
 import { toastManager } from "../ui/toast";
 
 let nextWindowId = 0;
+const allocateWindowId = () => String(++nextWindowId);
 
 export function useHtmlPagePopout(title: string, src: string | undefined) {
   const gt = useGT();
@@ -50,7 +51,7 @@ export function useHtmlPagePopout(title: string, src: string | undefined) {
 
   function open() {
     if (!bridge || id !== undefined || url === null) return;
-    const nextId = String(++nextWindowId);
+    const nextId = allocateWindowId();
     const opened = bridge.update({ action: "open", id: nextId, title, src: url });
     setSession({ id: nextId, opened });
     void opened.catch(() => {
