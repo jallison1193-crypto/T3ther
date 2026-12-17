@@ -14,14 +14,14 @@ import * as Path from "effect/Path";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
 import * as ProviderAdapterRegistry from "../ProviderAdapterRegistry.ts";
-import type { OrchestratorV2ProviderReplayHarness } from "../testkit/ProviderReplayHarness.ts";
+import type { OrchestratorV2ProviderReplayHarness } from "../../../testkit/ProviderReplayHarness.ts";
 import {
   type AcpReplayTranscript,
   type AcpReplayTranscriptDecodeError,
   decodeAcpReplayTranscript,
   makeAcpReplayRuntime,
-} from "./AcpAdapterV2.testkit.ts";
-import { makeAntigravityAdapterV2 } from "./AntigravityAdapterV2.ts";
+} from "./AcpAdapter.testkit.ts";
+import { makeAntigravityAdapter } from "./AntigravityAdapter.ts";
 
 const ANTIGRAVITY_REPLAY_PROVIDER = ProviderDriverKind.make("antigravity");
 export const ANTIGRAVITY_REPLAY_INSTANCE_ID = ProviderInstanceId.make("antigravity");
@@ -51,7 +51,7 @@ function layerAntigravityProviderAdapterRegistryReplay(
       const scriptPath = yield* path
         .fromFileUrl(new URL("../../../scripts/acp-replay-agent.ts", import.meta.url))
         .pipe(Effect.orDie);
-      const adapter = yield* makeAntigravityAdapterV2({
+      const adapter = yield* makeAntigravityAdapter({
         instanceId: ANTIGRAVITY_REPLAY_INSTANCE_ID,
         selfInvocation: yield* resolveSelfInvocation(),
         makeRuntime: (runtimeInput) =>
@@ -83,7 +83,9 @@ function layerAntigravityProviderAdapterRegistryReplay(
     }),
   ).pipe(
     Layer.provide(
-      Layer.mergeAll(layerHost, NodeServices.layer, NodeCrypto.layer, IdAllocator.layer),
+      IdAllocator.layer.pipe(
+        Layer.provideMerge(Layer.mergeAll(layerHost, NodeServices.layer, NodeCrypto.layer)),
+      ),
     ),
     Layer.merge(
       Layer.effectDiscard(

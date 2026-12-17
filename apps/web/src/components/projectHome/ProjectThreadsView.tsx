@@ -10,7 +10,7 @@ import { msg, part, plural, T, useMessages, Var } from "gt-react";
 import { FolderIcon, ListTodoIcon } from "lucide-react";
 import { Fragment } from "react";
 
-import { useAcknowledgeThreadWoke } from "~/hooks/useThreadActions";
+import { useMarkThreadVisited } from "~/hooks/useThreadActions";
 import { cn } from "~/lib/utils";
 import { useRightPanelStore } from "~/rightPanelStore";
 import { readEnvironment, useEnvironments } from "~/state/environments";
@@ -81,7 +81,7 @@ function ProjectThreadBoardContent({
   readonly className?: string;
 }) {
   const m = useMessages();
-  const markThreadVisited = useAcknowledgeThreadWoke();
+  const markThreadVisited = useMarkThreadVisited();
 
   if (openCount === 0 && columns.done.length === 0) {
     return (

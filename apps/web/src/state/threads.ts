@@ -29,12 +29,11 @@ import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Option from "effect/Option";
 import { AsyncResult, Atom } from "effect/reactivity";
-import { msg } from "gt-react";
+import { getMessages, msg } from "gt-react";
 
 import { environmentCatalog } from "../connection/catalog";
 import { isDesktopLocalConnectionTarget } from "../connection/desktopLocal";
 import { connectionAtomRuntime } from "../connection/runtime";
-import { m } from "../i18n/messages";
 import { serverEnvironment } from "./server";
 import { environmentShell } from "./shell";
 import { environmentPresentations } from "./presentation";
@@ -66,7 +65,10 @@ function readDefaultAppMode(): AppMode | Promise<AppMode> {
 }
 
 async function notifyWorkModeTagFailure(error: unknown): Promise<void> {
-  const { stackedThreadToast, toastManager } = await import("../components/ui/toast");
+  const [{ stackedThreadToast, toastManager }, m] = await Promise.all([
+    import("../components/ui/toast"),
+    getMessages(),
+  ]);
   toastManager.add(
     stackedThreadToast({
       type: "error",
@@ -164,6 +166,8 @@ export const environmentThreadShells = createEnvironmentThreadShellAtoms({
   catalogValueAtom: environmentCatalog.catalogValueAtom,
   connectionPhaseAtom: environmentPresentations.connectionPhaseAtom,
   snapshotAtom: threadEnvironment.snapshotAtom,
+  shellStateAtom: environmentShell.stateValueAtom,
+  threadFamilyAtom: threadFamilies.familyAtom,
   hiddenThreadTagsAtom: serverEnvironment.hiddenThreadTagsAtom,
   threadGroupsEnabledAtom: serverEnvironment.threadGroupsEnabledAtom,
 });

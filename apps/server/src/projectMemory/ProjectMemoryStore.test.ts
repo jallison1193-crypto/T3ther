@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- Tests create real temp directories and symlinks to verify traversal guards.
+// oxlint-disable effecttsgo/node-builtin-import -- Tests create real temp directories and symlinks to verify traversal guards.
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";

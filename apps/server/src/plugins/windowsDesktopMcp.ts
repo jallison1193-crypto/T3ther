@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - Bind an approval to the exact JSON arguments and server configuration.
+// oxlint-disable effecttsgo/node-builtin-import -- Bind an approval to the exact JSON arguments and server configuration.
 import * as NodeCrypto from "node:crypto";
 import { WINDOWS_DESKTOP_SERVER_NAME, WINDOWS_DESKTOP_TOOLS } from "@t3tools/shared/toolActivity";
 import * as Effect from "effect/Effect";

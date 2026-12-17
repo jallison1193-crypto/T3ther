@@ -46,7 +46,8 @@ import * as TestClock from "effect/testing/TestClock";
 
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import * as ServerConfig from "../config.ts";
-import { ClaudeProviderCapabilitiesV2 } from "../orchestration-v2/Adapters/ClaudeAdapterV2.ts";
+import { ClaudeProviderCapabilities as ClaudeProviderCapabilitiesV2 } from "../orchestration-v2/Adapters/ClaudeAdapterSupport.ts";
+import * as BackgroundCompactions from "../orchestration-v2/BackgroundCompactionService.ts";
 import * as CheckpointRollbackService from "../orchestration-v2/CheckpointRollbackService.ts";
 import * as CheckpointService from "../orchestration-v2/CheckpointService.ts";
 import * as CommandPolicy from "../orchestration-v2/CommandPolicy.ts";
@@ -129,7 +130,7 @@ type ApprovalSibling =
 const makeLiveSessionRuntime = (
   session: OrchestrationV2ProviderSession,
   providerResponsesRef: Ref.Ref<ReadonlyArray<RecordedProviderResponse>>,
-): ProviderAdapter.ProviderAdapterV2SessionRuntime => ({
+): ProviderAdapter.ProviderAdapterSessionRuntime => ({
   instanceId: session.providerInstanceId,
   driver: session.driver,
   providerSessionId: session.id,
@@ -222,6 +223,7 @@ const makeFlowRuntime = Effect.fn("BotAllowRuleFlow.makeRuntime")(function* (
       Layer.mergeAll(
         Layer.mock(CheckpointService.CheckpointServiceV2)({}),
         CommandPolicy.layer,
+        BackgroundCompactions.layer,
         ContextHandoffService.layer.pipe(Layer.provide(IdAllocator.layer)),
         layerStores,
         layerEventSink,

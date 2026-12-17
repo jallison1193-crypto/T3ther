@@ -15,10 +15,9 @@ import {
   type ThreadId,
 } from "@t3tools/contracts";
 
-import { msg } from "gt-react";
+import { type M, msg, useMessages } from "gt-react";
 
 import { stackedThreadToast, toastManager } from "../components/ui/toast";
-import { m } from "../i18n/messages";
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import { readEnvironment } from "../state/environments";
 import { readProject } from "../state/entities";
@@ -27,7 +26,7 @@ import { serverEnvironment } from "../state/server";
 import { readEnvironmentScope } from "../state/session";
 import { useAtomCommand } from "../state/use-atom-command";
 
-function failureToast(title: string, error: unknown) {
+function failureToast(title: string, error: unknown, m: M) {
   toastManager.add(
     stackedThreadToast({
       type: "error",
@@ -53,6 +52,7 @@ export function readCoordinatorMenuState(thread: {
 }
 
 export function usePinCoordinatorProject() {
+  const m = useMessages();
   const { updateProjectGroup, canOrganizeProjectGroup } = useProjectGroupUpdate();
   return async (environmentId: EnvironmentId, projectId: ProjectId) => {
     const project = readProject(scopeProjectRef(environmentId, projectId));
@@ -68,6 +68,7 @@ export function usePinCoordinatorProject() {
 }
 
 export function useCoordinatorThreadActions() {
+  const m = useMessages();
   const pinCoordinatorProject = usePinCoordinatorProject();
   const updateSettings = useAtomCommand(serverEnvironment.updateSettings, { reportFailure: false });
 
@@ -82,6 +83,7 @@ export function useCoordinatorThreadActions() {
       failureToast(
         "Failed to update coordinator thread",
         new Error("Server settings are not loaded yet."),
+        m,
       );
       return;
     }
@@ -92,7 +94,7 @@ export function useCoordinatorThreadActions() {
     });
     if (result._tag === "Failure") {
       if (!isAtomCommandInterrupted(result)) {
-        failureToast("Failed to update coordinator thread", squashAtomCommandFailure(result));
+        failureToast("Failed to update coordinator thread", squashAtomCommandFailure(result), m);
       }
       return;
     }

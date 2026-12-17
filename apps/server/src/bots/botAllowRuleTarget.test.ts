@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - directory junction fixtures work on unprivileged Windows.
+// oxlint-disable effecttsgo/node-builtin-import -- directory junction fixtures work on unprivileged Windows.
 import * as NodeFSP from "node:fs/promises";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { describe, expect, it } from "@effect/vitest";

@@ -232,6 +232,7 @@ function makeTask(
         : { type: "interval", everyMs: 3_600_000 },
     projectId,
     threadId: null,
+    sendMode: "auto",
     workspaceStrategy: { type: "root" },
     modelSelection: { instanceId: ProviderInstanceId.make("codex"), model: "gpt-5.4" },
     runtimeMode: "approval-required",

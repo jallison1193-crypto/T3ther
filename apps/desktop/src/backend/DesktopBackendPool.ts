@@ -254,7 +254,7 @@ export const layer = Layer.effect(
       Effect.flatMap((owner) =>
         electronDialog.showErrorBox(
           m(msg("T3ther cannot open this data folder")),
-          DesktopHomeOwner.homeOwnedMessage(owner),
+          DesktopHomeOwner.homeOwnedMessage(owner, environment.baseDir),
         ),
       ),
       Effect.provideContext(homeOwnerContext),
@@ -321,7 +321,15 @@ export const layer = Layer.effect(
           Effect.andThen(desktopWindow.handleBackendNotReady),
         ),
       onPreflightFailed: handlePrimaryPreflightFailure,
-      onStateDirOwned: Effect.fn("desktop.backendPool.onStateDirOwned")(function* () {
+      onStateDirOwned: Effect.fn("desktop.backendPool.onStateDirOwned")(function* (run) {
+        if (run.runningDistro !== undefined) {
+          yield* electronDialog.showErrorBox(
+            m(msg("T3ther cannot open this data folder")),
+            DesktopHomeOwner.unknownHomeOwnerMessage(run.wslT3Home ?? null),
+          );
+          yield* electronApp.quit;
+          return;
+        }
         if (
           (yield* DesktopHomeOwner.serviceStarting().pipe(
             Effect.provideContext(homeOwnerContext),

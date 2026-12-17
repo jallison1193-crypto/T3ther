@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - state persistence uses lstat, path containment, and sha256 segment encoding alongside readThemeFileGuarded.
+// oxlint-disable effecttsgo/node-builtin-import -- state persistence uses lstat, path containment, and sha256 segment encoding alongside readThemeFileGuarded.
 import * as NodeCrypto from "node:crypto";
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";

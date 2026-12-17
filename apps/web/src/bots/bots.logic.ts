@@ -28,14 +28,14 @@ import type { SidebarModeFilter } from "@t3tools/contracts/settings";
 import { derivePhysicalProjectKey } from "@t3tools/client-runtime/state/project-grouping";
 import { toSortableTimestamp } from "@t3tools/client-runtime/state/thread-sort";
 import * as Predicate from "effect/Predicate";
-import { msg, type Msg } from "gt-react";
+import { mSource as m, msg, type Msg } from "gt-react";
 
 import { getDisplayModelName } from "../components/chat/providerIconUtils";
 import type {
   ProjectsSidebarGroupInput,
   ProjectsSidebarThread,
 } from "../components/sidebar/ProjectsSidebar.logic";
-import { m, type MessageResolver } from "../i18n/messages";
+import type { MessageResolver } from "../i18n/messages";
 import {
   resolveSelectableProviderInstanceEntry,
   type ProviderInstanceEntry,

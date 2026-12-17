@@ -6,10 +6,11 @@ import type {
   ScheduledTask,
 } from "@t3tools/contracts";
 import type { TimestampFormat } from "@t3tools/contracts/settings";
-import { msg, part, plural } from "gt-react";
+import { getLocale, mSource as m, msg, part, plural } from "gt-react";
 
 import { formatBotTokenCount } from "~/bots/bots.logic";
-import { getActiveLocale, m, type MessageResolver } from "~/i18n/messages";
+import type { MessageResolver } from "~/i18n/messages";
+import { getFormattingLocale } from "~/i18n/runtime";
 import { resolveHour12 } from "~/timestampFormat";
 
 export type BotScheduledTaskInput = Pick<ScheduledTask, "projectId" | "enabled" | "nextRunAt">;
@@ -113,7 +114,7 @@ export function formatBotNextRunLabel(input: {
   const hours = Math.round(minutes / 60);
   if (hours < 24) return resolve(msg`Next run in ${{ hours }}h`);
 
-  const locale = input.locale ?? getActiveLocale();
+  const locale = input.locale ?? getFormattingLocale() ?? getLocale();
   const target = new Date(targetMs);
   const now = new Date(input.nowMs);
   const time = formatBotClockTime(target, input.timestampFormat, locale, input.timeZone);

@@ -803,6 +803,12 @@ export const layerWithBotProjects = Layer.effect(
         },
         (effect, scope) =>
           effect.pipe(
+            Effect.tapError((cause) =>
+              Effect.logDebug("PreviewAutomationBroker: bot preview lookup failed", {
+                threadId: scope.thread.threadId,
+                cause,
+              }),
+            ),
             Effect.mapError(
               () =>
                 new PreviewAutomationUnavailableError({

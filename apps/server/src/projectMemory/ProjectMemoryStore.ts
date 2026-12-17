@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- encodeProjectMemoryDirName hashes synchronously and lstat checks symlinks without following.
+// oxlint-disable effecttsgo/node-builtin-import -- encodeProjectMemoryDirName hashes synchronously and lstat checks symlinks without following.
 import * as NodeCrypto from "node:crypto";
 import * as NodeFSP from "node:fs/promises";
 

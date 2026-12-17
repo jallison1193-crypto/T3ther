@@ -105,9 +105,9 @@ const makeHarness = Effect.fn("ScheduledTaskServiceBotsTest.makeHarness")(functi
             const driverKind = driversByInstance[instanceId];
             if (driverKind === undefined) return Effect.undefined;
             return Effect.gen(function* () {
-              const adapter = yield* ProviderAdapter.ProviderAdapterV2.pipe(
+              const adapter = yield* ProviderAdapter.ProviderAdapter.pipe(
                 Effect.provide(
-                  Layer.mock(ProviderAdapter.ProviderAdapterV2)({
+                  Layer.mock(ProviderAdapter.ProviderAdapter)({
                     instanceId,
                     driver: driverKind,
                   }),

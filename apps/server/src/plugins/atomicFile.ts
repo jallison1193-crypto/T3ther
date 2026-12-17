@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - atomic temp-file writes generate random sibling paths.
+// oxlint-disable effecttsgo/node-builtin-import -- atomic temp-file writes generate random sibling paths.
 import * as NodeCrypto from "node:crypto";
 import * as NodePath from "node:path";
 

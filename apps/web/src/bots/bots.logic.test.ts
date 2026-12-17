@@ -22,7 +22,7 @@ import {
   type ProjectsSidebarGroupInput,
   type ProjectsSidebarThread,
 } from "../components/sidebar/ProjectsSidebar.logic";
-import { m } from "../i18n/messages";
+import { mSource as m } from "gt-react";
 import { deriveProviderInstanceEntries } from "../providerInstances";
 import { formatBotAllowRuleTarget } from "./botAllowRuleCopy";
 import {

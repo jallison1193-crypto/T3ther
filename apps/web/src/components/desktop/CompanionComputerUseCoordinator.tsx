@@ -8,10 +8,9 @@ import {
   type ThreadId,
 } from "@t3tools/contracts";
 import { Atom } from "effect/reactivity";
-import { msg } from "gt-react";
+import { type M, msg, useMessages } from "gt-react";
 import { useEffect } from "react";
 
-import { m } from "../../i18n/messages";
 import { appAtomRegistry } from "../../rpc/atomRegistry";
 import { deriveCanInterruptRunningThread } from "../../session-logic";
 import { registerCommands } from "../../shortcuts/dispatcher";
@@ -53,7 +52,7 @@ const localComputerUseAtom = Atom.make((get) => {
 }).pipe(Atom.withLabel("web-local-computer-use"));
 
 // Spoken by the desktop shell, outside React, so they resolve here when the state is reported.
-function computerUseNoticeText() {
+function computerUseNoticeText(m: M) {
   return {
     title: m(msg("Computer use in progress")),
     action: m(msg({ context: "button that stops an agent using the computer" })`Take back control`),
@@ -70,6 +69,7 @@ function computerUseNoticeText() {
  * notice that lets the user take back control.
  */
 export function CompanionComputerUseCoordinator() {
+  const m = useMessages();
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reports thread activity to the desktop shell and times the end of each phase
   useEffect(() => {
     const companion = window.desktopBridge?.companion;
@@ -90,7 +90,7 @@ export function CompanionComputerUseCoordinator() {
           : {
               thread: scopeThreadRef(input.environmentId, phase.threadId),
               waitingOnUser: phase.waitingOnUser,
-              notice: computerUseNoticeText(),
+              notice: computerUseNoticeText(m),
             };
       const key = JSON.stringify(state);
       if (key === reported) return;
@@ -138,6 +138,6 @@ export function CompanionComputerUseCoordinator() {
       stopTakeBack();
       unregister();
     };
-  }, []);
+  }, [m]);
   return null;
 }

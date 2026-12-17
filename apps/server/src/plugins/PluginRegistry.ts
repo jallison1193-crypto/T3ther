@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - plugin scanning and revisions need lstat, realpath, utimes, crypto, and path containment checks alongside readThemeFileGuarded.
+// oxlint-disable effecttsgo/node-builtin-import -- plugin scanning and revisions need lstat, realpath, utimes, crypto, and path containment checks alongside readThemeFileGuarded.
 import * as NodeCrypto from "node:crypto";
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
@@ -2916,6 +2916,12 @@ const make = Effect.gen(function* () {
             });
           }
           const manifestText = `${yield* encodePluginManifestJson(manifestDecoded.value).pipe(
+            Effect.tapError((cause) =>
+              Effect.logDebug("PluginRegistry: failed to encode plugin manifest", {
+                pluginId: input.id,
+                cause,
+              }),
+            ),
             Effect.mapError(
               () =>
                 new PluginOperationError({

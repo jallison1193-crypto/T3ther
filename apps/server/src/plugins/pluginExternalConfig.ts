@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - plugin external config scanning uses synchronous Node fs/path/crypto APIs matching PluginRegistry.
+// oxlint-disable effecttsgo/node-builtin-import -- plugin external config scanning uses synchronous Node fs/path/crypto APIs matching PluginRegistry.
 import * as NodeCrypto from "node:crypto";
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";

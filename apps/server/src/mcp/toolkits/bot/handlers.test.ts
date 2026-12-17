@@ -71,6 +71,7 @@ const makeHarness = Effect.fn("BotToolkitTest.makeHarness")(function* (initial?:
       projectId: BOT_ID,
       threadId: null,
       threadMode: "new_thread",
+      sendMode: "auto",
       workspaceStrategy: { type: "root" },
       modelSelection: { instanceId: ProviderInstanceId.make("codex"), model: "gpt-5" },
       runtimeMode: "full-access",

@@ -1,4 +1,5 @@
 import type { EnvironmentId } from "@t3tools/contracts";
+import { useMessages } from "gt-react";
 
 import { filterNonBotProjects, keepBotProjectsSeparate } from "../../bots/bots.logic";
 import { useClientSettings } from "../../hooks/useSettings";
@@ -22,15 +23,19 @@ export function useSettingsProjectGroups(options?: { readonly includeBots?: bool
     environmentsById.get(environmentId)?.serverConfig?.settings;
   const includeBots = options?.includeBots === true;
   const projects = includeBots ? allProjects : filterNonBotProjects(allProjects, getServerSettings);
-  return buildSidebarProjectSnapshots({
-    projects,
-    settings: {
-      sidebarProjectGroupingMode,
-      sidebarProjectGroupingOverrides: includeBots
-        ? keepBotProjectsSeparate(projects, sidebarProjectGroupingOverrides, getServerSettings)
-        : sidebarProjectGroupingOverrides,
+  const m = useMessages();
+  return buildSidebarProjectSnapshots(
+    {
+      projects,
+      settings: {
+        sidebarProjectGroupingMode,
+        sidebarProjectGroupingOverrides: includeBots
+          ? keepBotProjectsSeparate(projects, sidebarProjectGroupingOverrides, getServerSettings)
+          : sidebarProjectGroupingOverrides,
+      },
+      primaryEnvironmentId,
+      resolveEnvironmentLabel: (id) => environmentsById.get(id)?.label ?? null,
     },
-    primaryEnvironmentId,
-    resolveEnvironmentLabel: (id) => environmentsById.get(id)?.label ?? null,
-  }).sort((a, b) => a.displayName.localeCompare(b.displayName));
+    m,
+  ).sort((a, b) => a.displayName.localeCompare(b.displayName));
 }

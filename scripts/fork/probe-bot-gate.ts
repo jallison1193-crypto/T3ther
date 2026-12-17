@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off globalConsole:off globalConsoleInEffect:off globalDate:off globalDateInEffect:off globalErrorInEffectFailure:off globalFetch:off globalJsonInEffect:off globalTimers:off - Hand-run probe CLI that drives real child processes and sockets.
+// oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-console, effecttsgo/global-console-in-effect, effecttsgo/global-date, effecttsgo/global-date-in-effect, effecttsgo/global-error-in-effect-failure, effecttsgo/global-fetch, effecttsgo/global-json-in-effect, effecttsgo/global-timers -- Hand-run probe CLI that drives real child processes and sockets.
 import * as NodeChildProcess from "node:child_process";
 import * as NodeCrypto from "node:crypto";
 import * as NodeFS from "node:fs";

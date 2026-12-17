@@ -27,11 +27,7 @@ import {
   isWorkspaceVideoPreviewPath,
   WORKSPACE_BROWSER_PREVIEW_EXTENSIONS,
 } from "@t3tools/shared/filePreview";
-import {
-  IMAGE_DIMENSIONS_HEADER_BYTES,
-  readImageDimensions,
-  type ImageDimensions,
-} from "@t3tools/shared/imageDimensions";
+import { readImageDimensions, type ImageDimensions } from "@t3tools/shared/imageDimensions";
 import { MCP_APP_MAX_HTML_BYTES } from "@t3tools/shared/mcpApp";
 import {
   isProjectFaviconPath,
@@ -67,9 +63,11 @@ import * as NativeAppIconResolver from "./NativeAppIconResolver.ts";
 import { sourceControlDefinitions } from "../sourceControl/sourceControlDefinitions.ts";
 import { extractIcnsPng } from "./icns.ts";
 import {
+  HEADER_IMAGE_EXTENSIONS,
   mediaFileRevision,
   openMediaFile,
-  readMediaFileHeader,
+  readImageDimensionsFromHeader,
+  readImageDimensionsFromOpenFile,
   realPathWithoutNativeResolver,
   type OpenMediaFile,
 } from "./MediaFile.ts";
@@ -421,24 +419,6 @@ const resolveCanonicalWorkspaceFileForRequest = (input: {
       }),
     ),
     Effect.orElseSucceed(() => null),
-  );
-
-const HEADER_IMAGE_EXTENSIONS = new Set([".png", ".jpg", ".jpeg", ".gif", ".webp"]);
-
-const readImageDimensionsFromOpenFile = (filePath: string, file: OpenMediaFile) =>
-  readMediaFileHeader(filePath, file, IMAGE_DIMENSIONS_HEADER_BYTES).pipe(
-    Effect.map(readImageDimensions),
-    Effect.orElseSucceed((): ImageDimensions | null => null),
-  );
-
-// Non-blocking open prevents swapped-in FIFOs from hanging the request.
-const readImageDimensionsFromHeader = (filePath: string) =>
-  openMediaFile(filePath).pipe(
-    Effect.flatMap((file) =>
-      file === null ? Effect.succeed(null) : readImageDimensionsFromOpenFile(filePath, file),
-    ),
-    Effect.scoped,
-    Effect.orElseSucceed((): ImageDimensions | null => null),
   );
 
 const finalizeAbsoluteMediaFileAsset = Effect.fn("AssetAccess.finalizeAbsoluteMediaFileAsset")(
@@ -968,11 +948,17 @@ export const issueAssetUrl = Effect.fn("AssetAccess.issueAssetUrl")(function* (i
     }
     case "plugin-panel": {
       const pluginRegistry = yield* PluginRegistry.PluginRegistry;
-      const entryPath = yield* pluginRegistry
-        .resolvePanelEntry(input.resource.pluginId, input.resource.panelId)
-        .pipe(
-          Effect.mapError(() => new AssetWorkspaceAssetNotFoundError({ resource: input.resource })),
-        );
+      const { pluginId, panelId } = input.resource;
+      const entryPath = yield* pluginRegistry.resolvePanelEntry(pluginId, panelId).pipe(
+        Effect.tapError((cause) =>
+          Effect.logDebug("AssetAccess: plugin panel entry unavailable", {
+            pluginId,
+            panelId,
+            cause,
+          }),
+        ),
+        Effect.mapError(() => new AssetWorkspaceAssetNotFoundError({ resource: input.resource })),
+      );
       claims = {
         version: 1,
         kind: "plugin-panel",

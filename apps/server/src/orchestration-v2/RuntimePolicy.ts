@@ -102,7 +102,8 @@ export interface RuntimePolicyV2Shape {
   readonly resolve: (input: {
     readonly thread: OrchestrationV2AppThread;
     readonly modelSelection: ModelSelection;
-  }) => Effect.Effect<ProviderAdapter.ProviderAdapterV2RuntimePolicy, RuntimePolicyV2Error>;
+    readonly includeWorkspace?: boolean;
+  }) => Effect.Effect<ProviderAdapter.ProviderAdapterRuntimePolicy, RuntimePolicyV2Error>;
 }
 
 export class RuntimePolicyV2 extends Context.Service<RuntimePolicyV2, RuntimePolicyV2Shape>()(
@@ -235,6 +236,26 @@ export const layerFromProjectStore: Layer.Layer<
               }),
             ),
           ));
+        const requestedRuntimeMode =
+          isBot && isRuntimeModeAbove(input.thread.runtimeMode, "approval-required")
+            ? ("approval-required" as const)
+            : input.thread.runtimeMode;
+        const effectiveMaxRuntimeMode =
+          isBot &&
+          (maxRuntimeMode === undefined || isRuntimeModeAbove(maxRuntimeMode, "approval-required"))
+            ? ("approval-required" as const)
+            : maxRuntimeMode;
+        const policy = {
+          runtimeMode: providerRuntimeMode(requestedRuntimeMode, supportedRuntimeModes),
+          interactionMode: input.thread.interactionMode,
+          cwd,
+          ...(effectiveMaxRuntimeMode === undefined
+            ? {}
+            : { maxRuntimeMode: effectiveMaxRuntimeMode }),
+          ...(isBot ? { gateAllMcpTools: true } : {}),
+        };
+        if (input.includeWorkspace === false)
+          return ProviderAdapter.ProviderAdapterRuntimePolicy.make(policy);
         // The turn can still run in its own cwd, as a single-folder thread does.
         const workspace = yield* workspaceFolders
           .forThread({
@@ -248,23 +269,8 @@ export const layerFromProjectStore: Layer.Layer<
               ),
             ),
           );
-        const requestedRuntimeMode =
-          isBot && isRuntimeModeAbove(input.thread.runtimeMode, "approval-required")
-            ? ("approval-required" as const)
-            : input.thread.runtimeMode;
-        const effectiveMaxRuntimeMode =
-          isBot &&
-          (maxRuntimeMode === undefined || isRuntimeModeAbove(maxRuntimeMode, "approval-required"))
-            ? ("approval-required" as const)
-            : maxRuntimeMode;
-        return ProviderAdapter.ProviderAdapterV2RuntimePolicy.make({
-          runtimeMode: providerRuntimeMode(requestedRuntimeMode, supportedRuntimeModes),
-          interactionMode: input.thread.interactionMode,
-          cwd,
-          ...(effectiveMaxRuntimeMode === undefined
-            ? {}
-            : { maxRuntimeMode: effectiveMaxRuntimeMode }),
-          ...(isBot ? { gateAllMcpTools: true } : {}),
+        return ProviderAdapter.ProviderAdapterRuntimePolicy.make({
+          ...policy,
           ...(workspace === undefined || workspace.folders.length === 0 ? {} : { workspace }),
         });
       }),
@@ -283,7 +289,7 @@ export function layerWithOverride(
         resolve: (input) =>
           base.resolve(input).pipe(
             Effect.map((policy) =>
-              ProviderAdapter.ProviderAdapterV2RuntimePolicy.make({
+              ProviderAdapter.ProviderAdapterRuntimePolicy.make({
                 ...policy,
                 ...(override.cwd === undefined ? {} : { cwd: override.cwd }),
                 ...(override.approvalPolicy === undefined

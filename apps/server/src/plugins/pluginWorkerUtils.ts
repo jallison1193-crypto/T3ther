@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - worker folder validation, powers hashing, and runtime permission checks use synchronous Node fs/path/crypto APIs.
+// oxlint-disable effecttsgo/node-builtin-import -- worker folder validation, powers hashing, and runtime permission checks use synchronous Node fs/path/crypto APIs.
 import * as NodeCrypto from "node:crypto";
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";

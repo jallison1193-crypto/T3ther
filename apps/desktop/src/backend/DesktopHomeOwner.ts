@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - Probes the server's native SQLite ownership lock, an SSH-launched server's command line, and a Windows service owner.
+// oxlint-disable effecttsgo/node-builtin-import -- Probes the server's native SQLite ownership lock, an SSH-launched server's command line, and a Windows service owner.
 import * as NodeChildProcess from "node:child_process";
 import * as NodePath from "node:path";
 import * as NodeSqlite from "node:sqlite";
@@ -7,6 +7,7 @@ import * as NodeUtil from "node:util";
 import { AuthAdministrativeClientScopes, ORCHESTRATION_PROTOCOL_VERSION } from "@t3tools/contracts";
 import { compareSemverVersions } from "@t3tools/shared/semver";
 import { FetchHttpClient, HttpClient } from "effect/http";
+import * as Clock from "effect/Clock";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -169,9 +170,10 @@ export const reclaimHomeFromSshServer = Effect.fn("DesktopHomeOwner.reclaimHomeF
     const { baseDir } = yield* DesktopEnvironment.DesktopEnvironment;
     const lockPath = path.join(baseDir, "ssh-launch", ".launch.lock");
     const lockContents = `${process.pid}\n`;
-    const takeLock = fs
-      .writeFileString(lockPath, lockContents, { flag: "wx" })
-      .pipe(Effect.retry(Schedule.spaced("250 millis")));
+    const takeLock = fs.writeFileString(lockPath, lockContents, { flag: "wx" }).pipe(
+      // oxlint-disable-next-line t3code/no-unbounded-retry -- lock wait while another launch holds the lock; the SSH_LAUNCH_LOCK_WAIT timeout where takeLock runs ends it
+      Effect.retry(Schedule.spaced("250 millis")),
+    );
     const releaseLock = fs.readFileString(lockPath).pipe(
       Effect.flatMap((contents) => (contents === lockContents ? fs.remove(lockPath) : Effect.void)),
       Effect.ignore,
@@ -209,6 +211,67 @@ export const reclaimHomeFromSshServer = Effect.fn("DesktopHomeOwner.reclaimHomeF
     return true;
   },
 );
+
+/**
+ * Whether this app can own its T3 home: the lock frees within the release grace, or its owner is
+ * reclaimable from SSH. Reclaim is retried because an SSH server may record itself while we wait.
+ */
+export const awaitHomeAvailable = Effect.fn("DesktopHomeOwner.awaitHomeAvailable")(function* () {
+  const deadline =
+    (yield* Clock.currentTimeMillis) + Duration.toMillis(HOME_OWNERSHIP_RELEASE_GRACE);
+  while (yield* isHomeOwnershipLocked()) {
+    if (yield* reclaimHomeFromSshServer()) return true;
+    if ((yield* Clock.currentTimeMillis) >= deadline) return false;
+    yield* Effect.sleep(HOME_OWNERSHIP_RELEASE_POLL_INTERVAL);
+  }
+  return true;
+});
+
+/**
+ * For a home whose owner is unknown. `baseDir` is the T3 home itself (not its `userdata`), or null
+ * when the backend's home is not known here, as for a WSL distro without an absolute T3CODE_HOME.
+ */
+export const unknownHomeOwnerMessage = (baseDir: string | null): string =>
+  baseDir === null
+    ? m(
+        msg(
+          "Another T3ther server, such as the background service, is using this data directory, or an older background service is set up for it. Stop that server or try `t3 update`. If the older launcher cannot update, run `t3 service uninstall` and optionally reinstall with `t3 service install` from a current CLI. Use `npx t3@latest` if `t3` is missing or outdated, and pass `--base-dir` with the service's T3 home to each command. Then reopen T3ther. You can also set a separate T3CODE_HOME and pair with the running server.",
+        ),
+      )
+    : m(
+        msg`Another T3ther server, such as the background service, is using this data directory, or an older background service is set up for it. Stop that server or try \`t3 update\`. If the older launcher cannot update, run \`t3 service uninstall\` and optionally reinstall with \`t3 service install\` from a current CLI. Use \`npx t3@latest\` if \`t3\` is missing or outdated, and pass \`${{ flag: `--base-dir "${baseDir}"` }}\` to each command. Then reopen T3ther. You can also set a separate T3CODE_HOME and pair with the running server.`,
+      );
+
+/** `baseDir` is the T3 home itself, not its `userdata` state directory. */
+export const homeOwnedMessage = (owner: Option.Option<HomeOwner>, baseDir: string): string => {
+  const uninstallCommand = `t3 service uninstall --base-dir "${baseDir}"`;
+  return Option.match(owner, {
+    onNone: () => unknownHomeOwnerMessage(baseDir),
+    onSome: (owner) => {
+      const variables = {
+        pid: String(owner.pid),
+        port: String(owner.port),
+        version: owner.serverVersion ?? "",
+      };
+      if (owner.serviceManaged) {
+        return owner.serverVersion
+          ? m(
+              msg`The T3ther background service is using this T3 home (PID ${{ pid: variables.pid }}, port ${{ port: variables.port }}, version ${{ version: variables.version }}). Stop it with \`${{ command: uninstallCommand }}\` and reopen T3ther. You can also set a separate T3CODE_HOME and pair with the running server.`,
+            )
+          : m(
+              msg`The T3ther background service is using this T3 home (PID ${{ pid: variables.pid }}, port ${{ port: variables.port }}). Stop it with \`${{ command: uninstallCommand }}\` and reopen T3ther. You can also set a separate T3CODE_HOME and pair with the running server.`,
+            );
+      }
+      return owner.serverVersion
+        ? m(
+            msg`Another T3ther server (for example \`t3 serve\`, or one started over SSH) is using this T3 home (PID ${{ pid: variables.pid }}, port ${{ port: variables.port }}, version ${{ version: variables.version }}). If a T3ther app on another machine started it over SSH, that app restarts it: remove or disconnect that SSH environment there, or quit that app. Then stop the server, and reopen T3ther. You can also set a separate T3CODE_HOME and pair with the running server.`,
+          )
+        : m(
+            msg`Another T3ther server (for example \`t3 serve\`, or one started over SSH) is using this T3 home (PID ${{ pid: variables.pid }}, port ${{ port: variables.port }}). If a T3ther app on another machine started it over SSH, that app restarts it: remove or disconnect that SSH environment there, or quit that app. Then stop the server, and reopen T3ther. You can also set a separate T3CODE_HOME and pair with the running server.`,
+          );
+    },
+  });
+};
 
 const exec = execFile;
 
@@ -427,23 +490,3 @@ export const resolveWindowsHome = Effect.fn("DesktopHomeOwner.resolveWindowsHome
     }),
   );
 });
-
-export const homeOwnedMessage = (owner: Option.Option<HomeOwner>): string => {
-  if (Option.isNone(owner))
-    return m(
-      msg(
-        "T3ther cannot safely open this data folder. Wait for the other server to finish shutting down, then reopen T3ther. Do not delete the database or lock files.",
-      ),
-    );
-  const { pid, port, serverVersion, serviceManaged } = owner.value;
-  const details = serverVersion
-    ? `PID ${pid}, port ${port}, version ${serverVersion}`
-    : `PID ${pid}, port ${port}`;
-  return serviceManaged
-    ? m(
-        msg`T3ther could not verify the background service (${{ details }}). Let active jobs finish, then restart the service and reopen T3ther. Your data folder is still protected.`,
-      )
-    : m(
-        msg`Another server is using the T3ther data folder (${{ details }}). Finish any active work and close that server before reopening T3ther.`,
-      );
-};

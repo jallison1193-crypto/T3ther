@@ -13,6 +13,7 @@ import {
   useCanNavigateHistory,
   type HistoryDirection,
 } from "../../navigationHistory";
+import { hasMcpFailuresAtom } from "../../state/presentation";
 import { primaryServerKeybindingsAtom } from "../../state/server";
 import { cn } from "../../lib/utils";
 import { useIssuesSupported, usePullRequestsSupported } from "../../state/environments";
@@ -224,6 +225,7 @@ export const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
   const isOnUtilityPage = useLocation({
     select: (location) => isSidebarUtilityPage(location.pathname),
   });
+  const hasMcpFailures = useAtomValue(hasMcpFailuresAtom);
   const pullRequestsSupported = usePullRequestsSupported();
   const issuesSupported = useIssuesSupported();
   const appMode = useClientSettings((settings) => settings.appMode);
@@ -261,52 +263,80 @@ export const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
   };
 
   return (
-    <SidebarMenu className="items-center">
+    // Keep room for undo and updates at the minimum sidebar width.
+    <SidebarMenu className="flex-row items-center @max-[14.5rem]:has-[[data-host-pressure]]:[&_[data-size=icon]]:max-w-6">
       {isOnUtilityPage ? (
-        <SidebarUtilityItem icon={<ArrowLeftIcon />} label={gt`Back`} onClick={handleBackClick} />
-      ) : null}
-      <SidebarUtilityItem
-        icon={<SettingsIcon />}
-        label={gt`Settings`}
-        onClick={handleSettingsClick}
-      />
-      {showCodingChrome && pullRequestsSupported && !hiddenEntries.includes("pullRequests") ? (
-        <SidebarUtilityItem
-          icon={<PullRequestGlyph.pullRequest />}
-          label={gt`Pull requests`}
-          onClick={handlePullRequestsClick}
-        />
-      ) : null}
-      {showCodingChrome && issuesSupported && !hiddenEntries.includes("issues") ? (
-        <SidebarUtilityItem
-          icon={<IssueGlyph.issue />}
-          label={gt({ context: "sidebar link to the list of issues" })`Issues`}
-          onClick={handleIssuesClick}
-        />
-      ) : null}
-      {!hiddenEntries.includes("usage") ? (
-        <SidebarUtilityItem
-          icon={<ChartNoAxesColumnIcon />}
-          label={gt`Usage`}
-          onClick={handleUsageClick}
-        />
-      ) : null}
+        <SidebarMenuItem className="min-w-0 flex-1">
+          <SidebarMenuButton onClick={handleBackClick}>
+            <ArrowLeftIcon />
+            <span>
+              <T>Back</T>
+            </span>
+          </SidebarMenuButton>
+        </SidebarMenuItem>
+      ) : (
+        <>
+          <SidebarUtilityItem
+            icon={
+              <>
+                <SettingsIcon />
+                {hasMcpFailures ? (
+                  <span
+                    aria-hidden
+                    className="absolute right-1 top-1 size-2 rounded-full bg-warning ring-2 ring-sidebar"
+                  />
+                ) : null}
+              </>
+            }
+            label={gt`Settings`}
+            onClick={handleSettingsClick}
+          />
+          {showCodingChrome && pullRequestsSupported && !hiddenEntries.includes("pullRequests") ? (
+            <SidebarUtilityItem
+              icon={<PullRequestGlyph.pullRequest />}
+              label={gt`Pull requests`}
+              onClick={handlePullRequestsClick}
+            />
+          ) : null}
+          {showCodingChrome && issuesSupported && !hiddenEntries.includes("issues") ? (
+            <SidebarUtilityItem
+              icon={<IssueGlyph.issue />}
+              label={gt({ context: "sidebar link to the list of issues" })`Issues`}
+              onClick={handleIssuesClick}
+            />
+          ) : null}
+          {!hiddenEntries.includes("usage") ? (
+            <SidebarUtilityItem
+              icon={<ChartNoAxesColumnIcon />}
+              label={gt`Usage`}
+              onClick={handleUsageClick}
+            />
+          ) : null}
+        </>
+      )}
+      <SidebarThreadUndoNotice />
+      <SidebarUpdatePill />
+      <SidebarHostPressureWarning />
     </SidebarMenu>
   );
 });
 
-export const SidebarChromeFooter = memo(function SidebarChromeFooter() {
+export const SidebarChromeFooter = memo(function SidebarChromeFooter({
+  isElectron: _isElectron,
+}: {
+  isElectron?: boolean;
+}) {
   return (
-    <SidebarFooter>
+    <SidebarFooter className="@container">
       {/* Half the footer's gap: the icon buttons below already have space above their icons. */}
       <div className="-mb-1 flex flex-col gap-2 empty:hidden">
-        <SidebarHostPressureWarning />
         <SidebarProviderUpdatePill />
         <SidebarUpdateArchitectureWarning />
       </div>
-      <SidebarMenu className="flex-row items-center">
+      <SidebarMenu className="flex-row items-center @max-[14.5rem]:has-[[data-host-pressure]]:[&_[data-size=icon]]:max-w-6">
         <SidebarThreadUndoNotice />
         <SidebarUpdatePill />
+        <SidebarHostPressureWarning />
       </SidebarMenu>
     </SidebarFooter>
   );

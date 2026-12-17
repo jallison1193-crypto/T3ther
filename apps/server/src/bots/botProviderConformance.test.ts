@@ -40,8 +40,8 @@ import {
   ANTIGRAVITY_REPLAY_INSTANCE_ID,
   AntigravityOrchestratorReplayHarness,
 } from "../orchestration-v2/Adapters/AntigravityAdapterV2.testkit.ts";
-import { ClaudeOrchestratorReplayHarness } from "../orchestration-v2/Adapters/ClaudeAdapterV2.testkit.ts";
-import { CodexOrchestratorReplayHarness } from "../orchestration-v2/Adapters/CodexAdapterV2.testkit.ts";
+import { ClaudeOrchestratorReplayHarness } from "../orchestration-v2/Adapters/ClaudeAdapter.testkit.ts";
+import { CodexOrchestratorReplayHarness } from "../orchestration-v2/Adapters/CodexAdapter.testkit.ts";
 import * as CheckpointCaptureService from "../orchestration-v2/CheckpointCaptureService.ts";
 import * as CheckpointRollbackService from "../orchestration-v2/CheckpointRollbackService.ts";
 import * as CheckpointService from "../orchestration-v2/CheckpointService.ts";
@@ -62,7 +62,7 @@ import * as ProviderSessionManager from "../orchestration-v2/ProviderSessionMana
 import * as ProviderSwitchService from "../orchestration-v2/ProviderSwitchService.ts";
 import * as ProviderTurnControlService from "../orchestration-v2/ProviderTurnControlService.ts";
 import * as ProviderTurnStartService from "../orchestration-v2/ProviderTurnStartService.ts";
-import * as ProviderTurnStartServiceTestkit from "../orchestration-v2/ProviderTurnStartService.testkit.ts";
+import * as ProviderTurnStartServiceTestkit from "../../testkit/ProviderTurnStartFixtures.ts";
 import * as RunExecutionService from "../orchestration-v2/RunExecutionService.ts";
 import * as RunFinalizationService from "../orchestration-v2/RunFinalizationService.ts";
 import * as RuntimePolicy from "../orchestration-v2/RuntimePolicy.ts";
@@ -73,11 +73,11 @@ import * as ThreadManagementService from "../orchestration-v2/ThreadManagementSe
 import * as ThreadTitleRegenerationService from "../orchestration-v2/ThreadTitleRegenerationService.ts";
 import * as ThreadViewers from "../orchestration-v2/ThreadViewers.ts";
 import * as TurnItemPositionStore from "../orchestration-v2/TurnItemPositionStore.ts";
-import * as CommandOutputRecorder from "../orchestration-v2/testkit/CommandOutputRecorder.ts";
+import * as CommandOutputRecorder from "../../testkit/CommandOutputRecorder.ts";
 import {
   makeReplayServerConfig,
   type OrchestratorV2ProviderReplayHarness,
-} from "../orchestration-v2/testkit/ProviderReplayHarness.ts";
+} from "../../testkit/ProviderReplayHarness.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as PreviewAgentActivity from "../preview/PreviewAgentActivity.ts";
 import * as ProviderAuthService from "../provider/ProviderAuthService.ts";
@@ -115,9 +115,9 @@ const makeSnapshotInstance = Effect.fn("BotConformance.makeSnapshotInstance")(fu
   instanceId: ProviderInstanceId,
   driverKind: ProviderDriverKind,
 ) {
-  const adapter = yield* ProviderAdapter.ProviderAdapterV2.pipe(
+  const adapter = yield* ProviderAdapter.ProviderAdapter.pipe(
     Effect.provide(
-      Layer.mock(ProviderAdapter.ProviderAdapterV2)({
+      Layer.mock(ProviderAdapter.ProviderAdapter)({
         instanceId,
         driver: driverKind,
       }),
@@ -1228,6 +1228,7 @@ const runBotConformanceProbe = Effect.fn("BotConformance.runProbe")(function* (i
         layerStores,
         ProviderInstallationGate.layer,
         ThreadCommandExecutor.layer,
+        ThreadViewers.layer,
       ),
     ),
   );
@@ -1389,7 +1390,7 @@ const runBotConformanceProbe = Effect.fn("BotConformance.runProbe")(function* (i
   ).pipe(
     Layer.provide(ProviderTurnStartServiceTestkit.layer),
     Layer.provide(GitVcsDriver.layer.pipe(Layer.provide(layerServerConfig))),
-    Layer.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
+    Layer.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, ThreadViewers.layer)),
   );
 
   yield* Effect.gen(function* () {

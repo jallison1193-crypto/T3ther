@@ -81,11 +81,16 @@ export function useOlderSettledShelf(input: {
   };
 }
 
-/** Reads the next pages while the shelf lists fewer rows than it shows. */
+/**
+ * Reads the next pages while the shelf lists fewer rows than it shows. Returns whether a failed page
+ * leaves it short, so only Retry can show more; other environments' loaded rows still reveal.
+ */
 export function useOlderSettledShelfGrowth(
   shelf: ReturnType<typeof useOlderSettledShelf>,
-  listedCount: number,
-) {
+  listedSettledThreads: number | ReadonlyArray<EnvironmentThreadShell>,
+): boolean {
+  const listedCount =
+    typeof listedSettledThreads === "number" ? listedSettledThreads : listedSettledThreads.length;
   const wanted = wantedOlderSettledPages({
     requested: shelf.pages,
     environments: shelf.environments,
@@ -97,6 +102,7 @@ export function useOlderSettledShelfGrowth(
   useEffect(() => {
     if (wanted !== pages) grow(wanted);
   }, [wanted, pages, grow]);
+  return shelf.failed && listedCount < shelf.visibleCount;
 }
 
 /**

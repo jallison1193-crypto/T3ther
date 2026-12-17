@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - Windows command resolution inspects file extensions with node:path.
+// oxlint-disable effecttsgo/node-builtin-import -- Windows command resolution inspects file extensions with node:path.
 import * as NodePath from "node:path";
 
 import * as HostProcess from "@t3tools/shared/HostProcess";

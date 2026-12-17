@@ -40,7 +40,9 @@ export type ProjectsSidebarThread = Pick<
   | "runtime"
 > & {
   readonly tags?: ReadonlyArray<string> | undefined;
-  readonly source?: Pick<EnvironmentThreadShell["source"], "tags"> | undefined;
+  readonly source?:
+    | Pick<EnvironmentThreadShell["source"], "tags" | "latestRunQuiet" | "pendingRuntimeRequest">
+    | undefined;
 };
 
 export interface ProjectsSidebarGroupMember {

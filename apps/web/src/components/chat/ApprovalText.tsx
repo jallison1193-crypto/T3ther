@@ -8,6 +8,7 @@ import type { EnvironmentId } from "@t3tools/contracts";
 import { useTurnItemDetail, type TurnItemDetailSource } from "../../state/turnItemDetail";
 import { T, useGT, plural, part as gtPart } from "gt-react";
 import { useState } from "react";
+import { useFormattingLocale } from "~/i18n/I18nProvider";
 import { observeResize } from "~/lib/observeResize";
 import { cn } from "~/lib/utils";
 
@@ -16,7 +17,7 @@ import { cn } from "~/lib/utils";
  * name, and a note says when the text runs past its box. Text too long to show in full is shown
  * as its beginning and its end, with a note between them of how much is left out.
  */
-function ApprovalText({
+export function ApprovalText({
   text,
   label,
   className,
@@ -26,6 +27,7 @@ function ApprovalText({
   className?: string;
 }) {
   const gt = useGT();
+  const locale = useFormattingLocale();
   const [clipped, setClipped] = useState(false);
   const [endClipped, setEndClipped] = useState(false);
   const { parts, tail, hiddenLength } = approvalTextParts(text);
@@ -45,8 +47,8 @@ function ApprovalText({
             {gt`${plural(
               { count: hiddenLength },
               {
-                one: gtPart`… ${{ hidden: hiddenLength.toLocaleString() }} character in the middle is not shown.`,
-                other: gtPart`… ${{ hidden: hiddenLength.toLocaleString() }} characters in the middle are not shown.`,
+                one: gtPart`… ${{ hidden: hiddenLength.toLocaleString(locale) }} character in the middle is not shown.`,
+                other: gtPart`… ${{ hidden: hiddenLength.toLocaleString(locale) }} characters in the middle are not shown.`,
               },
             )} The text ends with:`}
           </span>

@@ -17,7 +17,6 @@ import {
 } from "./bot.ts";
 import {
   ClientServerSettingsPatch,
-  ClientSettingsPatch,
   ClientSettingsSchema,
   ClaudeSettings,
   DEFAULT_SERVER_SETTINGS,
@@ -32,7 +31,6 @@ import {
 } from "./settings.ts";
 
 const decodeClientSettings = Schema.decodeUnknownSync(ClientSettingsSchema);
-const decodeClientSettingsPatch = Schema.decodeUnknownSync(ClientSettingsPatch);
 const encodeClientSettings = Schema.encodeSync(ClientSettingsSchema);
 const decodeServerSettings = Schema.decodeUnknownSync(ServerSettings);
 const encodeProviderInstanceEnvironment = Schema.encodeSync(ProviderInstanceEnvironment);
@@ -297,7 +295,6 @@ describe("ClientSettings companion window", () => {
       companionWindowClickThrough: false,
     };
     expect(decodeClientSettings(patch)).toMatchObject(patch);
-    expect(decodeClientSettingsPatch(patch)).toEqual(patch);
   });
 });
 
@@ -454,9 +451,6 @@ describe("ClientSettings.sidebarLayout", () => {
   it("defaults to threads and accepts projects patches", () => {
     expect(decodeClientSettings({}).sidebarLayout).toBe("threads");
     expect(decodeClientSettings({ sidebarLayout: "projects" }).sidebarLayout).toBe("projects");
-    expect(decodeClientSettingsPatch({ sidebarLayout: "projects" })).toEqual({
-      sidebarLayout: "projects",
-    });
   });
 });
 
@@ -466,9 +460,6 @@ describe("ClientSettings.sidebarNeedsYouEnabled", () => {
     expect(decodeClientSettings({ sidebarNeedsYouEnabled: false }).sidebarNeedsYouEnabled).toBe(
       false,
     );
-    expect(decodeClientSettingsPatch({ sidebarNeedsYouEnabled: false })).toEqual({
-      sidebarNeedsYouEnabled: false,
-    });
   });
 });
 
@@ -482,19 +473,12 @@ describe("ClientSettings.appMode and sidebarModeFilter", () => {
       appMode: "work",
       sidebarModeFilter: "code",
     });
-    expect(decodeClientSettingsPatch({ appMode: "work" })).toEqual({ appMode: "work" });
-    expect(decodeClientSettingsPatch({ sidebarModeFilter: "work" })).toEqual({
-      sidebarModeFilter: "work",
-    });
     expect(decodeClientSettings({ sidebarModeFilter: "bots" }).sidebarModeFilter).toBe("bots");
-    expect(decodeClientSettingsPatch({ sidebarModeFilter: "bots" })).toEqual({
-      sidebarModeFilter: "bots",
-    });
     expect(resolveSidebarModeFilter("bots", true)).toBe("bots");
     expect(resolveSidebarModeFilter("bots", false)).toBe("all");
     expect(resolveSidebarModeFilter("work", false)).toBe("work");
-    expect(() => decodeClientSettingsPatch({ appMode: "invalid" })).toThrow();
-    expect(() => decodeClientSettingsPatch({ sidebarModeFilter: "invalid" })).toThrow();
+    expect(() => decodeClientSettings({ appMode: "invalid" })).toThrow();
+    expect(() => decodeClientSettings({ sidebarModeFilter: "invalid" })).toThrow();
   });
 });
 

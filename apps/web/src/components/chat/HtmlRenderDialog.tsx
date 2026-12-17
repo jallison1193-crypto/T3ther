@@ -10,6 +10,7 @@ import { DownloadIcon, MinusIcon, PencilIcon, PlusIcon, XIcon } from "lucide-rea
 import { useRef, useState, type ReactNode } from "react";
 
 import { observeResize } from "~/lib/observeResize";
+import { textDirection } from "~/textDirection";
 
 import { HtmlRenderDocument } from "../files/BrowserDocumentFrame";
 import { downloadHtmlPage } from "../media/mediaContent";
@@ -69,7 +70,8 @@ export function HtmlRenderDialog(props: {
           >
             <XIcon />
           </Button>
-          <div className="max-h-[min(86vh,calc(100vh-160px))] overflow-y-auto overscroll-contain rounded-lg bg-background p-4 shadow-2xl ring-1 ring-border/70">
+          {/* Keep the measured width fixed when a page reflows just enough to toggle the scrollbar. */}
+          <div className="max-h-[min(86vh,calc(100vh-160px))] scrollbar-gutter-stable overflow-y-auto overscroll-contain rounded-lg bg-background p-4 shadow-2xl ring-1 ring-border/70">
             <div ref={measureBox}>
               <div style={{ zoom, height }}>
                 <HtmlRenderDocument
@@ -93,7 +95,9 @@ export function HtmlRenderDialog(props: {
             </div>
           ) : null}
           <div className="mt-2 flex min-w-0 flex-wrap items-center justify-center gap-x-3 gap-y-1 text-xs text-white/80">
-            <span className="min-w-0 truncate">{title}</span>
+            <span className="min-w-0 truncate" dir={textDirection(title)}>
+              {title}
+            </span>
             <div className="flex flex-wrap items-center justify-center gap-1">
               <Button
                 aria-label={gt`Zoom out`}

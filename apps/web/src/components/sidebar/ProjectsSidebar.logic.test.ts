@@ -325,13 +325,13 @@ describe("buildProjectsSidebarSections mode filtering", () => {
       makeThread("code-waiting", {
         projectId: ProjectId.make("proj-a"),
         hasPendingApprovals: true,
-        source: { tags: [] },
+        source: { tags: [], latestRunQuiet: false, pendingRuntimeRequest: null },
       }),
       makeThread("work-waiting", {
         projectId: ProjectId.make("proj-a"),
         hasPendingUserInput: true,
         pinnedAt: "2026-04-01T09:00:00.000Z",
-        source: { tags: ["mode:work"] },
+        source: { tags: ["mode:work"], latestRunQuiet: false, pendingRuntimeRequest: null },
       }),
       makeThread("work-orphan", {
         projectId: ProjectId.make("orphan-project"),

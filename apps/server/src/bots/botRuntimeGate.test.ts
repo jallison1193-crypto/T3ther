@@ -29,7 +29,7 @@ import * as Stream from "effect/Stream";
 import {
   claudeMcpQueryOverrides,
   makeClaudeQueryOptions,
-} from "../orchestration-v2/Adapters/ClaudeAdapterV2.ts";
+} from "../orchestration-v2/Adapters/ClaudeAdapter.ts";
 import * as ProjectStore from "../orchestration-v2/ProjectStore.ts";
 import * as RuntimePolicy from "../orchestration-v2/RuntimePolicy.ts";
 import { BUILT_IN_DRIVERS } from "../provider/builtInDrivers.ts";
@@ -53,9 +53,9 @@ const BUILT_IN_BOT_GATE_BY_DRIVER: ReadonlyMap<ProviderDriverKind, BotGateCapabi
 
 const makeTestProviderInstance = Effect.fn("BotRuntimeGateTest.makeTestProviderInstance")(
   function* (instanceId: ProviderInstanceId, driverKind: ProviderDriverKind) {
-    const adapter = yield* ProviderAdapter.ProviderAdapterV2.pipe(
+    const adapter = yield* ProviderAdapter.ProviderAdapter.pipe(
       Effect.provide(
-        Layer.mock(ProviderAdapter.ProviderAdapterV2)({
+        Layer.mock(ProviderAdapter.ProviderAdapter)({
           instanceId,
           driver: driverKind,
         }),
