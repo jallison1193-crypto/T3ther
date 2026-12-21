@@ -56,6 +56,7 @@ describe("usageLimitRecoveryBannerItem", () => {
       usageLimitRecoveryBannerItem({
         runId,
         errorCode: null,
+        isRetry: false,
         providerName: "Codex",
         resetAt: resetAt.toISOString(),
         stoppedAt: stoppedAt.toISOString(),

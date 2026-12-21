@@ -42,7 +42,13 @@ const testState = {
   primaryEnvironmentId: ENV_LOCAL as EnvironmentId | null,
   projects: [] as ReadonlyArray<Project>,
   threads: [] as ReadonlyArray<ChatIndexLandingThread>,
-  serverConfigs: new Map<EnvironmentId, { readonly scratchWorkspaceRoot?: string | null }>(),
+  serverConfigs: new Map<
+    EnvironmentId,
+    {
+      readonly environment: { readonly serverVersion: string };
+      readonly scratchWorkspaceRoot?: string | null;
+    }
+  >(),
   bootstrapped: true,
   persistedSettings: DEFAULT_CLIENT_SETTINGS as ClientSettings,
   hydrationDeferred: null as {
@@ -104,12 +110,15 @@ vi.mock(import("./state/environments"), async (original) => ({
     environments: testState.environments.map((environment) => ({
       ...environment,
       connection: { phase: "connected" },
-      serverConfig: testState.serverConfigs.get(environment.environmentId),
+      entry: { enabled: true },
+      serverConfig: testState.serverConfigs.get(environment.environmentId) ?? null,
     })) as never,
     isReady: testState.environmentsReady,
     networkStatus: "online" as const,
     presentationById: new Map(),
   }),
+  useConnectedEnvironmentIds: () =>
+    testState.environments.map(({ environmentId }) => environmentId),
   usePrimaryEnvironment: () => null,
   usePrimaryEnvironmentId: () => testState.primaryEnvironmentId,
 }));
@@ -424,6 +433,10 @@ describe("chat index Work mode landing and routing", () => {
 
     // Code mode keeps its default draft landing and does not switch sidebarLayout.
     setup({
+      environments: [
+        { environmentId: ENV_LOCAL, label: "Local" },
+        { environmentId: ENV_REMOTE, label: "Remote" },
+      ],
       projects: [localRepo, remoteRepo],
       threads: [makeThread(remoteRepo, "2026-03-10T00:00:00.000Z")],
     });
@@ -459,7 +472,15 @@ describe("chat index Work mode landing and routing", () => {
     setup({
       projects: [existing],
       threads: [makeThread(existing, "2026-03-10T00:00:00.000Z")],
-      serverConfigs: new Map([[ENV_LOCAL, { scratchWorkspaceRoot: scratch.workspaceRoot }]]),
+      serverConfigs: new Map([
+        [
+          ENV_LOCAL,
+          {
+            environment: { serverVersion: "0.1.19" },
+            scratchWorkspaceRoot: scratch.workspaceRoot,
+          },
+        ],
+      ]),
       openScratchProject: vi.fn().mockResolvedValue(scratch),
     });
     __setClientSettingsForTests({ ...DEFAULT_CLIENT_SETTINGS, appMode: "code" });

@@ -1,5 +1,6 @@
 import { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+import { HTML_RENDER_ESCAPE_SCRIPT, injectHtmlRenderBootstrap } from "@t3tools/shared/htmlRender";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
 
@@ -10,13 +11,13 @@ import { render } from "../../../test/render";
 vi.mock(import("~/assets/longLivedAssetUrls"), () => ({
   useLongLivedAssetUrl: () => ({
     _tag: "Success",
-    url: "about:blank",
+    url: previewUrl,
     expiresAt: Date.now() + 60 * 60_000,
   }),
 }));
 vi.mock(import("~/assets/assetUrls"), async (importOriginal) => ({
   ...(await importOriginal()),
-  useAssetUrlRefresh: () => async () => "about:blank",
+  useAssetUrlRefresh: () => async () => previewUrl,
 }));
 
 import { HtmlRenderCard, htmlRenderAttachment } from "./HtmlRenderCard";
@@ -24,6 +25,11 @@ import { HtmlRenderCard, htmlRenderAttachment } from "./HtmlRenderCard";
 const environmentId = EnvironmentId.make("environment");
 const threadRef = scopeThreadRef(environmentId, ThreadId.make("thread"));
 const htmlRender = { attachmentId: "report-page", title: "Quarterly report", height: 300 };
+const previewDocument =
+  injectHtmlRenderBootstrap(
+    '<!doctype html><html><body><script>parent.postMessage("Preview loaded", "*");</script></body></html>',
+  ) + HTML_RENDER_ESCAPE_SCRIPT;
+const previewUrl = "data:text/html;charset=utf-8," + encodeURIComponent(previewDocument);
 
 const panelSurface = (surfaceId: string) => ({
   [Symbol.dispose]: () => useRightPanelStore.getState().closeSurface(threadRef, surfaceId),
@@ -67,6 +73,16 @@ describe("HtmlRenderCard", () => {
   });
 
   it("keeps the inline preview and its full screen view a toggle away", async () => {
+    const loadedFrames = new Set<MessageEventSource | null>();
+    const listener = new AbortController();
+    using _listener = { [Symbol.dispose]: () => listener.abort() };
+    window.addEventListener(
+      "message",
+      (event) => {
+        if (event.data === "Preview loaded") loadedFrames.add(event.source);
+      },
+      { signal: listener.signal },
+    );
     await using screen = await render(
       <HtmlRenderCard
         environmentId={environmentId}
@@ -86,6 +102,14 @@ describe("HtmlRenderCard", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "Open full screen" }));
     await expect.element(screen.getByRole("dialog")).toBeVisible();
+    const frame = screen.getByRole("dialog").getByTitle("Quarterly report");
+    await vi.waitFor(() => {
+      const element = frame.element();
+      expect(element instanceof HTMLIFrameElement && loadedFrames.has(element.contentWindow)).toBe(
+        true,
+      );
+    });
+    await expect.element(frame).toHaveFocus();
     await userEvent.keyboard("{Escape}");
     await expect.element(screen.getByRole("dialog")).not.toBeInTheDocument();
 

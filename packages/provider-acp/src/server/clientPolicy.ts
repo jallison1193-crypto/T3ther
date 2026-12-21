@@ -39,8 +39,23 @@ function acpPathIsWithinRoot(path: string, root: string): boolean {
   );
 }
 
+// Windows resolves ".." before following links. Don't approve a path whose physical
+// parent could differ from the one Windows reports after that normalization.
+function hasAmbiguousWindowsParent(path: string): boolean {
+  for (const parent of path.matchAll(/[\\/]\.\.(?=[\\/]|$)/g)) {
+    const directory = NodePath.resolve(path.slice(0, parent.index + 1));
+    try {
+      if (NodeFS.lstatSync(directory, { throwIfNoEntry: false })?.isSymbolicLink()) return true;
+    } catch {
+      return true;
+    }
+  }
+  return false;
+}
+
 // Canonicalize existing ancestors for symlink-aware checks of new paths; fail closed on errors.
 function acpCanonicalPathForContainment(path: string): string | undefined {
+  if (NodePath.sep === "\\" && hasAmbiguousWindowsParent(path)) return undefined;
   // realpath must resolve symlinks before ..; lexical normalization can hide traversal.
   let candidate = path;
   const missingSuffix: Array<string> = [];

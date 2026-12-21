@@ -653,6 +653,7 @@ it.effect("pauses, resumes and resizes frame streaming over the wire for read-on
         maxHeight: 800,
         quality: 70,
         canOperate: false,
+        hasPreviewAccess: false,
         paused: true,
       },
     ]);

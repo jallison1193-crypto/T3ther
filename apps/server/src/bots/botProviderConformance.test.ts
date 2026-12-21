@@ -48,6 +48,7 @@ import * as CheckpointService from "../orchestration-v2/CheckpointService.ts";
 import * as CommandPolicy from "../orchestration-v2/CommandPolicy.ts";
 import * as CommandReceiptStore from "../orchestration-v2/CommandReceiptStore.ts";
 import * as ContextHandoffService from "../orchestration-v2/ContextHandoffService.ts";
+import * as DelegateLaunches from "../orchestration-v2/DelegateLaunches.ts";
 import * as EffectOutbox from "../orchestration-v2/EffectOutbox.ts";
 import * as EffectWorker from "../orchestration-v2/EffectWorker.ts";
 import * as EventSink from "../orchestration-v2/EventSink.ts";
@@ -85,6 +86,7 @@ import * as ProviderInstallationGate from "../provider/ProviderInstallationGate.
 import * as ProviderInstanceRegistry from "../provider/ProviderInstanceRegistry.ts";
 import { BUILT_IN_DRIVERS } from "../provider/builtInDrivers.ts";
 import * as ServerSettings from "../serverSettings.ts";
+import * as AgentSourceControlEnvironment from "../sourceControl/AgentSourceControlEnvironment.ts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import * as VcsDriverRegistry from "../vcs/VcsDriverRegistry.ts";
 import * as VcsProcess from "../vcs/VcsProcess.ts";
@@ -1171,6 +1173,7 @@ const runBotConformanceProbe = Effect.fn("BotConformance.runProbe")(function* (i
         layerServerSettings,
         layerWorkspaceFolders,
         layerProviderInstances,
+        AgentSourceControlEnvironment.layerNone,
       ),
     ),
   );
@@ -1232,9 +1235,11 @@ const runBotConformanceProbe = Effect.fn("BotConformance.runProbe")(function* (i
       ),
     ),
   );
+  const layerDelegateLaunches = DelegateLaunches.layer.pipe(Layer.provide(layerProviderInstances));
   const layerRunExecution = RunExecutionService.layer.pipe(
     Layer.provide(
       Layer.mergeAll(
+        layerDelegateLaunches,
         McpAppModelContext.layerEmpty,
         PreviewAgentActivity.layer,
         layerCheckpointService,
@@ -1250,6 +1255,7 @@ const runBotConformanceProbe = Effect.fn("BotConformance.runProbe")(function* (i
   const layerProviderTurnStart = ProviderTurnStartService.layer.pipe(
     Layer.provide(
       Layer.mergeAll(
+        layerDelegateLaunches,
         layerContextHandoff,
         layerEventSink,
         IdAllocator.layer,
@@ -1373,7 +1379,7 @@ const runBotConformanceProbe = Effect.fn("BotConformance.runProbe")(function* (i
     ),
   );
   const layerEffectWorker = EffectWorker.layer.pipe(
-    Layer.provide(Layer.merge(layerStores, layerEffectExecutor)),
+    Layer.provide(Layer.mergeAll(layerStores, layerEffectExecutor, layerDelegateLaunches)),
   );
   const layerBotGate = BotActionGateReactor.layer.pipe(
     Layer.provide(
@@ -1637,6 +1643,7 @@ describe("bot provider conformance", () => {
           Layer.provide(
             Layer.mergeAll(
               settingsLayer,
+              AgentSourceControlEnvironment.layerNone,
               Layer.mock(ProjectStore.ProjectStoreV2)({
                 get: (projectId) =>
                   Effect.succeedSome({

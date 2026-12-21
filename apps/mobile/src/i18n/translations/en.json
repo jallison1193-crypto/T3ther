@@ -156,6 +156,7 @@
   "02696cd6db3aca1f": "All connected environments",
   "0271e6dad3cf4bac": "Choose an option in the preview browser",
   "027d07300132b7bb": "Close device preview",
+  "027f403ccd41459f": "Open VSX search is unavailable right now.",
   "0288c52240119494": [
     [
       "count",
@@ -222,6 +223,7 @@
     ]
   ],
   "037a4916bf2b0460": ["Could not decode the local connection catalog: ", ["cause"]],
+  "037fb626ffb2a749": "That extension package has too many files.",
   "03860d65c4052ab5": "Checking which machines are already linked…",
   "0393de22f4c75ab3": "Side chats",
   "039627a71a320b43": [
@@ -258,6 +260,7 @@
   "04312581589c000a": "No changed files to commit.",
   "04455cce34bd64d6": "Saved comments are private until you submit your review.",
   "0449dbaf4b856fcd": "Start recording the preview browser",
+  "045c9363e47784ef": "Could not save the secret. Try again.",
   "0470729a34dd357e": [
     "Using ",
     ["usage"],
@@ -337,7 +340,6 @@
   "0664e8245ff87941": ["Sends when ", ["environment"], " reconnects."],
   "0670e7f30dbecd48": "Awaiting device approval",
   "06714781700eb884": "Viewing terminal output.",
-  "0679c5c182b11ff5": ["Beta: Agent feedback · ", ["label"]],
   "06862a1f626f2db3": "Could not send the files to the page",
   "06a6837ef2355d03": "Checking saved environments on this device.",
   "06a7fffc198abffc": "Other",
@@ -365,6 +367,7 @@
   "06e55e9e27679d55": "Your other review comments will be kept.",
   "06f2a471c549be90": "This terminal route needs an active thread and workspace.",
   "06f372b474ad4cc7": "Environment offline",
+  "07002b88ac8fb6b8": "Emerald",
   "0711643f9d3fb731": "Relay rejected an expired agent activity publish proof.",
   "071b8c1c6ac06f60": "Send a message to decline and redirect the agent",
   "0720c6a62e83b5b4": [
@@ -372,6 +375,7 @@
     ["usage"],
     ". macOS can include this in T3 Code’s memory total."
   ],
+  "07376fb60aafbb40": ["Declined · ", ["path"]],
   "07627d52520f91af": [
     "Nothing is listening on port ",
     ["port"],
@@ -379,6 +383,7 @@
     ["environment"],
     ". Start the server there, then try again."
   ],
+  "0785d19a6f4077ec": "Orange",
   "07a774f89818bc8f": "Add comment",
   "07b88f0e514ec75b": "Color scheme",
   "07bd953b903252a7": "This afternoon",
@@ -468,6 +473,7 @@
   "09df30a74c408235": "Skip",
   "09f80834666668e9": "Check provider updates",
   "0a024541e6199e37": ["Failed to update \"", ["project"], "\""],
+  "0a0aefcbfebac904": [["hop"], " · Failed"],
   "0a0fade1731c8f3d": "No text changes",
   "0a118e17be80ac33": "vibrate",
   "0a1ce7036b8ea149": [
@@ -730,6 +736,7 @@
   "0e209a6a9b297a7d": "Preview limited to the first 1 MB of this file.",
   "0e2233fb297f7c07": "Intervals must be at least 1 minute. Update this interval before saving.",
   "0e2fac3a29f00795": "Stopped command",
+  "0e3160abf579fbe3": "That Open VSX checksum response is invalid.",
   "0e3278a840d97202": "Thread rows",
   "0e50139ae52e8574": "Delete a scheduled task",
   "0e518931a3263996": "Rotate",
@@ -738,6 +745,7 @@
   "0e70b238665d35f3": "Add files",
   "0e7c41f9168ff3d4": "This device could not prepare the connection",
   "0e7fe1e4a54ed827": "Loading reviewers",
+  "0e8dde6012141c76": "Theme ids may only contain lowercase letters, numbers, and hyphens.",
   "0e92865e18bc4a40": "Could not update auto-settle",
   "0eacc25529bfcee6": "Loading skipped activity…",
   "0eb6b4d6d8d550e8": ["Relay cannot provision the managed endpoint (", ["reason"], ")."],
@@ -776,8 +784,10 @@
       }
     ]
   ],
+  "0f5b427987aa98b9": "Draft",
   "0f76020eb2fe072e": ["Sign in to ", ["provider"]],
   "0f8f21eb6c71c604": "Clearing caches never removes environment connections, credentials, account data, or appearance preferences.",
+  "0f8f5455c3cd666f": ["Created ", ["label"]],
   "0f9ee33c83dbc5da": "Steer now",
   "0fa16fcdb2476ac4": "Refreshing source control status",
   "0fa184e38ea1281b": "Device stream failed.",
@@ -854,7 +864,6 @@
   ],
   "112aa42155af0019": "Ask before commands and file changes.",
   "113b1ebbf6d4e2c6": "Days before auto-settle",
-  "115808deb6cce3ae": "Beta: Agent feedback",
   "115e0df4e8da2704": "Assignees",
   "11635de46626cc0f": "Decline",
   "116f7f1241573507": "This discussion is no longer available.",
@@ -890,6 +899,7 @@
     ". The server will restart and reconnect. Running threads may be interrupted."
   ],
   "11fa54fea9d81885": ["Started ", ["time"]],
+  "1200e62a6d540c14": [["hop"], " · Not checked"],
   "12019a2608ba018f": "Resize detail pane",
   "1215afca9f8fa0a9": "Open PDF",
   "121f65863c7ba81c": "Copy",
@@ -988,6 +998,7 @@
   "15054a99a0bf2e22": "The saved credential was rejected.",
   "150c59747cd2f473": "Could not attach file",
   "150f968e128f81fd": "Add the commits without a merge commit.",
+  "15166c1be00d83be": "Unavailable",
   "1517292c613e1db1": "Past 90 days",
   "1519e7e4a83d00bb": "Failed to connect. Reconnecting...",
   "151bdbc3fd1566aa": "Add environment",
@@ -1099,6 +1110,7 @@
     ". Leave empty for no prefix."
   ],
   "17f5121169a348db": "Retry stack lookup",
+  "17fa2f20e4ca5c3f": "Some tasks are waiting for disk reads or writes.",
   "17fa7b92208c0ff6": [
     ["environment"],
     " will free ",
@@ -1123,6 +1135,7 @@
   "184c8e3ca6fa77ec": ["behind ", ["branch"]],
   "185e40f146327a75": "Saving image…",
   "1860144bdea16f13": "Relay environment listing timed out.",
+  "18617c48ad63b6fb": "Fork from the last response",
   "1862a9ce101c12ef": [
     [
       "count",
@@ -1322,6 +1335,7 @@
       }
     ]
   ],
+  "1b5616c4e07395de": "Theme collections need a valid id and label.",
   "1b5ae1eb8c0df5a5": [
     "Using ",
     ["usage"],
@@ -1373,6 +1387,7 @@
   "1c3550ca6f3e631a": "Agents also report T3 Code problems they hit on their own.",
   "1c4e9b198e796a3b": "List",
   "1c536540feb64924": "Update queued message",
+  "1c56b4b9364b22d4": [["description"], " is missing from the extension package."],
   "1c58480c6ab4f8f5": [
     [
       "status",
@@ -1388,6 +1403,7 @@
     ]
   ],
   "1c62465168172651": "Sync branch",
+  "1c63acc81dd47294": "That Open VSX extension manifest is too large.",
   "1c6dd8b2bd4bc368": "keep awake",
   "1c7d050a23500052": [
     [
@@ -1479,6 +1495,7 @@
   ],
   "1dee05196915a0c0": "Mini PC",
   "1dfec1c0298657df": "line",
+  "1e04834c2ea257b5": "One or more color themes in that extension could not be imported safely.",
   "1e1462aa94650d01": "Could not save the download",
   "1e1ed38dd443dc18": [
     [
@@ -1610,6 +1627,7 @@
       }
     ]
   ],
+  "1fa5fc7da32a345d": "Open VSX returned malformed theme details.",
   "1fb72ef67210fc7b": "Enter a name for this account.",
   "1fbb9b3b758e0d32": "Guide",
   "1fc10612259e5bb7": [
@@ -1643,6 +1661,7 @@
     ]
   ],
   "1ff116090cdf42cb": "Add it to open this thread.",
+  "2006d0a0a9f8ebcb": "Name",
   "2006e6c5be04829c": "new line",
   "200b118f02777c45": "Add",
   "200b4b8a0e780bff": "That project didn't load. Check that its environment is connected.",
@@ -1732,6 +1751,7 @@
   "20f581223726cde5": "Could not link: the other environment refused",
   "20fb17df3ae85930": "Tap + to add one.",
   "2103f4975328c00d": "Each run starts a new thread.",
+  "21143872c444ccc5": "Could not load artifacts",
   "21237eb6b59ebd67": "Keep it",
   "212c7a5ff1b4dcb4": "Collapses the settled threads.",
   "21402e4247a638a4": "Use inherited project instructions",
@@ -1877,6 +1897,7 @@
     ", so requests here use your own GitHub login and its lower rate limit."
   ],
   "24894c6827082fb9": "Delete branch",
+  "248c22f54b1a8665": "Usage limit reached. Waiting to retry.",
   "24acaf6376f08666": [["theme"], " theme"],
   "24ad1bebc3d6d26c": [
     [
@@ -1888,6 +1909,7 @@
       }
     ]
   ],
+  "24ad1d8afab5ea75": "Rose",
   "24b2406e0c651daa": "merged",
   "24b652dda26e8062": "That credit was already redeemed.",
   "24c14f913d529100": "used",
@@ -1975,6 +1997,7 @@
   ],
   "26192bf14d0bf04d": ["Set up ", ["provider"], " on web or desktop, or choose another model."],
   "2623428ac6566efa": [["count"], "h"],
+  "262b629fedc268a3": "Teal",
   "26323b7aa6213dd0": [
     [
       "term",
@@ -2103,6 +2126,7 @@
   "280c97ea2a4db41e": "Loading image…",
   "280f5129804c69ed": [["label"], " (optional)"],
   "2820e65c890f459c": "send message",
+  "2824b01c94cdc642": "Theme variants must be an object.",
   "282ea8ade30077e7": "You",
   "283d4534fc9560c4": "Relay returned status for a different environment endpoint.",
   "28494052dfb4647a": [
@@ -2329,6 +2353,7 @@
   "2c11d08fee52b9e3": "Could not read the sign-in state.",
   "2c12a2c23d8a9c52": "Clear all client caches?",
   "2c1b72057929c0eb": ["Remove ", ["item"]],
+  "2c35be7a859941f0": ["Creating ", ["label"]],
   "2c4482a559531ded": "Could not remove the API key.",
   "2c48d0c6ee3cc9ec": "now",
   "2c4a1f91841daf05": "One thread, same conversation",
@@ -2339,6 +2364,7 @@
   "2c9688a7e941d0c6": "Copy quote",
   "2ca15ba9ec14d00b": "Copy trace ID",
   "2cab5cc58b8bf952": "Device tool versions have not been checked.",
+  "2cb9e12025a5b275": "Save these keys privately?",
   "2cbc00fbd0a5f4eb": "Stop workflow?",
   "2cbe9321e5d8acd4": "Auto-settle inactive threads",
   "2cc08647bf57a097": [
@@ -2371,6 +2397,7 @@
   "2d305326dda2e5da": "System default",
   "2d3af88fb4399ee0": [["environment"], " will stop using ", ["path"], ". The file stays on disk."],
   "2d4a87c5a5983b82": "I understand",
+  "2d4b659296aa63ad": "Extension manifest",
   "2d5547e5bb344a77": [
     [
       "count",
@@ -2420,6 +2447,7 @@
   "2e27dde274c005b2": "No checks reported",
   "2e3539a242bc0579": "subagent",
   "2e463c1f880b8d56": "Commit message",
+  "2e694fc04d46f45a": "Open VSX returned an unreadable response.",
   "2e6a07a7d9171845": ["Notifications require ", ["product"], " in this app build."],
   "2e6d340986340a5d": [["list"], ", switch list"],
   "2e7823c3a1ea0564": [
@@ -2685,6 +2713,7 @@
   ],
   "330909a8f9f827e3": [["project"], ", working"],
   "331454758e2521c6": "Add new project",
+  "331d927b0401fd43": "Theme includes are nested too deeply.",
   "331f996f662b518c": "Awaiting review",
   "3326a14ee3ac5341": "Add to chat",
   "334d39ccc4da3883": "Enter values securely",
@@ -2777,6 +2806,7 @@
       }
     ]
   ],
+  "35191466396e93e0": ["+", ["percent"], "% now"],
   "352b007b8041ec80": "Labels…",
   "352bf8468abfcf21": ["Start another shell in ", ["folder"]],
   "35325225704f953e": "Retry or remove the failed attachment",
@@ -2888,6 +2918,7 @@
   "36cdafb199722c2b": "knowledge",
   "36dae310b3c1b364": "Available after the first message",
   "36e611becc48c0fc": "No project scripts",
+  "36e77667a9ed5c1a": "Purple",
   "36ece9a6a959f73c": "Could not start the clone.",
   "36f90da0385c22bf": ["Connecting to ", ["target"], "…"],
   "3701c1824a7a9640": "Device stream stalled. Reconnecting…",
@@ -3100,6 +3131,7 @@
     ["via"],
     "'s Settings → Connections to read its threads from here."
   ],
+  "3a72b1fe5eb40903": "No artifacts for this revision",
   "3a77f85dc1edd82f": ["Delete ", ["model"]],
   "3a7df0ca9bdb9d71": [
     "Auto-merge pending (",
@@ -3270,6 +3302,7 @@
   "3d34e58fcc4397f3": "Row height",
   "3d487b1b50bfa8ae": "Opens the thread. Swipe left to un-settle.",
   "3d4be11b053efa4a": ["Route ", ["position"], " of ", ["count"]],
+  "3d51a008799623ef": ["The theme id \"", ["id"], "\" is reserved."],
   "3d544795d27b02ee": "Try copying again.",
   "3d57efc5e941cd4b": "Threads",
   "3d6039f3e56f6448": "Waiting for host state",
@@ -3297,6 +3330,7 @@
   "3dd3065dbcc29dd1": "Open command palette",
   "3dd684fce2f7fd48": "Search transcription models",
   "3dd825618f648e2b": "Error",
+  "3dd8c94d9649c4fd": "Theme files must contain a JSON object.",
   "3ddb2a7139c59fb9": [
     [
       "list",
@@ -3322,6 +3356,7 @@
   "3dfb6a8ee0838fb4": "Desktop",
   "3e12875cfcd4c782": ["Push to ", ["branch"]],
   "3e1325a7c4923f84": "Needs you",
+  "3e18133e696d7e8c": "Paste as text",
   "3e1fb0fa426dd629": "Copy it instead.",
   "3e2baa73d40b4fe6": "Could not open this address",
   "3e2bfa1bf4ad5551": "A product call",
@@ -3507,6 +3542,7 @@
   "408d9b5a26f442ea": "row layout",
   "409315b93a11c682": "Duration unit",
   "4097734a0f6ae3b6": "Switching to WebRTC.",
+  "40a5dc7485c8277f": "Cyan",
   "40a6e4f62efd2581": [["days"], " at ", ["time"], " ", ["zone"]],
   "40a7e6fe2f6fce24": "Feedback for the T3 team",
   "40b65812be393a15": "Keep mine",
@@ -3709,6 +3745,7 @@
   "463fcb12d9b63828": "Could not apply model selection",
   "464403aea87c6189": "Crash log unavailable",
   "464f5bbba5191b93": "Some queued messages could not be loaded",
+  "4650289399883fd1": "Pink",
   "46537f0d9f731ba8": "Could not open the sign-in page.",
   "465e9e6cae78694f": "Keep monorepo paths separate.",
   "465f0a0a3fb6f95c": "Send attachments",
@@ -3796,6 +3833,7 @@
       "v": "v"
     }
   ],
+  "470973131e369710": "That extension package expands beyond the safe import limit.",
   "470e06009bb38fb8": "Unavailable · tap play to retry",
   "47108fe98735eb17": [
     [
@@ -3991,6 +4029,7 @@
   "4ade356cf0d939f4": "Browser viewer could not start. Reconnect to try again.",
   "4ae4eca99dafb0dc": "This device is waiting for approval on the host.",
   "4ae5ac137a95b084": "Could not update goal",
+  "4af9ddcb8e34d86e": "That theme extension is too large to import safely.",
   "4afa63da40a79c24": "System",
   "4aff4e6968acdaf6": [
     [
@@ -4135,6 +4174,8 @@
   "4d4125862abfa642": "started a discussion",
   "4d46008614db6682": "Connect to this environment through T3 Connect before pairing directly.",
   "4d4fa2e9cff279f9": [["label"], " On"],
+  "4d514e1225a5edba": "That Open VSX extension package could not be opened.",
+  "4d61476f04edf4a9": "Open VSX returned an unexpectedly large response.",
   "4d6357db248a5f94": [
     "Close this ",
     [
@@ -4300,7 +4341,6 @@
   "513d89bb3dc1272b": ["Get help from ", ["organization"]],
   "513d92d3dc60aff7": "Context unavailable",
   "514df1d43762b1f4": "Choose an environment under Transcribe on to manage its models and cloud provider.",
-  "51501c6c2d5a471e": "Background task",
   "515074fe681f38bb": "Return home",
   "5154426f23880dcf": "The prompt opens in a new task once the clone starts.",
   "515cd49a93147b17": "This device could not sign the pairing request.",
@@ -4373,6 +4413,11 @@
       }
     ]
   ],
+  "52655ea85f8fb5ab": [
+    "Theme variants must not repeat the base appearance \"",
+    ["appearance"],
+    "\"."
+  ],
   "5266106ddeaa19ff": [
     [
       "count",
@@ -4436,6 +4481,7 @@
     ["owner"],
     " or remove it from the draft."
   ],
+  "5333882d6c788a59": "Theme files need a colors object.",
   "5339ba60011cc1f8": "Issue description",
   "534ca1f3a56c84db": "Open settings",
   "5363258747067212": "Relay returned a descriptor for a different environment.",
@@ -4539,6 +4585,7 @@
     ]
   ],
   "555e3c912448961b": "Context",
+  "5567f39cde88160b": "That Open VSX theme failed its integrity check.",
   "5570b96b724cb342": "Work on this in a thread",
   "5576fbfe6ee82d77": "Loading threads…",
   "557a6e22489fb58d": "Working section",
@@ -4572,7 +4619,6 @@
     ["via"],
     "'s Settings → Labs to read threads on the machines it links to."
   ],
-  "56a4f42d7088ad75": "Monitor",
   "56a8ce1ec65b9995": ["Updated to ", ["version"], "."],
   "56aab9a5adf8bd92": "Could not load machine requests:",
   "56b08973f1be2a25": "Feedback sent to OpenAI",
@@ -4623,6 +4669,7 @@
   "57d8ca854c22553f": ["Labels (", ["count"], ")…"],
   "57dea97fc7fb406f": ["T3 Connect is not turned on for ", ["host"]],
   "57e709214d46e57b": "The thread could not be un-settled.",
+  "57e9fd618c72e663": "Sky",
   "57ef2ee5f9ac77d8": "Older comments could not be read.",
   "580025218a9dbc7d": "open source licenses",
   "581c0a331106a4b4": "Could not check this connection's access to diagnostics and usage.",
@@ -4642,6 +4689,7 @@
     ]
   ],
   "585b5bb4350c6fbc": [["size"], " · Updated ", ["updated"]],
+  "5862b59a59f2ffb3": "Your draft will stay here. If you forget this attempt, sending again starts a separate side chat.",
   "5867d500a13a9f32": [["share"], " of observed input"],
   "5875fe560386f2e8": "image resizing",
   "5876a5055aedbd50": "Link and move",
@@ -4683,6 +4731,7 @@
     ]
   ],
   "593ab30020cdb089": "Setup script failed",
+  "5941295d99a5750d": [["count"], " machines have disk I/O waits"],
   "594e7e2af13a8e52": "Phones show the first four enabled sections; Android tablet rails show all enabled sections. Remaining sections appear at the top of Settings. Hidden sections appear only here. Settings always stays last. Saved on this device.",
   "5957c075ecbc3906": "Preview failed",
   "59601915851e1f9c": [
@@ -4741,6 +4790,7 @@
       }
     ]
   ],
+  "5a9071da109c45cb": "That theme file is not valid JSON.",
   "5aa542d96a0586e4": "Wait a minute. T3 Code retries on its own.",
   "5ab61492f25b40ff": [
     [
@@ -4790,6 +4840,7 @@
   "5b5ed7a7a3fd3c62": "Goal set",
   "5b60a5794e7d70d3": "Save memory",
   "5b60debdda719afc": "Not answering right now.",
+  "5b6419104919e4c6": "Theme files need a name (48 characters or fewer).",
   "5b69862947bbd20a": [
     "This environment is already linked to ",
     ["targetName"],
@@ -4939,10 +4990,12 @@
     ]
   ],
   "5e946a2bd66ec004": "Blockquote",
+  "5eb8c8980296dbfb": "Next",
   "5ec2998fb2e355f4": "Loading models…",
   "5ec39810fe974f5c": ["T3 Connect could not reach ", ["host"], "'s tunnel"],
   "5ed58f4bd714f5b2": "The task could not be saved to the outbox.",
   "5ede12d8455e7071": "Earlier work",
+  "5ef0f0c490befdec": ["Declined · ", ["label"]],
   "5f0a36b3db7db055": "Open files",
   "5f26aef235acd5f7": "light mode",
   "5f452876d6f22e93": "Could not create relay token DPoP proof.",
@@ -5095,6 +5148,7 @@
   "6229a06c98d4204f": "Same height",
   "6242a11a71a13faf": "client storage",
   "624da266e73f125b": "Select a current line, then choose “Move draft to this line” from its menu.",
+  "624eea0e74492d5d": "This file opens in the file viewer.",
   "6262bd719c6b7cbc": "Could not enable agent notifications.",
   "62665fcc9d0035d5": "Could not undo unpin",
   "627487be0e11d5fd": "Environment",
@@ -5148,6 +5202,7 @@
   "6303d25312581389": "Retry diff",
   "6310de4b0aa9e385": ["Started a chat in ", ["project"], "."],
   "63163a401eaea6cc": "Your prompt was kept in the project draft.",
+  "6319cbefc79efd83": "Open VSX returned an unexpectedly large detail response.",
   "631cdfb02e12bd33": "Unarchive project",
   "6321741d2a855181": "This environment does not have a saved connection endpoint.",
   "63288c286cbe98fd": [
@@ -5509,6 +5564,7 @@
   ],
   "69b2b255571329bf": "Could not wake thread",
   "69b4919df47f81df": "Check the connection and try again.",
+  "69b9a667f6add019": ["Reference in ", ["source"]],
   "69cb2e4ce24a942c": "Clone a repository",
   "69d9229628160937": ["It's no longer on your ", ["connect"], " account."],
   "69da2e5010a95425": "Agent work in progress",
@@ -5802,6 +5858,7 @@
     ]
   ],
   "6d49600afc9dede2": "No messages waiting in this queue.",
+  "6d55f7af5d5b5d2c": "Open",
   "6d57d44e56da252c": [
     [
       "count",
@@ -5896,11 +5953,13 @@
     ]
   ],
   "6e5333e2ae0c75fd": "Appearance",
+  "6e7978865df6e703": "Blue",
   "6e7f53f8debf9323": "URL",
   "6e8122bde65de7f1": "Search commands, projects, and threads…",
   "6e83fbbb615c4c51": "Long press to remove from this device",
   "6e8b9059989646de": "Opens the diagram full screen",
   "6e92f493282cda43": ["Couldn't remove ", ["labels"]],
+  "6ea1dcffff0db492": "This message already has a key with that name.",
   "6eb1047712a33b30": [
     [
       "status",
@@ -5970,6 +6029,7 @@
   "6fe3385a8943d5ae": [["host"], " disconnected."],
   "6fe4f3dc8564a2e4": "Loading more issues",
   "701803815df46b6e": "Opens the browser tab full screen",
+  "701a74d85479226f": "Add a secret",
   "701de6101d333379": ["referenced this from ", ["source"]],
   "7024bd53353723a1": ["Draft attachment · ", ["size"]],
   "702686f194689cec": "Don't ask again",
@@ -5988,6 +6048,7 @@
   ],
   "70637b2572ccdabd": "Limited permissions",
   "706a381ab54273c1": "No in-app sign-in advertised. Follow the provider's docs to finish setup.",
+  "707881616f159f66": ["This theme file uses an unsupported version. Expected ", ["version"], "."],
   "7080158a5308bbb1": "Open coordinator",
   "70989c70aca57392": "Unsent",
   "70adb681adb3ebd4": [
@@ -6050,6 +6111,7 @@
       }
     ]
   ],
+  "71a445a24349db4f": "That extension package has unsupported ZIP64 metadata.",
   "71ad2e0105adec60": "Could not display file preview.",
   "71c234bec79ffadf": "Word timing",
   "71c594e13438765f": "bar direction",
@@ -6284,10 +6346,12 @@
   "75ade74292559f5e": "Top",
   "75ae5b22718a4133": "manage environments",
   "75aebd806f505fd2": "Could not download the model",
+  "75c450c2fa57ab13": "That Open VSX theme has no readable checksum.",
   "75c9bfc379dc7215": "Uncached input",
   "75e52cedfdbdcedd": "Failed to parse patch. Showing raw patch.",
   "76039f6be23b0a56": "Quote",
   "7612080b5f5f187c": "Could not open attachment",
+  "761dcc4ab9495a43": "Disk I/O waits",
   "7622fc5f36567f48": "Ask a side question in a new side chat",
   "7635dd64bbbe10ec": "Open automation",
   "76381aba1fa60acd": "Try copying this thread again.",
@@ -6344,6 +6408,7 @@
       }
     ]
   ],
+  "76d55f86413808ad": "Group color background",
   "76db937530aeb1a3": ["Video decoder: ", ["message"]],
   "76dd7a460d949bda": "The server did not return a PDF. Check the connection and try again.",
   "76e9afff0ee7238b": "Updating usage…",
@@ -6538,10 +6603,10 @@
       }
     ]
   ],
+  "7994d267536a0f7b": "Indigo",
   "7998b80e7bd5c098": [["host"], " sent a server configuration update this client could not read."],
   "79a3055f03746fc2": "ChatGPT usage limit reached",
   "79be67c8885af022": "Reconnect",
-  "79c1175191d93fb9": "Work waits for a free CPU most of the time, so agents and builds run slowly.",
   "79c64e09a4ca4087": "No licenses match that search.",
   "79d270b92d8840c2": "Copies the URL to the clipboard",
   "79d29ded1c1edcd8": [
@@ -6594,6 +6659,7 @@
     ]
   ],
   "7a1900b7ac10f58e": ["Open ", ["label"]],
+  "7a223883fd320bba": ["Disk I/O waits on ", ["name"]],
   "7a2c2ccddcf38140": "Next run unavailable",
   "7a33b77a76b6f518": [
     [
@@ -6851,6 +6917,7 @@
   "7f4410b72f4ab572": ["Beta: ", ["feature"]],
   "7f4aa5f6eee7e85e": "Save and enable",
   "7f5cfe1a85fac4f2": "Connect this environment to manage it.",
+  "7f5db54c4b687546": "That extension does not contain color themes.",
   "7f6dda27bd0ba283": [["message"], " Choose another model."],
   "7f700cec3baf64a3": [["via"], " may need an update before it can read linked threads."],
   "7f749da297b2a09d": "Fork this thread",
@@ -6995,6 +7062,7 @@
     ]
   ],
   "81cddad25a0e45f4": "An archive path is too long to preview.",
+  "81db114dcfa23e26": "Agent feedback",
   "81e765a9d8205e0d": "This environment's server does not support reordering these threads. Update the server to arrange them.",
   "81e88eb7eb09297d": [["repository"], " · Offline"],
   "820956969bef9b61": "project",
@@ -7118,6 +7186,7 @@
   "844e7289a3f27db4": "Could not save file",
   "8451b629b604f32b": [["width"], " points wide"],
   "84612fadbee54841": "Linked",
+  "84629ebbe25ce4a5": ["Agent feedback · ", ["label"]],
   "8464aaadfb90bbfd": "Stop background work",
   "846ad05aa40f57bc": [
     [
@@ -7161,6 +7230,7 @@
   "84e3d9146dd3e79f": "This connection still uses the old permissions, so some actions may no longer be available. Pair again using a new link with the permissions you need.",
   "84ec642b2291157b": "Update a project",
   "84efc629c189806a": [["project"], ", needs you"],
+  "84f1da06fe6a969e": "Open VSX returned an unreadable search response.",
   "84f4cf2931251360": "Send feedback to decline this request",
   "84f52e0e6608a31c": ["Next send keeps all ", ["tokens"], " tokens of history"],
   "850ba6fd38377f70": "Could not stop sharing",
@@ -7400,6 +7470,7 @@
       }
     ]
   ],
+  "891e0ec4c7b45484": "VS Code theme",
   "89225c450ff7f5a6": [
     "Some file contents are unavailable. Open the ",
     [
@@ -7414,9 +7485,11 @@
     " on its provider to see the full changes."
   ],
   "892bb98d33e1ccf2": "The thread could not be marked unread.",
+  "8952c7b5414527c2": "Add to message",
   "895ce63c150664bc": "Excerpts are hidden until the guide is rewritten for the current head.",
   "895fa5806e9d7771": ["Audio · ", ["size"]],
   "89607fc089432360": ["Clear cache for ", ["environment"], "?"],
+  "8960d0b3fbb841c4": "That extension package has an invalid ZIP directory.",
   "8961edb3139b2008": "background task",
   "8970e5abf453eb43": "The desktop app on this machine closes and relaunches to update.",
   "89761ede903fb92e": "Not available on this environment",
@@ -7427,6 +7500,7 @@
   "89a13c7190850571": "All repositories",
   "89afd6fd3f7e1da0": [["host"], "'s tunnel refused the connection"],
   "89c5ab924f851b78": "Remove checkout",
+  "89d828d37f0323e9": "That extension contains too many color themes to import safely.",
   "89dca2d0c13ec76a": [
     [
       "count",
@@ -7440,6 +7514,7 @@
   "89e943b7b71b1bef": "This connection does not have access to diagnostics and usage.",
   "8a0d63098b57730b": "Default workspace",
   "8a19f6f0c1001fca": "Speech model download failed. Check your network connection and retry.",
+  "8a1f9bbe21d7c3c8": "Previous",
   "8a23ffa6c47b6760": "More reviewers match than the provider returned. Keep typing to narrow it down.",
   "8a24ec2ea7eeb8de": "Could not connect relay environment:",
   "8a4854e7c82b6069": "Shows the goal objective and usage",
@@ -7456,6 +7531,7 @@
   ],
   "8a79c29136eccfc5": "Questions to consider",
   "8a7a1bd1c71a8b0c": "Approved",
+  "8a864eb35972718e": "Add at least one color role to the theme file.",
   "8a8c007a40e085a1": "Summary required to request changes…",
   "8a8ff278f0e01f14": "Refresh cloud environments",
   "8aa3e3ac3bbc5255": "Update T3 Code to transcribe on an environment.",
@@ -7584,6 +7660,7 @@
   "8c56b3d0091c0616": "current",
   "8c5e9c0debffcc50": "Device stream connection failed. Reconnecting…",
   "8c619cae0c6c6a08": [["preview"], ", signed in"],
+  "8c80d344438840fa": "Yellow",
   "8c90379238e33099": "Available · Checking relay status...",
   "8c94dde3db81a3ee": [
     [
@@ -7679,6 +7756,7 @@
     ]
   ],
   "8d035762fcba998e": "Table limited to the first 100 rows and 30 columns. Source shows the rest.",
+  "8d152cc8a5489b5d": "Value",
   "8d197b81c6f5e184": ["Connecting to ", ["provider"]],
   "8d24ceefd60e376d": [["url"], " failed: ", ["detail"]],
   "8d28dd7db37deb81": "Could not create a guest link.",
@@ -7760,6 +7838,7 @@
   ],
   "8ddb4a77c3d05bb4": "Checkpoint captured",
   "8deda35b623b297e": "Read only. These subagents cannot take messages.",
+  "8e13d7c081a05ceb": "Edit group",
   "8e1b052f6dc6a560": [
     "Review requests aren't available for this ",
     [
@@ -7774,6 +7853,7 @@
     "."
   ],
   "8e204ff0a93b163a": "Kept out of chat, in a private file this agent's commands can read for 24 hours",
+  "8e371011c030c973": ["+", ["percent"], "% in ", ["duration"]],
   "8e4409d2062d8f3d": "Could not get a pairing code there",
   "8e44c311b0060c14": "Failed",
   "8e52844c1ee827e5": [["host"], " connection failed unexpectedly."],
@@ -7784,6 +7864,7 @@
     " with the other clients."
   ],
   "8e922e5211799412": ["Actions for ", ["title"]],
+  "8eb77e1d870796b9": "Lime",
   "8ec1488d8a12fa68": [
     "Couldn't search messages for \"",
     ["query"],
@@ -7992,6 +8073,7 @@
   "9058ed450ed87a7a": "hardware keyboard",
   "9079cb6102d596dd": "That browser profile no longer exists.",
   "908211dc25baaa25": "Retry. If it keeps failing, copy the diagnostics.",
+  "908656813038aaad": "Remove icon",
   "909243eceb30cb0f": "Could not settle thread",
   "90a904efa41ed1d8": "Open microphone settings",
   "90ad2e9842897efe": "Threads",
@@ -8034,6 +8116,7 @@
     ]
   ],
   "91c3bfc16eff1f65": "File search",
+  "91c6c1ad2a9d6a9c": "That Open VSX theme could not be downloaded.",
   "91ca3ba7b2f9d6b6": "No additional linked cloud environments.",
   "91d4bb5c268624f3": "Refresh",
   "91d9b01ea9009bb3": "Close label filter",
@@ -8292,6 +8375,7 @@
       }
     ]
   ],
+  "95745db4630ee73f": [["description"], " has unreadable size metadata."],
   "95893f3af79e8bf9": [["provider"], " model unavailable"],
   "958ec4f90d68fdc9": "Source control action failed.",
   "95937b8d260b6a03": [["timeLeft"], "% of the window left"],
@@ -8312,6 +8396,7 @@
   "95be9183d2878d55": "Stop preview",
   "95d4efeeb910db27": "Could not start T3 Chat linking.",
   "95e2dbc011342486": ["Decrease ", ["label"]],
+  "95f6e6eb39eb739a": "Delivery is unconfirmed. The original message may still arrive.",
   "95f83c7a8fca3def": "Merge back to source",
   "96049c45cbd5f0e5": "Could not load earlier turns. Try again.",
   "960c41b8acd78b7a": "resets now",
@@ -8424,6 +8509,7 @@
     ["request"],
     ". The filled-in prompt is all the agent sees."
   ],
+  "97bc0c1adce990b6": "Open VSX theme details are unavailable right now.",
   "97be0bc26acbaf9b": "Could not move thread",
   "97c5edf5963a188d": "List MCP servers",
   "97d101d919c70e1e": "Searching messages…",
@@ -8490,6 +8576,7 @@
   "9842880493c5d4b3": "Waiting",
   "98445e1881643eb7": "Load earlier activity",
   "98523561eba124b7": "Manage queued messages",
+  "9853fc48123a72bc": ["Failed · ", ["label"]],
   "9857884318f5d36c": ["Runs ", ["run"]],
   "985e9f1dac7c604e": "Search projects",
   "9865ef96a2e58157": [
@@ -8568,6 +8655,7 @@
   "991b6ef93df44316": "Session history",
   "99203222db28dd1c": "This copy is read-only.",
   "9928b8d47dd6995d": "Staged, unstaged, and untracked files",
+  "9934be8a15d616f3": [["amount"], " (partial)"],
   "993aae06fd910ae5": "Choose a project for the image you shared",
   "993cd6be4bbfd191": [["server"], " app"],
   "99509346327b9ec1": "Back",
@@ -8599,6 +8687,7 @@
     " needs a path under body, headers or query, and at least one value."
   ],
   "99764ff16fb386f2": ["This device does not have permission to access ", ["host"]],
+  "99787fcc8906b220": "Emoji",
   "99910f405516c793": [
     [
       "status",
@@ -8763,6 +8852,17 @@
   "9bbecec926c3b695": "Retry",
   "9bc76e2b0ed0d8cf": "Site template",
   "9bc8966d1eed635d": "pull request",
+  "9bd3a944bac22f40": "Fuchsia",
+  "9be4e622660e62f6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " run under way"],
+        "other": [["count"], " runs under way"]
+      }
+    ]
+  ],
   "9bf7e48e6694d2cf": ["Make sure ", ["host"], " is awake and online."],
   "9bf9b364249a5911": [
     "Segment ",
@@ -8784,6 +8884,7 @@
     ]
   ],
   "9c14882e16c9eef8": "Write in Markdown…",
+  "9c16b6c4dda2ddbd": "That extension package has no ZIP directory.",
   "9c1ae7fa9c9b2d0d": "Earlier steps are not shown.",
   "9c1bd163f5d267d7": "Request",
   "9c239cd8bbce4799": "Account name",
@@ -8898,6 +8999,7 @@
   "9d66c6d090b00f0d": "Camera access was denied for this app. Open Settings to enable it.",
   "9d82ebf35bfb4043": "Nothing has happened here yet.",
   "9d8419ae066f8832": "Reorder",
+  "9d8ceefbe758be27": [["description"], " is too large."],
   "9d90749256c2e447": ["Open browser, ", ["title"]],
   "9d908d3bc33e3492": [
     "Relay refused the link: this account already has its maximum of ",
@@ -9007,6 +9109,7 @@
   "9f0a7987478b5887": "Schedule",
   "9f18808ae1cd9c06": "A compatible viewer must be installed. Check your connection and try again.",
   "9f1dabe030d1d7d5": ["From ", ["branchName"]],
+  "9f218771174cc38d": "Monogram",
   "9f2be60c5c4088af": "command",
   "9f2c6d51d49ab51c": "Could not set the side chat's permission mode.",
   "9f42e4d4e7c6d292": "Checked linked pull requests",
@@ -9045,6 +9148,7 @@
   "9ff8fea51677383d": "Checks completed",
   "a0027242afc82925": "Agents send no feedback to the T3 team.",
   "a00650204a67f954": "Only an address T3 Connect found can be paired directly.",
+  "a00d971844a867cc": "Amber",
   "a02c7f95c854e2ce": "This tracker cannot be read.",
   "a033a865a7861bfe": ["Authenticated as ", ["account"], " · ", ["detail"]],
   "a0617ef433010e57": "PR",
@@ -9251,6 +9355,7 @@
   ],
   "a2d531704cf91055": ["Type the question after ", ["command"], ", then send it."],
   "a2e7c3bdcb180f43": ["No settings match “", ["query"], "”."],
+  "a2ef71d438eccb33": "Some tasks are waiting for a free CPU.",
   "a2f4d7c36423bbe5": "No transcription model matches.",
   "a300aff809415eee": "Sign out of T3 Connect and sign in again.",
   "a30f05c0c2a88f23": ["Failed to connect to ", ["environmentLabel"]],
@@ -9441,7 +9546,6 @@
   "a65290b28738cfdc": "Could not update group",
   "a66e08aae1c0df14": "Show viewed files",
   "a68b246164e32833": "Name, e.g. Work",
-  "a6932d527b6e3772": "Work waits on disk reads and writes most of the time, so agents run slowly.",
   "a69a73702723349c": "Could not unregister relay mobile device.",
   "a6a0b3a2fd82fcfe": "Full swipe",
   "a6acbdd310cb0a6e": "Link a machine to this environment",
@@ -9460,6 +9564,7 @@
   "a70213a92747bc79": [["count"], " working"],
   "a7035bda0397843c": "Could not cancel the move",
   "a707480bc6b4d1ff": "Could not import DPoP private key.",
+  "a70a730797ff0829": "That Open VSX extension has no readable manifest.",
   "a71dbfe78544267d": ["Delete ", ["title"]],
   "a71ffae963a09dca": "Select a setting",
   "a73d2c3ed489108b": ["Environment ", ["environmentId"], " is blocked."],
@@ -9490,6 +9595,7 @@
   "a7a9ea62d26dafec": ["Request review from ", ["login"], " team"],
   "a7ae4d73f8f95762": ["Relay could not reach the environment endpoint (", ["reason"], ")."],
   "a7b5526677a20ae6": "Run in",
+  "a7bcc4ed3e4e3383": "That VS Code theme has no \"editor.background\" color, so there is nothing to build a palette from.",
   "a7bebb258ce00a08": [["count"], " machines are almost out of disk space"],
   "a7bf7ffd893e5bb7": "Type in the preview browser",
   "a7c420e54506ca34": "Issue trackers",
@@ -9619,7 +9725,9 @@
   "a9e030bdffdd83ec": "A new device",
   "a9f9bb45dcc92624": "Save plan to workspace",
   "a9fc75232c0c5868": [["ms"], "ms"],
+  "a9fea5530c531a91": "Theme includes contain a cycle.",
   "aa068f21963581f9": ["Could not delete the local connection catalog: ", ["cause"]],
+  "aa0df4eab06f5182": "Letters",
   "aa1e4aeb8bc13a5c": ["Add to favorites: ", ["provider"], ", ", ["model"]],
   "aa39617918698ec0": [
     [
@@ -9676,6 +9784,7 @@
       }
     ]
   ],
+  "ab679a5ba95bf9b2": ["Failed to create ", ["label"]],
   "ab6c5c4ec7614435": "Push is currently unavailable.",
   "ab6c733017464571": "Opens the sign-in. Long press to copy.",
   "ab72d114d0d156a9": "Save",
@@ -9744,6 +9853,11 @@
   "ad14937d0c6903d6": "Edit",
   "ad23f0f364e5ddc1": ["Failed to connect. Reconnecting... Reason: ", ["error"]],
   "ad271893f311ae30": "This archive contains more than 2,048 entries.",
+  "ad2f325760285323": [
+    "The color for \"",
+    ["role"],
+    "\" must be a literal CSS color such as oklch(0.62 0.2 280)."
+  ],
   "ad363313c369fced": "Bluetooth",
   "ad38faa02e661207": "Turn stopped; the agent is still shutting down",
   "ad3fe30b154b130f": "Threads",
@@ -9999,6 +10113,7 @@
   "b18de8ccd6aeb49f": ["reviewing ", ["sha"]],
   "b194c0c461e28712": ["Feedback sent to OpenAI.\n\nThread ID: `", ["feedbackId"], "`"],
   "b1aa1415f4b1aef4": "Read pending questions",
+  "b1af34ecfb358375": [["description"], " is not valid JSON."],
   "b1b6544a2908aef6": "Issues",
   "b1b8ae88be7ecccd": [
     "Merge #",
@@ -10111,7 +10226,6 @@
       }
     ]
   ],
-  "b3b574a4fc90cc14": [["items"], ", and ", ["last"]],
   "b3ba5706e76376b1": "Move draft to this line",
   "b3e9819921187846": "Could not open the camera.",
   "b3fa1369256921f6": "Terminal unavailable",
@@ -10154,6 +10268,7 @@
     ["stage"],
     "."
   ],
+  "b4761d662bed1fc9": "Cannot fork from the last response.",
   "b47f9ea4d37a84da": [
     [
       "count",
@@ -10255,7 +10370,6 @@
       }
     ]
   ],
-  "b587ba15d20394a8": [["count"], " runs under way"],
   "b5943dd2cffc2eaa": "This evening",
   "b5b36c15ab6a86c1": "Failed to save the queued message.",
   "b5bb030441c94d6d": "Search reviewers",
@@ -10332,6 +10446,7 @@
   "b787aa9ced655c64": "Laptop",
   "b78b10cdc142d34b": "Double tap to show the message.",
   "b78bd271936438f2": "Create & checkout",
+  "b7a6a8d6c37949f6": ["Move ", ["name"], " to another machine"],
   "b7a969be583e9bde": "This connection cannot manage provider accounts.",
   "b7a9f45c51f95881": ["Sign in to your T3 account to set up ", ["product"], "."],
   "b7b0662e634f2b0f": "Fold working and monitoring threads into a Working section. They return to the top of the list when they need you. While this is on, active threads are ordered by time and cannot be moved.",
@@ -10434,6 +10549,7 @@
   "ba513bd51a61d626": "Authenticated",
   "ba5546045af86fc2": "Font size",
   "ba7bbbdfc8f0f5ed": "Closed",
+  "ba7d611583efec3f": ["Theme CSS must be text of ", ["max"], " characters or fewer."],
   "ba8451a3828bc177": "Draft attachment",
   "ba8ca8505f83237b": [
     "Notification access was granted, but this device could not be registered with ",
@@ -10479,10 +10595,12 @@
   "bb65b41e1b95fb8b": "Direct",
   "bb69bfede12c1c8b": "Delete",
   "bb794d9162d42d48": "Iris",
+  "bb79a7ca8beeecaf": "Add Secret",
   "bb85590a7cccb3ff": "Not a git repository",
   "bb92b468263bf828": "Could not load the environment authorization key.",
   "bb9c3e90a29d5145": "This device caches each environment's thread list, opened threads and server config in the app cache directory so threads paint before they load. Clearing it keeps your environments, sign-ins and settings; the cache refills as you use the app. Android may also clear it when storage runs low.",
   "bba28cfada090552": "A step failed.",
+  "bbb056dfb2f5537f": "Artifacts",
   "bbb06b41a032f146": "Running subagents",
   "bbb46141e6b2842e": "ID or link",
   "bbb646ab4aec078f": "Select text",
@@ -10600,6 +10718,11 @@
       }
     ]
   ],
+  "be73d131bed13c80": [
+    ["names"],
+    " looks like an API key. Save it to a private file and the chat shows only its name. The agent's commands can read it for 24 hours."
+  ],
+  "be81ceabbb653b72": ["Editing ", ["label"]],
   "be83fe1c42b81898": "Or enter the address and code",
   "be844013061314d2": [
     [
@@ -10635,6 +10758,7 @@
       }
     ]
   ],
+  "be8d454af1a073e6": "The key was taken out of your draft. Paste it again to retry.",
   "be92b27f88d00bca": "response streaming",
   "be9c037310085460": [
     "This device's sign-in to ",
@@ -10824,6 +10948,7 @@
   "c2df5bdda884d8bc": "Hand off thread to a git worktree",
   "c2e01983b55f8e79": "provider accounts",
   "c2e2e420465925fb": "Everyone",
+  "c2e3c3c3b63ea680": "Open VSX took too long to respond.",
   "c2e9b932ea44799a": "Exit picture in picture",
   "c305b8ae86a6c84e": [
     "Segment ",
@@ -11036,6 +11161,7 @@
   "c692c133fd042255": "Disconnect",
   "c697fb7652f28276": "No matching issues or change requests",
   "c6a62a801b7b9054": "Push to default branch?",
+  "c6b2ce032370ce8d": "That extension has no compatible color themes.",
   "c6b68b5251170cac": "While the agent is running",
   "c6b699978e3dfc11": "Couldn't load the legal documents",
   "c6ccd6adb1eecab8": "Saved. Enter a new token to replace it",
@@ -11240,6 +11366,7 @@
   "cade4b3919fbf44c": "Run JavaScript",
   "cae1855877242c2a": "Replacing…",
   "cae1a7e34f4bb4f7": "Hidden from project pickers. Threads and files are kept.",
+  "cae547f9f04e2b93": "Theme variants may only be named \"light\" or \"dark\".",
   "cae675e4fe1f0bae": ["resets in ", ["duration"]],
   "caf3f25b645c4205": "Goal complete",
   "caf735e5a127b2cf": "Remove key from environment",
@@ -11303,6 +11430,7 @@
   "cc1e7cb932c643db": "Loading the run's steps…",
   "cc219dda86f357ab": "Resume interrupted threads after an update or restart.",
   "cc274ca68179cb42": "Agent browser access",
+  "cc40fa7b1a0a2f5b": "Save this key privately?",
   "cc499174112e9433": "Failing",
   "cc49f30722bb861a": "Voice transcription does not support any of your languages.",
   "cc4f9fbfd2386384": [
@@ -11386,6 +11514,7 @@
   "cdc0f1dd80a50702": "Unresolved",
   "cddc988a3dec56bf": "Uses the latest commit of the base branch’s tracked remote branch, even if its name differs. Otherwise uses the same-named branch on origin. Uses your local branch if that remote branch is missing.",
   "ce1b5bbd4fb7b003": "Reviews",
+  "ce1beeedeb1b46a6": "Theme path escapes the extension package.",
   "ce2136b36f87b655": "Connect this environment to change its settings.",
   "ce252445ae0cc578": "Usage up to date",
   "ce2c6aa6b8e857c1": [
@@ -11576,6 +11705,7 @@
   "d0711f8d3fc5ae83": ["Every ", ["duration"]],
   "d07aa654ac2eba29": ["Couldn't request a review from ", ["logins"]],
   "d07e2b7e8fb4477a": "The file could not be loaded. Reconnect and try again.",
+  "d081e3732b61a373": "Add a key or password, kept out of chat",
   "d0851f9b44862d3e": "Could not delete widget",
   "d08ab04f7b784240": "Cached environments",
   "d08ccb18ce9f350f": "The environment HTTP connection is not ready.",
@@ -11780,6 +11910,7 @@
   "d4111b58decfa721": "Reset time unavailable",
   "d42409c87096a45e": [["provider"], ". ", ["detail"], "."],
   "d42a2b9261acefcf": "View instructions",
+  "d433b9cbdfdd059a": "That extension package has an unsafe compression ratio.",
   "d434264a12bbb47c": "Other Models",
   "d43bc620c41b02e2": ["Local model · ", ["size"]],
   "d4471bc42477dbff": "Searched the web",
@@ -11865,6 +11996,7 @@
     ["command"],
     "."
   ],
+  "d5dfb268e502f3b3": "Theme colors must be objects.",
   "d5e292bd317ce0f5": ["T3 Code on ", ["host"], " sent an unexpected answer"],
   "d5fc26bc0e251a53": "Nothing running in the background.",
   "d5fee41d56b41893": "File excerpt",
@@ -11885,6 +12017,7 @@
       "t": "s"
     }
   },
+  "d6064ab3de2ceb9b": "Forget this send attempt?",
   "d614e1263207ab30": [
     [
       "count",
@@ -11939,6 +12072,7 @@
   "d6fd7f7303567e14": "project grouping",
   "d7035804eab40896": "No activity matches these filters.",
   "d709f5b9ca38b7d9": "Sending…",
+  "d714ff16813afa89": "That Open VSX theme has an invalid checksum.",
   "d718fdf33b5ef28a": "Your next message starts a fresh session. The agent won't see earlier messages in this thread.",
   "d71d9f0421ae5254": [
     "The ",
@@ -11991,6 +12125,7 @@
   "d7b9e42894b5f221": "Preparing image preview...",
   "d7bbfa130e6339e5": "Cancel import",
   "d7bdf02787f3c1b2": ["Your organization policy does not allow the ", ["label"], " provider."],
+  "d7c1bbca6cd628f4": "Theme path is not a safe relative package path.",
   "d7cc941298fa5884": "Files unavailable",
   "d7d246c541306dd2": "Try a different search.",
   "d7d9a6b08c864eaf": "Choose branch",
@@ -12248,6 +12383,7 @@
   "db6e935f737ae3c0": "Messages, labels, and headings scale with this size.",
   "db714e2e3e4ef7a4": ["Could not load ", ["product"], " environments"],
   "db75c621532c2eac": "State",
+  "db8f903a7fe7f4bc": "That extension package does not match its advertised license.",
   "dba9c00ab2c89e1a": "Unknown author",
   "dbad2ceec7c05bac": [
     [
@@ -12306,6 +12442,7 @@
   ],
   "dc1b132c2317f2eb": "Couldn't load this diff. Tap to try again.",
   "dc360738243c759c": "Update a pull request",
+  "dc615616e350315f": "Green",
   "dc6af53d84b061d9": [
     [
       "count",
@@ -12346,8 +12483,10 @@
     "'s policy does not allow project worktree layout commands."
   ],
   "dd55ffa14363ed2b": [["organization"], "'s policy does not allow importing browser cookies."],
+  "dd60a46ac888eaea": ["\"", ["role"], "\" is not a supported theme color role."],
   "dd60f32ec278b01d": "Agent tools",
   "dd633616606eb095": "Search labels",
+  "dd7a0e610bf902ea": ["Stopped · ", ["label"]],
   "dd905a924a0fe461": "Describe your changes…",
   "dd955cc248d3f3c2": [
     ["organization"],
@@ -12770,6 +12909,7 @@
   "e2b5f170e6809236": [["guestName"], " is a guest"],
   "e2b627ac127b8f23": ["The server returned status ", ["status"], "."],
   "e2c145d54ad3df58": "Remove agent credits when merging",
+  "e2d0451ba6d5d4b9": ["The theme's \"", ["name"], "\" must be a literal CSS color."],
   "e2dd1df33d37f171": "ChatGPT usage limit reached",
   "e2e81c75d9270baa": "project memory",
   "e2e8254c030c566c": "Hidden from agent",
@@ -12798,6 +12938,7 @@
       }
     ]
   ],
+  "e33b2780c2056117": ["Edited ", ["label"]],
   "e350a6fa48c9b2f8": "Drag an item here.",
   "e35363e1e444e3b5": [
     "No token saved; the server uses ",
@@ -12820,7 +12961,6 @@
       }
     ]
   ],
-  "e383e5fef833243b": "Rename group",
   "e38451cf750023a4": [
     "Even pace: ",
     {
@@ -12936,6 +13076,7 @@
   "e65bbe9fcd576a10": "OK",
   "e67d305ddecc3b56": ["Use ", ["name"], " template"],
   "e680f3baa388d993": "Search issues",
+  "e6923dd37872e51a": "Gray",
   "e69cef7d18483f7d": "Custom font size",
   "e6a12b29a5c2e085": "Search packages",
   "e6a5bc95a3a456dc": "Project not found",
@@ -13227,6 +13368,7 @@
     ]
   ],
   "eb14f029220a1981": "Dismiss error",
+  "eb1790e015a8b351": ["+", ["percent"], "% Resets momentarily"],
   "eb1ec0903b8ed338": "This machine has no linked machines.",
   "eb2c6bd744940fda": "Generated DPoP public key is invalid.",
   "eb3d2650a8b6632a": "Web search",
@@ -13256,6 +13398,7 @@
   "eb98e651a49c646d": "bundled native library",
   "eb9a5eca00ab1289": "Set up an MCP server",
   "ebabfd5ade14ab44": "Review comment",
+  "ebae9b409a1fa046": "Open VSX returned an unexpectedly large manifest.",
   "ebaeeffa8f5c215f": "Use this model",
   "ebb18a7a7d62c401": "Approved",
   "ebb735b9586017cf": "Get a tour of the change, with code excerpts and notes on what needs a closer look.",
@@ -13278,6 +13421,7 @@
   ],
   "ec5e89ce54bc1048": "Create link",
   "ec64197f38b8217c": "Done",
+  "ec69f8d97868d1c4": "Open VSX theme details are unavailable.",
   "ec72bcb7a2beb08b": "Full access skips approvals, but the agent still stops for a few safety checks of its own that no setting can skip, such as a delete whose path it can't verify. T3 Code can't turn these off, so check the request and approve it if it's what you expect.",
   "ec7b0cdfbad3781b": "Recent searches",
   "ec7c2ee84df7b03b": "Branch changed · Tap to choose a new line",
@@ -13716,6 +13860,7 @@
   ],
   "f4863adc6ba72b82": "Setup script",
   "f48e45a740513248": ["Audio is sent through ", ["environment"], " using its API key."],
+  "f49d6ba6c406a5f7": "Red",
   "f4abbd30baa9742f": "OpenRouter didn’t accept this code. Sign in again.",
   "f4ae9e9654a0e0dc": "Text size",
   "f4b11cba3f95acdb": "Home Screen widget",
@@ -13751,9 +13896,11 @@
   "f547f83be0bbe900": "Created without a first commit",
   "f5655e9e3559a718": "Working",
   "f574e91662aef3a8": "Reject",
+  "f583165987358d39": "Waiting to retry.",
   "f585190f86076b05": "Switching branch",
   "f58539dda26ef3a3": "Thread moved",
   "f59949f88261d67a": "Collapses the workflow",
+  "f5a4f5ff72463432": "Use letters, digits and underscores, starting with a letter or underscore.",
   "f5ab5f07f6647836": ["Connection profile ", ["connectionId"], " is unavailable."],
   "f5abe37d221769d7": "New group…",
   "f5d52ecc6e4e824d": ["Sign in to ", ["product"], " to see agents"],
@@ -13771,6 +13918,7 @@
   "f65f3bee24798a3c": "Not responding to Stop",
   "f66e29b8b0fff02b": "Commit, push, manage branches and repositories, and change pull requests.",
   "f6709876b351298a": "Close file search",
+  "f673f3346658d88e": "Violet",
   "f67e08a6379e5113": "You've reached your workspace's limit for using your ChatGPT plan in other apps. Copy a request to ask your workspace admin for increased usage limits.",
   "f6847180c0cc3391": ["Remove checkout ", ["path"]],
   "f684dce99bd1181e": [
@@ -13783,6 +13931,8 @@
   ],
   "f685b6f885e3b148": "Back to chat",
   "f68c98020a1dcb99": "More people exist than are listed here.",
+  "f68ff0d3f701cb10": "Save privately",
+  "f6984f01415c7949": "Open VSX returned unreadable theme details.",
   "f6a09d428343a9b9": ["View ", ["shortLabel"]],
   "f6aa056be674d440": [
     [
@@ -14020,6 +14170,7 @@
   "fa44b4c161a9e427": ["Thought (×", ["count"], ")"],
   "fa4ade06b40257a4": "All activity",
   "fa4dbbe16a2692d1": "Prepare an attachment upload",
+  "fa5e7cd6b78fa81f": "That extension package does not match the selected Open VSX theme.",
   "fa68c8daf15dc314": [["schedule"], " · Paused"],
   "fa6d4078ba835d1f": "Issues",
   "fa7ad42d8043440e": "Return home",
@@ -14040,6 +14191,7 @@
     ]
   ],
   "fab1b6c87b210073": "Dismiss without answering",
+  "fab434b13ad60559": ["Stopped · ", ["path"]],
   "fabf341453338782": "Keyboard",
   "fac006738a9bb6b1": "Share link",
   "fac83bd7643624dd": ["Stop ", ["label"], "?"],
@@ -14116,6 +14268,10 @@
   "fc064ca26ee7531b": "Add an optional comment…",
   "fc080539514cc277": "Search commands, projects, and threads",
   "fc09b2c29743bc12": "Clear line selection",
+  "fc14e544fd463669": [
+    ["names"],
+    " look like API keys. Save them to private files and the chat shows only their names. The agent's commands can read them for 24 hours."
+  ],
   "fc1c573f44c6329b": "The thread could not be started.",
   "fc230b458d2e6847": ["No ", ["channel"], " release was found."],
   "fc262e20cab5e51e": [
@@ -14144,6 +14300,7 @@
   "fc6d5dcb13f10325": "This device isn't allowed to change source control on this environment.",
   "fc81bc22e1922b68": [["mode"], " appearance"],
   "fc859072a76ba3d6": "Search people",
+  "fca3d4d32e9d71cf": "Theme files need an appearance of \"light\" or \"dark\".",
   "fcaa80e9ecc2d988": "unknown author",
   "fcac476519a8afec": "agent feedback",
   "fcac5dbd74aa519c": "On-device speech quota reached. Let the device rest or charge it, then retry.",
@@ -14292,6 +14449,7 @@
   "febd60fc49e52e52": [["host"], " tunnel"],
   "fec209115d4b4c5c": "Oldest first",
   "fecb660d5f347ef9": "Save ZIP",
+  "fecee82bdd64ccc9": "That extension references too many theme files.",
   "fef3136e5ce500e1": ["This connection cannot change projects in ", ["environment"], "."],
   "fef84ac0cc0dd871": "Diff too large to display here.",
   "fef8fba3d31d6e90": ["Retry uploading ", ["name"]],
@@ -14346,6 +14504,7 @@
     ]
   ],
   "ff8f9123d05a95f9": "Still reading the project's branches.",
+  "ff98175d9ea0ed3b": ["Failed to edit ", ["label"]],
   "ff9b619c19ecf1ff": "Viewport",
   "ffb70d35dc17a8fa": "Choose repositories",
   "ffc390b5a7237de4": "Only a session that manages access here can answer this.",

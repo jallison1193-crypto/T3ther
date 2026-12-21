@@ -93,10 +93,15 @@ it.effect("accepts only a one-time app answer for the exact desktop call", () =>
       true,
     );
 
+    const mismatched = yield* ask();
+    yield* sessions.answerApprovalRequests(threadId, mismatched.message, true);
+    const mismatchedReply = { action: "accept", state: mismatched.state } as const;
+    expect((yield* call(11, mismatchedReply)).refusal?.isError).toBe(true);
+    expect((yield* call(10, mismatchedReply)).refusal?.isError).toBe(true);
+
     const approved = yield* ask();
     yield* sessions.answerApprovalRequests(threadId, approved.message, true);
     const reply = { action: "accept", state: approved.state } as const;
-    expect((yield* call(11, reply)).refusal?.isError).toBe(true);
     expect((yield* call(10, reply)).refusal).toBeUndefined();
     expect((yield* call(10, reply)).refusal?.isError).toBe(true);
 

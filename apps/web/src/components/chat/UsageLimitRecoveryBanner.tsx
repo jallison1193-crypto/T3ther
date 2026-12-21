@@ -32,6 +32,7 @@ type RecoveryProps = {
   accountEmail?: string | undefined;
   errorCode: string | null;
   resetAt: string | null;
+  isRetry: boolean;
   stoppedAt: string;
   settled: boolean;
   requestPending: boolean;
@@ -128,6 +129,12 @@ export function usageLimitRecoveryBannerItem(
     resumes && !displayPassed && displayAt
       ? formatUpcomingTimestamp(displayAt, timestampFormat, now, undefined, resolve)
       : null;
+  const resetDescription =
+    props.isRetry && displayPassed
+      ? resolve(msg("Waiting to retry"))
+      : resumeTime === null
+        ? undefined
+        : resolve(msg`Resumes ${{ time: resumeTime }}`);
   // OpenAI's partner guidelines specify this ChatGPT notice and its actions.
   return {
     id: `usage-limit-recovery:${runId}`,
@@ -141,9 +148,7 @@ export function usageLimitRecoveryBannerItem(
       ? resolve(
           msg("You've reached your workspace's limit for using your ChatGPT plan in other apps."),
         )
-      : resumeTime === null
-        ? undefined
-        : resolve(msg`Resumes ${{ time: resumeTime }}`),
+      : resetDescription,
     children: (
       <ComposerBanner.Row>
         <ComposerBanner.Content className="flex-wrap gap-x-2 pb-1 text-xs text-muted-foreground">
@@ -155,6 +160,9 @@ export function usageLimitRecoveryBannerItem(
     ),
     actions: (
       <>
+        {workspaceLimit && props.isRetry && resumes ? (
+          <span className="text-muted-foreground">{resetDescription}</span>
+        ) : null}
         <Button size="xs" variant="ghost" disabled={props.retryDisabled} onClick={props.onRetry}>
           <T>Retry</T>
         </Button>
@@ -182,7 +190,8 @@ export function usageLimitRecoveryBannerItem(
 function RecoveryActions({ runId, resetAt, recovery, snoozedUntil, onChange }: RecoveryProps) {
   const m = useMessages();
   const gt = useGT();
-  const [pending, setPending] = useState(false);
+  const [pendingAction, setPendingAction] = useState<"resume" | "snooze" | null>(null);
+  const pending = pendingAction !== null;
 
   const scheduled =
     recovery?.runId === runId && recovery.resetAt === resetAt && recovery.autoResume;
@@ -203,7 +212,7 @@ function RecoveryActions({ runId, resetAt, recovery, snoozedUntil, onChange }: R
       deadlineStore(Date.parse(resetAt)).refresh();
       return;
     }
-    setPending(true);
+    setPendingAction(action);
     try {
       await onChange({
         runId,
@@ -220,13 +229,13 @@ function RecoveryActions({ runId, resetAt, recovery, snoozedUntil, onChange }: R
         description: thrownErrorMessage(cause, m) ?? m(msg("An error occurred.")),
       });
     }
-    setPending(false);
+    setPendingAction(null);
   }
   // Inline errors would widen the actions column and crush the title.
   return (
     <span className="flex flex-wrap items-center gap-x-3 gap-y-1 px-1">
       <InlineButton touchTarget="padded" disabled={pending} onClick={() => void toggle("resume")}>
-        {pending
+        {pendingAction === "resume"
           ? gt`Saving...`
           : scheduled
             ? gt`Cancel auto-resume`
@@ -239,7 +248,11 @@ function RecoveryActions({ runId, resetAt, recovery, snoozedUntil, onChange }: R
         disabled={pending || (!snoozed && resetPassed)}
         onClick={() => void toggle("snooze")}
       >
-        {pending ? gt`Saving...` : snoozed ? gt`Wake now` : gt`Snooze until reset`}
+        {pendingAction === "snooze"
+          ? gt`Saving...`
+          : snoozed
+            ? gt`Wake now`
+            : gt`Snooze until reset`}
       </InlineButton>
     </span>
   );

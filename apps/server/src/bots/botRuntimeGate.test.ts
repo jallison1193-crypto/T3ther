@@ -36,6 +36,7 @@ import { BUILT_IN_DRIVERS } from "../provider/builtInDrivers.ts";
 import * as ProviderInstanceRegistry from "../provider/ProviderInstanceRegistry.ts";
 import { antigravityPermissionDisposition } from "../provider/acp/AntigravityAcpSupport.ts";
 import * as ServerSettings from "../serverSettings.ts";
+import * as AgentSourceControlEnvironment from "../sourceControl/AgentSourceControlEnvironment.ts";
 import * as WorkspaceFolders from "../workspace/WorkspaceFolders.ts";
 
 const decodeClaudeSettings = Schema.decodeSync(ClaudeSettings);
@@ -155,6 +156,7 @@ const makeHarness = Effect.fn("BotRuntimeGateTest.makeHarness")(function* (
 
   const deps = Layer.mergeAll(
     settingsLayer,
+    AgentSourceControlEnvironment.layerNone,
     Layer.mock(ProjectStore.ProjectStoreV2)({
       get: (projectId) =>
         Effect.succeedSome({

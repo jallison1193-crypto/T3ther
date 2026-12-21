@@ -1,4 +1,4 @@
-// oxlint-disable effecttsgo/node-builtin-import -- Private Unix sockets exercise the real compositor transport.
+// oxlint-disable effecttsgo/node-builtin-import -- Private IPC endpoints exercise the compositor transport.
 import * as NodeFSP from "node:fs/promises";
 import * as NodeNet from "node:net";
 import * as NodeOS from "node:os";
@@ -42,7 +42,10 @@ const send = (socket: NodeNet.Socket, value: unknown) => socket.write(`${JSON.st
 
 beforeEach(async () => {
   directory = await NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "t3-niri-test-"));
-  socketPath = NodePath.join(directory, "ipc");
+  socketPath =
+    NodePath.sep === "\\"
+      ? NodePath.join("\\\\.\\pipe", NodePath.basename(directory))
+      : NodePath.join(directory, "ipc");
   sockets = new Set();
   events = [];
   calls = [];

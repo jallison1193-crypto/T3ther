@@ -35,8 +35,11 @@ describe("KeybindingsSettings.logic plugin keybindings", () => {
     const rows = buildKeybindingRows(bindings, "Linux", "enter", undefined, PLUGINS);
     const groups = groupKeybindingRows(rows);
 
-    expect(groups.map((group) => group.id)).toEqual(["scripts", "plugins"]);
-    expect(groups[1]?.rows.map((row) => ({ command: row.command, source: row.source }))).toEqual([
+    const scriptsIndex = groups.findIndex((group) => group.id === "scripts");
+    expect(scriptsIndex).toBeGreaterThanOrEqual(0);
+    const plugins = groups[scriptsIndex + 1];
+    expect(plugins?.id).toBe("plugins");
+    expect(plugins?.rows.map((row) => ({ command: row.command, source: row.source }))).toEqual([
       { command: "plugin.daily-tools.command.standup", source: "Custom" },
       { command: "plugin.daily-tools.panel.focus-timer", source: "Custom" },
     ]);

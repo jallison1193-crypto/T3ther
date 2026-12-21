@@ -32,7 +32,6 @@ starts, finishes and follows up a task without reading the parent's history
 clears a profile by closing its open context before deleting its storage
 keeps human profiles persistent without sharing their storage with agents
 waits for the context to close when the same profile is cleared concurrently
-denies mutations through workspace symlinks that escape the writable roots
 rescans a directory when OpenCode adds a skill after its scan
 rescans for a skill added after the server's event stream drops
 fails command discovery instead of returning an empty successful workspace catalog
@@ -49,15 +48,11 @@ DesktopCliCommand > finds and removes a link left by a previous T3 home
 DesktopCliCommand > links the launcher onto PATH and removes only that link
 DesktopCliCommand > never replaces or removes a t3 it did not create
 DesktopCliCommand > refuses to install behind another t3 that runs first
-DesktopUpdates > drops the update restart marker when an install is interrupted
-DesktopUpdates > marks the backend stop for an install as an update restart
-DesktopUpdates > updates Linux .deb installs and leaves other non-AppImage installs off
 accepts Niri version 25.11
 accepts Niri version 26.04
 accepts Niri version niri 26.04 (abc)
 bounds malformed compositor replies
 cancels pending activation when capture feedback is closed
-does not activate T3 until requested, then matches PID and title
 does not attach accessibility identity if the captured window changed
 does not use stale, relative, or sandboxed Niri sockets
 fails promptly when Niri disconnects
@@ -72,8 +67,24 @@ renderCliShim > extracts the AppImage where it cannot be mounted
 renderCliShim > keeps the install's T3 home under sudo, unless one is set
 renderCliShim > runs an installed app's server directly
 renderCliShim > tells the CLI it runs from the mounted AppImage
-selects the native adapter without needing a portal or GNOME extension
 waits for the restored T3 window to map instead of polling
 
 # Browser test that fails on plain upstream eddb1474e9f on this machine too (expected 301 to be <= 201; checked 2026-12-05).
 keeps an upward drag whose anchor unmounts on a window shift
+
+# Matched on pristine a0138b02ba4e8 with Windows Node 26.14.0 (2026-12-21).
+|@t3tools/desktop (unit)| src/backend/DesktopHomeOwner.test.ts > DesktopHomeOwner.awaitHomeAvailable > reclaims a server launched over SSH that records itself while startup waits
+|@t3tools/desktop (unit)| src/backend/DesktopHomeOwner.test.ts > DesktopHomeOwner.reclaimHomeFromSshServer > stops only a same-or-older server launched over SSH and holds the launch lock
+|root| packages/provider-cursor/src/server/adapter.test.ts > CursorAdapter > loads ancestor Cursor rules and excludes symlinks to unrelated files
+|root| packages/provider-pi/src/server/adapter.test.ts > PiAdapter > adopts the run's provider thread identity instead of minting a second row
+|root| packages/provider-pi/src/server/adapter.test.ts > PiAdapter > compacts a copy of the live session in another Pi and hands the result to the live one
+|root| packages/provider-pi/src/server/adapter.test.ts > PiAdapter > forks a resumed session recorded in another cwd into the runtime cwd
+|root| packages/provider-pi/src/server/adapter.test.ts > PiAdapter > natively forks a historical turn into an independent session
+|root| packages/provider-pi/src/server/adapter.test.ts > PiAdapter > natively forks the latest turn into an independent session
+|root| packages/provider-pi/src/server/adapter.test.ts > PiAdapter > respawns without the session when Pi exits on an unusable spawn session
+|root| packages/provider-pi/src/server/adapter.test.ts > PiAdapter > restores the Pi checkpoint after a session round trip "strong"
+|root| packages/provider-pi/src/server/adapter.test.ts > PiAdapter > restores the Pi checkpoint after a session round trip "weak"
+|root| packages/provider-pi/src/server/adapter.test.ts > PiAdapter > rolls back a persisted thread on a fresh runtime after its session was released
+|root| packages/provider-pi/src/server/adapter.test.ts > PiAdapter > serializes rollback fork hooks with native wake ownership
+|root| packages/provider-pi/src/server/adapter.test.ts > PiAdapter > tracks the session file a user extension switches to during a turn
+|t3| src/orchestration-v2/Adapters/ClaudeAdapter.test.ts > ClaudeAdapter skills, steering & model/selection updates > restarts after a Claude Code binary update only when the model changes

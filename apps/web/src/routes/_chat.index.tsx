@@ -16,6 +16,7 @@ import { HostedEmptyState } from "../components/HostedEmptyState";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "../components/ui/empty";
 import { SidebarInset } from "../components/ui/sidebar";
 import { WorkspacePageHeader } from "../components/WorkspacePageHeader";
+import { pickHomeProject } from "../homeDraft";
 import { useDeadlinePassed } from "../hooks/useDeadline";
 import { useNewThreadHandler } from "../hooks/useHandleNewThread";
 import { useScratchProject } from "../hooks/useScratchProject";
@@ -33,6 +34,7 @@ import {
   useVisibleThreadShells,
 } from "../state/entities";
 import {
+  useConnectedEnvironmentIds,
   useEnvironments,
   usePrimaryEnvironment,
   usePrimaryEnvironmentId,
@@ -79,6 +81,7 @@ function IndexDraftLanding() {
   );
   const bootstrapped = useAllEnvironmentShellsBootstrapped();
   const primary = usePrimaryEnvironment();
+  const connected = useConnectedEnvironmentIds();
   const primaryHasSnapshot = useEnvironmentShellHasSnapshot(primary?.environmentId ?? null);
   const handleNewThread = useNewThreadHandler();
   const { generalScratchEnvironmentId, openScratchProject } = useScratchProject();
@@ -115,6 +118,12 @@ function IndexDraftLanding() {
             serverConfigs.get(environmentId)?.scratchWorkspaceRoot,
         })
       : null;
+  const homeProject =
+    landingTarget?.kind === "draft-thread"
+      ? pickHomeProject({ projects, threads, connectedEnvironmentIds: connected, primary })
+      : null;
+  const draftProjectRef =
+    homeProject === null ? null : scopeProjectRef(homeProject.environmentId, homeProject.id);
   const attempt = startState.retryRequest;
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- opens Work project home (with Projects sidebar) or starts a Code draft thread while still on the index
@@ -162,7 +171,10 @@ function IndexDraftLanding() {
     if (!bootstrapped || startedAttemptRef.current === attempt || landingTarget.kind === "empty") {
       return;
     }
-    if (landingTarget.kind === "draft-thread" && readProject(landingTarget.projectRef) === null) {
+    if (
+      landingTarget.kind === "draft-thread" &&
+      (draftProjectRef === null || readProject(draftProjectRef) === null)
+    ) {
       return;
     }
     startedAttemptRef.current = attempt;
@@ -179,8 +191,8 @@ function IndexDraftLanding() {
           replace: true,
         });
       }
-      if (landingTarget.kind === "draft-thread") {
-        return handleNewThread(landingTarget.projectRef, { replace: true });
+      if (draftProjectRef !== null) {
+        return handleNewThread(draftProjectRef, { replace: true });
       }
     };
     void startDraft()
@@ -197,6 +209,7 @@ function IndexDraftLanding() {
     attempt,
     bootstrapped,
     clientSettingsHydrated,
+    draftProjectRef,
     handleNewThread,
     landingTarget,
     openScratchProject,

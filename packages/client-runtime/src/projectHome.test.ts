@@ -18,6 +18,7 @@ import {
 } from "./projectHome.ts";
 import {
   EMPTY_ENVIRONMENT_THREAD_STATE,
+  ThreadSyncError,
   type EnvironmentThreadState,
 } from "./state/threadState.ts";
 import { applyServerSettingsPatch } from "@t3tools/shared/serverSettings";
@@ -236,7 +237,7 @@ describe("resolveProjectCoordinatorState", () => {
         threadShell: null,
         unlistedThreadDetail: makeUnlistedState({
           status: "empty",
-          error: Option.some("Network timeout"),
+          error: Option.some(new ThreadSyncError({ detail: "Network timeout" })),
         }),
         canUpdateSettings: true,
       }),

@@ -227,6 +227,97 @@ describe("DesktopUpdates", () => {
     ).pipe(Effect.provide(Layer.merge(TestClock.layer(), harness.layer)));
   });
 
+  it.effect("limits retries for alternating failed offers across restarts", () => {
+    let version = "1.2.4";
+    const harness = makeHarness({
+      platform: "win32",
+      checkForUpdates: Effect.sync(() => harness.emit("update-available", { version })),
+      downloadUpdate: Effect.fail(
+        new ElectronUpdater.ElectronUpdaterDownloadUpdateError({
+          channel: "latest",
+          cause: new Error("Invalid signature"),
+        }),
+      ),
+    });
+    const wake = (offer: string) =>
+      Effect.gen(function* () {
+        version = offer;
+        harness.emit("resume");
+        yield* TestClock.adjust("15 seconds");
+      });
+    const startup = Effect.gen(function* () {
+      const updates = yield* DesktopUpdates.DesktopUpdates;
+      yield* updates.configure;
+      yield* TestClock.adjust("15 seconds");
+      assert.equal((yield* updates.getState).status, "available");
+      return updates;
+    });
+    return Effect.gen(function* () {
+      yield* Effect.scoped(
+        Effect.gen(function* () {
+          yield* startup;
+          yield* wake("1.2.4");
+          yield* wake("1.2.5");
+          yield* wake("1.2.4");
+          assert.equal(harness.checkCount(), 4);
+          assert.equal(harness.downloadCount(), 2);
+        }),
+      ).pipe(Effect.provide(harness.layer));
+
+      // Rebuild the service with the same files, as on a relaunch.
+      yield* Effect.scoped(
+        Effect.gen(function* () {
+          const updates = yield* startup;
+          assert.equal(harness.downloadCount(), 2);
+          yield* TestClock.adjust("23 hours");
+          assert.equal(harness.downloadCount(), 2);
+          yield* TestClock.adjust("1 hour");
+          assert.equal(harness.downloadCount(), 3);
+          yield* TestClock.adjust("25 hours");
+          assert.equal(harness.downloadCount(), 3);
+          assert.isTrue((yield* updates.getState).canRetry);
+          assert.isFalse((yield* updates.download).completed);
+          assert.equal(harness.downloadCount(), 4);
+          yield* wake("1.2.6");
+          assert.equal(harness.downloadCount(), 5);
+        }),
+      ).pipe(Effect.provide(harness.layer));
+    }).pipe(Effect.provide(TestClock.layer()));
+  });
+
+  it.effect("retries an interrupted transfer after a day without installing", () => {
+    const version = "1.2.4";
+    const harness = makeHarness({
+      platform: "win32",
+      checkForUpdates: Effect.sync(() => harness.emit("update-available", { version })),
+      downloadUpdate: Effect.suspend(() =>
+        harness.downloadCount() === 1
+          ? Effect.never
+          : Effect.sync(() => harness.emit("update-downloaded", { version })),
+      ),
+    });
+    const startup = Effect.gen(function* () {
+      const updates = yield* DesktopUpdates.DesktopUpdates;
+      yield* updates.configure;
+      yield* TestClock.adjust("15 seconds");
+      return updates;
+    });
+    return Effect.gen(function* () {
+      yield* Effect.scoped(startup).pipe(Effect.provide(harness.layer));
+      assert.equal(harness.downloadCount(), 1);
+      yield* Effect.scoped(
+        Effect.gen(function* () {
+          const updates = yield* startup;
+          assert.equal(harness.downloadCount(), 1);
+          yield* TestClock.adjust("24 hours");
+          assert.equal(harness.downloadCount(), 2);
+          assert.equal((yield* updates.getState).downloadedVersion, version);
+          assert.equal(harness.quitAndInstalls(), 0);
+        }),
+      ).pipe(Effect.provide(harness.layer));
+    }).pipe(Effect.provide(TestClock.layer()));
+  });
+
   it.effect("keeps an offered update and retries once when a poll fails", () => {
     let online = true;
     const harness = makeHarness({
@@ -638,38 +729,47 @@ describe("DesktopUpdates", () => {
     }),
   );
 
-  it.effect("marks the backend stop for an install as an update restart", () => {
-    let markersAtStop: ReadonlyArray<string> = [];
-    let inProgressAtStop: string | undefined;
-    const harness = makeHarness({
-      stopBackend: Effect.sync(() => {
-        markersAtStop = [...harness.updateRestartMarkers];
-        inProgressAtStop = harness.updateInProgressMarker();
-      }),
-    });
+  it.effect.each(["darwin", "win32"] as const)(
+    "marks the backend stop for an install as an update restart on %s",
+    (platform) => {
+      let markersAtStop: ReadonlyArray<string> = [];
+      let inProgressAtStop: string | undefined;
+      const harness = makeHarness({
+        platform,
+        stopBackend: Effect.sync(() => {
+          markersAtStop = [...harness.updateRestartMarkers];
+          inProgressAtStop = harness.updateInProgressMarker();
+        }),
+      });
 
-    return Effect.scoped(
-      Effect.gen(function* () {
-        yield* TestClock.setTime(1_000);
-        const environment = yield* DesktopEnvironment.DesktopEnvironment;
-        const updates = yield* DesktopUpdates.DesktopUpdates;
-        yield* updates.configure;
-        harness.emit("update-downloaded", { version: "1.2.4" });
-        yield* flushCallbacks;
+      return Effect.scoped(
+        Effect.gen(function* () {
+          yield* TestClock.setTime(1_000);
+          const environment = yield* DesktopEnvironment.DesktopEnvironment;
+          const updates = yield* DesktopUpdates.DesktopUpdates;
+          yield* updates.configure;
+          harness.emit("update-downloaded", { version: "1.2.4" });
+          yield* flushCallbacks;
 
-        assert.isTrue((yield* updates.install).accepted);
-        assert.deepEqual(markersAtStop, [
-          environment.path.join(environment.baseDir, "runtime", DESKTOP_UPDATE_RESTART_MARKER_FILE),
-        ]);
-        // SSH launchers wait on this until the replacement backend publishes its runtime.
-        assert.deepEqual(JSON.parse(inProgressAtStop ?? "null"), {
-          startedAt: 1_000,
-          expiresAt: 61_000,
-        });
-        assert.isDefined(harness.updateInProgressMarker());
-      }),
-    ).pipe(Effect.provide(Layer.merge(TestClock.layer(), harness.layer)));
-  });
+          assert.isTrue((yield* updates.install).accepted);
+          assert.equal(environment.path.sep, platform === "win32" ? "\\" : "/");
+          assert.deepEqual(markersAtStop, [
+            environment.path.join(
+              environment.baseDir,
+              "runtime",
+              DESKTOP_UPDATE_RESTART_MARKER_FILE,
+            ),
+          ]);
+          // SSH launchers wait on this until the replacement backend publishes its runtime.
+          assert.deepEqual(JSON.parse(inProgressAtStop ?? "null"), {
+            startedAt: 1_000,
+            expiresAt: 61_000,
+          });
+          assert.isDefined(harness.updateInProgressMarker());
+        }),
+      ).pipe(Effect.provide(Layer.merge(TestClock.layer(), harness.layer)));
+    },
+  );
 
   it.effect("flags an install that did not apply and keeps the flag through checks", () => {
     const harness = makeHarness({

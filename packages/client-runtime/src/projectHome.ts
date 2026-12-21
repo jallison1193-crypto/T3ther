@@ -102,7 +102,7 @@ export function resolveProjectCoordinatorState(input: {
       } else if (detail.status === "deleted") {
         // Server confirmed the coordinator thread no longer exists; treat it as stale below.
       } else if (Option.isSome(detail.error)) {
-        return { kind: "error", message: detail.error.value };
+        return { kind: "error", message: detail.error.value.message };
       } else {
         return { kind: "loading" };
       }
