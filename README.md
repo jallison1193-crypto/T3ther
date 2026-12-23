@@ -164,7 +164,7 @@ To update, run `git pull`, then `vp i` and `vp run build:desktop` again. Don't u
 
 ### Telemetry
 
-T3ther sends no usage data by default. T3 Code's telemetry code is still there, and it reports to T3 Code's collector, so it only runs if you set `T3CODE_TELEMETRY_ENABLED=true`. [Telemetry](./docs/user/telemetry.md) has the details.
+T3ther keeps product telemetry off by default. You can opt in under **Settings → General → Privacy & telemetry** or use the host's telemetry environment variables. Opted-in data goes to T3 Code's collector. See [Telemetry](./docs/user/telemetry.md).
 
 ## Missing and coming later
 
