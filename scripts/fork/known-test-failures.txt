@@ -88,3 +88,6 @@ keeps an upward drag whose anchor unmounts on a window shift
 |root| packages/provider-pi/src/server/adapter.test.ts > PiAdapter > serializes rollback fork hooks with native wake ownership
 |root| packages/provider-pi/src/server/adapter.test.ts > PiAdapter > tracks the session file a user extension switches to during a turn
 |t3| src/orchestration-v2/Adapters/ClaudeAdapter.test.ts > ClaudeAdapter skills, steering & model/selection updates > restarts after a Claude Code binary update only when the model changes
+
+# Windows temp-directory teardown EBUSY on pristine 7862b8621182 with Node 26.14.0.
+|t3| src/orchestration-v2/Adapters/ClaudeAdapter.test.ts > keeps the newer MCP catalog across sessions and excludes echoed credentials
