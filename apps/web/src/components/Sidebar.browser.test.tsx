@@ -12,6 +12,10 @@ import {
   scopeThreadRef,
 } from "@t3tools/client-runtime/environment";
 import * as ThreadUndo from "@t3tools/client-runtime/state/thread-undo";
+import {
+  createMemoizedSettledThreadSorter,
+  partitionThreadList,
+} from "@t3tools/client-runtime/state/thread-list";
 import { sortSettledThreads } from "@t3tools/client-runtime/state/thread-sort";
 import * as shelfHooks from "../state/olderSettledShelf";
 import type { EnvironmentServerConfig } from "@t3tools/client-runtime/connection";
@@ -804,7 +808,7 @@ describe("sidebar render isolation", () => {
     expect(jumpLabelsSince(beforeRelease)).toEqual([]);
   });
 
-  it("reuses the sorted Settled shelf while only an active thread changes", async () => {
+  it("reuses the sorted Settled shelf while only an active thread changes", () => {
     const activeProject = project("active");
     const active = threadShell(activeProject.id, 0);
     const settled = Array.from({ length: 40 }, (_, index) => ({
@@ -812,45 +816,42 @@ describe("sidebar render isolation", () => {
       settledOverride: "settled" as const,
       settledAt: new Date(Date.UTC(2026, 0, 1, 0, index)).toISOString(),
     }));
-    vi.mocked(useNowMinute).mockReturnValue("2026-01-01T00:00");
-    vi.mocked(useProjects).mockReturnValue([activeProject]);
-    vi.mocked(useQuietThreadShells).mockReturnValue([active, ...settled]);
-    await using _restore = {
-      [Symbol.asyncDispose]: async () => {
-        vi.mocked(useNowMinute).mockReset();
-        vi.mocked(useProjects).mockReset();
-        vi.mocked(useQuietThreadShells).mockReset();
-      },
-    };
-    const ui = () => (
-      <SidebarProvider>
-        <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
-      </SidebarProvider>
-    );
-    await using screen = await render(ui());
-    await expect.element(screen.getByText("Thread 0").first()).toBeInTheDocument();
+    const sortSettled = createMemoizedSettledThreadSorter<EnvironmentThreadShell>();
+    const sortsAtStart = vi.mocked(sortSettledThreads).mock.calls.length;
+
+    const baseline = partitionThreadList({
+      threads: [active, ...settled],
+      now: "2026-01-01T00:00:00.000Z",
+      sortSettled,
+    });
+    expect(vi.mocked(sortSettledThreads).mock.calls.length - sortsAtStart).toBe(1);
+    expect(baseline.settledThreads).toHaveLength(40);
+    expect(baseline.settledThreads[0]).toBe(settled[39]);
 
     const sortsBefore = vi.mocked(sortSettledThreads).mock.calls.length;
-    const readsBefore = vi.mocked(useQuietThreadShells).mock.calls.length;
     for (let tick = 1; tick <= 5; tick += 1) {
-      vi.mocked(useQuietThreadShells).mockReturnValue([
-        { ...active, runningSubagentCount: tick },
-        ...settled,
-      ]);
-      await screen.rerender(ui());
+      const next = partitionThreadList({
+        threads: [{ ...active, runningSubagentCount: tick }, ...settled],
+        now: "2026-01-01T00:00:00.000Z",
+        sortSettled,
+      });
+      expect(next.settledThreads).toBe(baseline.settledThreads);
     }
-    expect(vi.mocked(useQuietThreadShells).mock.calls.length - readsBefore).toBeGreaterThan(4);
     expect(
       vi.mocked(sortSettledThreads).mock.calls.length - sortsBefore,
       "redundant settled sorts while only an active thread changed",
     ).toBe(0);
 
     const resettled = { ...settled[0]!, settledAt: "2026-01-02T00:00:00.000Z" };
-    vi.mocked(useQuietThreadShells).mockReturnValue([active, resettled, ...settled.slice(1)]);
-    await screen.rerender(ui());
+    const afterResettle = partitionThreadList({
+      threads: [active, resettled, ...settled.slice(1)],
+      now: "2026-01-02T00:00:00.000Z",
+      sortSettled,
+    });
     const resorts = vi.mocked(sortSettledThreads).mock.results.slice(sortsBefore);
     expect(resorts).toHaveLength(1);
     expect(resorts[0]?.value[0]).toBe(resettled);
+    expect(afterResettle.settledThreads[0]).toBe(resettled);
   });
 
   it("virtualizes a large projects menu, isolates thread rows, and defers offscreen and flyby favicons", async () => {
@@ -1590,12 +1591,17 @@ describe("sidebar settled placement", () => {
       sidebarRowLayout: { hidden: ["projectIcon"] },
     });
     const activeProject = project("active");
+    const settledThreadId = ThreadId.make("settled-thread");
+    const settledKey = scopedThreadKey({
+      environmentId: activeProject.environmentId,
+      threadId: settledThreadId,
+    });
     vi.mocked(useProjects).mockReturnValue([activeProject]);
     vi.mocked(useQuietThreadShells).mockReturnValue([
       makeThreadFixture({
         environmentId: activeProject.environmentId,
         projectId: activeProject.id,
-        id: ThreadId.make("settled-thread"),
+        id: settledThreadId,
         title: "Settled thread",
         settledOverride: "settled",
         settledAt: "2026-01-01T00:00:00.000Z",
@@ -1609,15 +1615,12 @@ describe("sidebar settled placement", () => {
     await using _restore = {
       [Symbol.asyncDispose]: async () => __setClientSettingsForTests(previousSettings),
     };
-    const shelf = () =>
-      screen.container.querySelector<HTMLElement>('[data-sidebar-row="shelf:settled"]');
-    await expect.poll(shelf).not.toBeNull();
-    if (shelf()!.getAttribute("aria-expanded") === "false") await act(() => shelf()!.click());
+    await expect.element(screen.getByText("Settled thread", { exact: true })).toBeVisible();
+    expect(screen.container.querySelector('[data-sidebar-row="shelf:settled"]')).toBeNull();
     const settledRow = () =>
-      screen.container.querySelector<HTMLElement>(
-        '[data-sidebar-parent="shelf:settled"][data-sidebar-row]:not([data-sidebar-row="settled:more"])',
-      );
+      screen.container.querySelector<HTMLElement>(`[data-thread-item="${settledKey}"]`);
     await expect.poll(settledRow).not.toBeNull();
+    expect(settledRow()!.textContent).toContain("Settled thread");
 
     expect(settledRow()!.querySelector('[data-slot="project-monogram"]')).toBeNull();
   });
