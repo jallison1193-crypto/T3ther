@@ -75,7 +75,7 @@ const isUsableLanIpv4Address = (address: string): boolean =>
   !isTailscaleIpv4Address(address);
 
 const HOST_ONLY_INTERFACE =
-  /^(bridge\d|utun|ipsec|ppp|tun|tap|wg|docker|br-[0-9a-f]{12}$|veth|virbr|vmnet|vboxnet|VirtualBox|VMware|vEthernet)/;
+  /^(bridge\d|utun|ipsec|ppp|tun|tap|wg|docker|br-[0-9a-f]{12}$|veth|virbr|vmnet|vboxnet|VirtualBox|VMware)/;
 
 // Hyper-V external switches also use vEthernet and can carry the host's LAN address.
 const isHostOnlyInterface = (name: string): boolean =>
