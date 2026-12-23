@@ -11,11 +11,7 @@
   "0b59c01867047580": "Coller",
   "0b5b18ce5695dd0c": "L’identité du serveur de l’interface a changé",
   "0c15fe84d7faa09e": "T3ther n’a pas pu démarrer",
-  "0ce4afa127b42905": [
-    "Le changement fermera ",
-    ["runningApp"],
-    ". Les commandes des terminaux locaux s’arrêteront et les agents en cours d’exécution pourraient être interrompus."
-  ],
+  "0ce4afa127b42905": ["Le changement fermera ", ["runningApp"], ". Les commandes des terminaux locaux s’arrêteront et les agents en cours d’exécution pourraient être interrompus."],
   "0d4569fb5cff90e0": "Recherche d’une version plus récente…",
   "0d91c5bf1f88e860": "Fichier",
   "0e4182e6c87a82bd": "La politique gérée de votre organisation a empêché T3ther de démarrer. Envoyez les détails ci-dessous à votre administrateur informatique.",
@@ -39,17 +35,7 @@
   "2a756fa33474e953": "Redémarrer",
   "2d865f0f73e3358d": "Supprimer",
   "2dc7e0d301279b12": "Un autre serveur T3ther, comme le service en arrière-plan, utilise ce répertoire de données, ou un ancien service en arrière-plan est configuré pour lui. Arrêtez ce serveur ou essayez `t3 update`. Si l’ancien lanceur ne peut pas se mettre à jour, exécutez `t3 service uninstall` puis, si besoin, réinstallez avec `t3 service install` depuis une CLI à jour. Utilisez `npx t3@latest` si `t3` est absent ou obsolète, et passez `--base-dir` avec le home T3 du service à chaque commande. Rouvrez ensuite T3ther. Vous pouvez aussi définir un T3CODE_HOME distinct et vous appairer avec le serveur en cours d’exécution.",
-  "2f52c4642a225553": [
-    "Le service en arrière-plan de T3ther utilise ce home T3 (PID ",
-    ["pid"],
-    ", port ",
-    ["port"],
-    ", version ",
-    ["version"],
-    "). Arrêtez-le avec `",
-    ["command"],
-    "`, puis rouvrez T3ther. Vous pouvez aussi définir un T3CODE_HOME distinct et vous appairer avec le serveur en cours d’exécution."
-  ],
+  "2f52c4642a225553": ["Le service en arrière-plan de T3ther utilise ce home T3 (PID ", ["pid"], ", port ", ["port"], ", version ", ["version"], "). Arrêtez-le avec `", ["command"], "`, puis rouvrez T3ther. Vous pouvez aussi définir un T3CODE_HOME distinct et vous appairer avec le serveur en cours d’exécution."],
   "2fc9e196cf9b50a6": "Fermer la fenêtre",
   "2fcf62b16083c240": "Impossible d’enregistrer le choix de l’interface",
   "2fee050dedbec431": "Échec du démarrage de T3ther",
@@ -152,20 +138,10 @@
   "b98a6454af6f04d4": "En HTTP non chiffré, votre code et le trafic de rechargement à chaud peuvent être visibles. Utilisez HTTPS ou Tailscale sur les réseaux partagés.",
   "b99b41c2bbd45a69": "Bloquer",
   "bc180ba81f137d59": "Mise à jour disponible",
-  "bc6141a0927f0417": [
-    "Après ce message, ",
-    ["runningApp"],
-    " se fermera. Ouvrez ",
-    ["requestedApp"],
-    " vous-même pour continuer."
-  ],
+  "bc6141a0927f0417": ["Après ce message, ", ["runningApp"], " se fermera. Ouvrez ", ["requestedApp"], " vous-même pour continuer."],
   "bcc8af7701664bbc": "Cette interface et ses futures modifications peuvent accéder à vos environnements connectés et exécuter des commandes avec vos droits.",
   "be24a7c217841756": "↑ Faites glisser T3ther dans la liste ci-dessus",
-  "be924a534cb8ecc5": [
-    "La version ",
-    ["version"],
-    " est disponible. Elle peut contenir un correctif."
-  ],
+  "be924a534cb8ecc5": ["La version ", ["version"], " est disponible. Elle peut contenir un correctif."],
   "be9c862bf6362cf6": "Saisissez le chemin complet du dossier de compilation contenant index.html.",
   "bec9cd92b8557fb9": "Configurer l’accessibilité",
   "bfea98a52f6d0ffa": "Arrêter la lecture",
@@ -181,22 +157,11 @@
   "cb27bf7770f47446": "Faire confiance et utiliser",
   "cb7c384358c99ef5": "Annuler",
   "cc423ba542c74378": "Recharger",
-  "cc75dc7122f7db10": [
-    "Le service en arrière-plan de T3ther utilise ce home T3 (PID ",
-    ["pid"],
-    ", port ",
-    ["port"],
-    "). Arrêtez-le avec `",
-    ["command"],
-    "`, puis rouvrez T3ther. Vous pouvez aussi définir un T3CODE_HOME distinct et vous appairer avec le serveur en cours d’exécution."
-  ],
+  "cc75dc7122f7db10": ["Le service en arrière-plan de T3ther utilise ce home T3 (PID ", ["pid"], ", port ", ["port"], "). Arrêtez-le avec `", ["command"], "`, puis rouvrez T3ther. Vous pouvez aussi définir un T3CODE_HOME distinct et vous appairer avec le serveur en cours d’exécution."],
   "cf80c5ce72c27154": ["Délivré à : ", ["name"]],
   "cfbdf75fdb0c8102": "Interface personnalisée",
   "d0e24bc088b596e9": "Parcourir…",
-  "d2531b5fc19c58b3": [
-    ["origin"],
-    " veut voir le texte et les images copiés dans le presse-papiers"
-  ],
+  "d2531b5fc19c58b3": [["origin"], " veut voir le texte et les images copiés dans le presse-papiers"],
   "d6aea91e5a2a33c0": ["Valide : ", ["start"], " – ", ["end"]],
   "da5fddb339325f89": "Guide des interfaces personnalisées",
   "da712aa9a2de0eae": "Autorisez T3ther dans Réglages Système › Confidentialité et sécurité, puis redémarrez T3ther.",
@@ -204,17 +169,7 @@
   "e0475c1e40e72822": "Quitter",
   "e0b83984bb26f730": "Stable",
   "e2bde7802b0fb8b2": ["Une page du navigateur veut ouvrir une autre application :\n\n", ["url"]],
-  "e370358afa225f8f": [
-    "Cette version ",
-    ["build"],
-    " ne peut pas se mettre à jour seule depuis le canal ",
-    ["saved"],
-    ". Remettez le canal de mise à jour sur ",
-    ["build"],
-    ", ou utilisez Consulter à côté de Canal de mise à jour pour relancer le passage à ",
-    ["saved"],
-    "."
-  ],
+  "e370358afa225f8f": ["Cette version ", ["build"], " ne peut pas se mettre à jour seule depuis le canal ", ["saved"], ". Remettez le canal de mise à jour sur ", ["build"], ", ou utilisez Consulter à côté de Canal de mise à jour pour relancer le passage à ", ["saved"], "."],
   "e53efea34895f488": "Mise à jour prête",
   "e596d72661bcd5cc": "Vérifiez que l’application est toujours installée et que vous avez l’autorisation de l’ouvrir.",
   "e65bbe9fcd576a10": "OK",
@@ -224,12 +179,7 @@
   "e821adbeb7085e2f": "Plus tard",
   "ea5807311cde5ccb": ["Masquer ", ["appName"]],
   "ed6261c81e85b1be": "Masquer les autres",
-  "ed6a9085ceb2352a": [
-    "Version ",
-    ["version"],
-    ". T3ther réessaie en arrière-plan. Journaux : ",
-    ["logDir"]
-  ],
+  "ed6a9085ceb2352a": ["Version ", ["version"], ". T3ther réessaie en arrière-plan. Journaux : ", ["logDir"]],
   "ee0a58945a02917c": "macOS a empêché T3ther d’utiliser votre caméra",
   "eea5a125daab1c2e": [
     "Un autre serveur T3ther, comme le service en arrière-plan, utilise ce répertoire de données, ou un ancien service en arrière-plan est configuré pour lui. Arrêtez ce serveur ou essayez `t3 update`. Si l’ancien lanceur ne peut pas se mettre à jour, exécutez `t3 service uninstall` puis, si besoin, réinstallez avec `t3 service install` depuis une CLI à jour. Utilisez `npx t3@latest` si `t3` est absent ou obsolète, et passez `",

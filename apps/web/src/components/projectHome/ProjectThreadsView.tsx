@@ -15,7 +15,7 @@ import { useMediaQuery } from "~/hooks/useMediaQuery";
 import { cn } from "~/lib/utils";
 import { useRightPanelStore } from "~/rightPanelStore";
 import { readEnvironment, useEnvironments } from "~/state/environments";
-import { formatRelativeTimeLabel } from "~/timestampFormat";
+import { formatRelativeTimeLabel } from "@t3tools/client-runtime/relative-time";
 import { resolveThreadStatusPill } from "../Sidebar.logic";
 import { ThreadStatusDot } from "../ThreadStatusDot";
 import { Button } from "../ui/button";
@@ -76,6 +76,7 @@ function ThreadBoardCard({
   readonly unseenThread: EnvironmentThreadShell | undefined;
   readonly onOpenThread: (thread: EnvironmentThreadShell) => void;
 }) {
+  const messages = useMessages();
   return (
     <li>
       <button
@@ -91,7 +92,7 @@ function ThreadBoardCard({
           <span className="truncate text-sm">{thread.title}</span>
         </span>
         <span className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
-          {formatRelativeTimeLabel(thread.updatedAt)}
+          {formatRelativeTimeLabel(thread.updatedAt, messages)}
           {column === "waiting" ? <WaitingReason thread={thread} /> : null}
         </span>
       </button>

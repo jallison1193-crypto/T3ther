@@ -1,3 +1,4 @@
+import { foldSearchText } from "@t3tools/shared/path";
 import {
   insertRankedSearchResult,
   normalizeSearchQuery,
@@ -42,34 +43,33 @@ function scoreSlashCommandItem(item: SlashSearchItem, query: string): number | n
 
   const primaryValues =
     item.type === "slash-command"
-      ? [item.command.toLowerCase()]
+      ? [item.command]
       : item.type === "plugin-slash-command"
-        ? [
-            item.invocation.normalize("NFC").toLowerCase(),
-            item.commandName.normalize("NFC").toLowerCase(),
-            `${item.pluginId}:${item.commandName}`.normalize("NFC").toLowerCase(),
-          ]
-        : [item.command.name.normalize("NFC").toLowerCase()];
-  const description = item.description.normalize("NFC").toLowerCase();
-  const commandQuery = query.normalize("NFC");
+        ? [item.invocation, item.commandName, `${item.pluginId}:${item.commandName}`]
+        : [item.command.name];
+  const normalizedQueryNfc = query.normalize("NFC");
+  const description = foldSearchText(item.description);
+  const commandQuery = foldSearchText(query);
 
   const scores = [
-    ...primaryValues.map((value) =>
-      scoreQueryMatch({
-        value,
+    ...primaryValues.map((rawValue) => {
+      const isExactName = rawValue.normalize("NFC").toLowerCase() === normalizedQueryNfc;
+      return scoreQueryMatch({
+        value: foldSearchText(rawValue),
         query: commandQuery,
-        exactBase: 0,
+        // "/résumé" typed in full must rank above "/resume".
+        exactBase: isExactName ? 0 : 1,
         prefixBase: 2,
         boundaryBase: 4,
         includesBase: 6,
         fuzzyBase: 100,
         boundaryMarkers: ["-", "_", "/", ":"],
-      }),
-    ),
+      });
+    }),
     ...(item.type === "plugin-slash-command"
       ? [
           scoreQueryMatch({
-            value: item.pluginName.normalize("NFC").toLowerCase(),
+            value: foldSearchText(item.pluginName),
             query: commandQuery,
             exactBase: 16,
             prefixBase: 18,

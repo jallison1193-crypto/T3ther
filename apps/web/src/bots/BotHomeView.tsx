@@ -45,7 +45,7 @@ import { useEnvironmentQuery } from "~/state/query";
 import { EMPTY_SERVER_PROVIDERS, serverEnvironment } from "~/state/server";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { buildThreadRouteParams } from "~/threadRoutes";
-import { formatRelativeTimeLabel } from "~/timestampFormat";
+import { formatRelativeTimeLabel } from "@t3tools/client-runtime/relative-time";
 import { BotSettingsPanel } from "./BotSettingsPanel";
 import {
   formatBotBlockReason,
@@ -420,7 +420,7 @@ function BotRunRow({
       <span className="min-w-0 flex-1 truncate text-sm text-foreground">{thread.title}</span>
       <span className={`shrink-0 text-xs ${status.colorClass}`}>{messages(status.label)}</span>
       <span className="shrink-0 text-xs text-muted-foreground">
-        {formatRelativeTimeLabel(thread.updatedAt)}
+        {formatRelativeTimeLabel(thread.updatedAt, messages)}
       </span>
     </button>
   );

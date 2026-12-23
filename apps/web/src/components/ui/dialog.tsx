@@ -181,7 +181,7 @@ function DialogPopup({
             "sidebar-mobile:h-[calc(var(--app-height)+env(safe-area-inset-top))] sidebar-mobile:max-h-none sidebar-mobile:w-full sidebar-mobile:max-w-none sidebar-mobile:overflow-hidden sidebar-mobile:rounded-none sidebar-mobile:border-0",
           className,
         )}
-        data-slot="dialog-popup"
+        data-slot={variant === "media" ? "media-dialog-popup" : "dialog-popup"}
         initialFocus={initialFocus}
         finalFocus={fallbackFinalFocus}
         render={renderRetainedPopup}

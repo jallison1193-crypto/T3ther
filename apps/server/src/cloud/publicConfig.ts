@@ -74,7 +74,8 @@ export function resolveRelayClientTracingConfig(
   env: Readonly<Record<string, string | undefined>> = process.env,
   fallback = buildTimeRelayClientTracing,
 ) {
-  if (!isRelayTracingEnabled(env)) {
+  // Check process/environment opt-outs only; saved telemetryTier is enforced live by relayLayer consent.
+  if (!isRelayTracingEnabled(env, { configuredTier: "minimal" })) {
     return null;
   }
 

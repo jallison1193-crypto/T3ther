@@ -1,4 +1,5 @@
 import { workspaceAreaProps } from "../lib/workspaceFocus";
+import { readNewThreadProjectRef } from "../lib/newThreadProject";
 import { RefreshIcon } from "~/components/ui/refresh-icon";
 import { deadlineAfter } from "@t3tools/client-runtime/clock";
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
@@ -192,7 +193,7 @@ function IndexDraftLanding() {
         });
       }
       if (draftProjectRef !== null) {
-        return handleNewThread(draftProjectRef, { replace: true });
+        return handleNewThread(readNewThreadProjectRef(draftProjectRef), { replace: true });
       }
     };
     void startDraft()

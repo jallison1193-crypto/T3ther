@@ -11,11 +11,7 @@
   "0b59c01867047580": "Colar",
   "0b5b18ce5695dd0c": "A identidade do servidor da interface mudou",
   "0c15fe84d7faa09e": "O T3ther não pôde iniciar",
-  "0ce4afa127b42905": [
-    "Ao mudar, ",
-    ["runningApp"],
-    " será fechado. Os comandos nos terminais locais vão parar, e os agentes em execução podem ser interrompidos."
-  ],
+  "0ce4afa127b42905": ["Ao mudar, ", ["runningApp"], " será fechado. Os comandos nos terminais locais vão parar, e os agentes em execução podem ser interrompidos."],
   "0d4569fb5cff90e0": "Verificando se há uma versão mais recente…",
   "0d91c5bf1f88e860": "Arquivo",
   "0e4182e6c87a82bd": "A política gerenciada da sua organização impediu o T3ther de iniciar. Envie os detalhes abaixo para o administrador de TI.",
@@ -39,17 +35,7 @@
   "2a756fa33474e953": "Reiniciar",
   "2d865f0f73e3358d": "Apagar",
   "2dc7e0d301279b12": "Outro servidor do T3ther, como o serviço em segundo plano, está usando este diretório de dados, ou um serviço em segundo plano mais antigo está configurado para ele. Pare esse servidor ou tente `t3 update`. Se o inicializador mais antigo não conseguir atualizar, execute `t3 service uninstall` e, se quiser, reinstale com `t3 service install` a partir de uma CLI atual. Use `npx t3@latest` se o `t3` estiver ausente ou desatualizado e passe `--base-dir` com o T3 home do serviço em cada comando. Depois, reabra o T3ther. Você também pode definir um T3CODE_HOME separado e parear com o servidor em execução.",
-  "2f52c4642a225553": [
-    "O serviço em segundo plano do T3ther está usando este T3 home (PID ",
-    ["pid"],
-    ", porta ",
-    ["port"],
-    ", versão ",
-    ["version"],
-    "). Pare-o com `",
-    ["command"],
-    "` e reabra o T3ther. Você também pode definir um T3CODE_HOME separado e parear com o servidor em execução."
-  ],
+  "2f52c4642a225553": ["O serviço em segundo plano do T3ther está usando este T3 home (PID ", ["pid"], ", porta ", ["port"], ", versão ", ["version"], "). Pare-o com `", ["command"], "` e reabra o T3ther. Você também pode definir um T3CODE_HOME separado e parear com o servidor em execução."],
   "2fc9e196cf9b50a6": "Fechar janela",
   "2fcf62b16083c240": "Não foi possível salvar a preferência da interface",
   "2fee050dedbec431": "O T3ther não conseguiu iniciar",
@@ -152,13 +138,7 @@
   "b98a6454af6f04d4": "O HTTP sem criptografia pode expor seu código e o tráfego de recarregamento a quente. Use HTTPS ou Tailscale em redes compartilhadas.",
   "b99b41c2bbd45a69": "Bloquear",
   "bc180ba81f137d59": "Atualização disponível",
-  "bc6141a0927f0417": [
-    "Depois desta mensagem, ",
-    ["runningApp"],
-    " será fechado. Abra ",
-    ["requestedApp"],
-    " manualmente para continuar."
-  ],
+  "bc6141a0927f0417": ["Depois desta mensagem, ", ["runningApp"], " será fechado. Abra ", ["requestedApp"], " manualmente para continuar."],
   "bcc8af7701664bbc": "Esta interface e futuras alterações podem acessar seus ambientes conectados e executar comandos com suas permissões.",
   "be24a7c217841756": "↑ Arraste o T3ther para a lista acima",
   "be924a534cb8ecc5": ["A versão ", ["version"], " está disponível. Ela pode conter uma correção."],
@@ -177,22 +157,11 @@
   "cb27bf7770f47446": "Confiar e usar",
   "cb7c384358c99ef5": "Desfazer",
   "cc423ba542c74378": "Recarregar",
-  "cc75dc7122f7db10": [
-    "O serviço em segundo plano do T3ther está usando este T3 home (PID ",
-    ["pid"],
-    ", porta ",
-    ["port"],
-    "). Pare-o com `",
-    ["command"],
-    "` e reabra o T3ther. Você também pode definir um T3CODE_HOME separado e parear com o servidor em execução."
-  ],
+  "cc75dc7122f7db10": ["O serviço em segundo plano do T3ther está usando este T3 home (PID ", ["pid"], ", porta ", ["port"], "). Pare-o com `", ["command"], "` e reabra o T3ther. Você também pode definir um T3CODE_HOME separado e parear com o servidor em execução."],
   "cf80c5ce72c27154": ["Emitido para: ", ["name"]],
   "cfbdf75fdb0c8102": "Interface personalizada",
   "d0e24bc088b596e9": "Procurar…",
-  "d2531b5fc19c58b3": [
-    ["origin"],
-    " quer ver textos e imagens copiados para a área de transferência"
-  ],
+  "d2531b5fc19c58b3": [["origin"], " quer ver textos e imagens copiados para a área de transferência"],
   "d6aea91e5a2a33c0": ["Válido: ", ["start"], " – ", ["end"]],
   "da5fddb339325f89": "Guia de interfaces personalizadas",
   "da712aa9a2de0eae": "Permita o T3ther em Ajustes do Sistema › Privacidade e Segurança e reinicie o T3ther.",
@@ -200,17 +169,7 @@
   "e0475c1e40e72822": "Sair",
   "e0b83984bb26f730": "Estável",
   "e2bde7802b0fb8b2": ["Uma página no navegador quer abrir outro aplicativo:\n\n", ["url"]],
-  "e370358afa225f8f": [
-    "Esta build ",
-    ["build"],
-    " não consegue se atualizar sozinha pelo canal ",
-    ["saved"],
-    ". Volte o canal de atualização para ",
-    ["build"],
-    " ou use Revisar ao lado de Canal de atualização para tentar de novo a mudança para ",
-    ["saved"],
-    "."
-  ],
+  "e370358afa225f8f": ["Esta build ", ["build"], " não consegue se atualizar sozinha pelo canal ", ["saved"], ". Volte o canal de atualização para ", ["build"], " ou use Revisar ao lado de Canal de atualização para tentar de novo a mudança para ", ["saved"], "."],
   "e53efea34895f488": "Atualização pronta",
   "e596d72661bcd5cc": "Verifique se o aplicativo ainda está instalado e se você tem permissão para abri-lo.",
   "e65bbe9fcd576a10": "OK",
@@ -220,12 +179,7 @@
   "e821adbeb7085e2f": "Depois",
   "ea5807311cde5ccb": ["Ocultar ", ["appName"]],
   "ed6261c81e85b1be": "Ocultar outros",
-  "ed6a9085ceb2352a": [
-    "Versão ",
-    ["version"],
-    ". O T3ther tenta novamente em segundo plano. Logs: ",
-    ["logDir"]
-  ],
+  "ed6a9085ceb2352a": ["Versão ", ["version"], ". O T3ther tenta novamente em segundo plano. Logs: ", ["logDir"]],
   "ee0a58945a02917c": "O macOS impediu o T3ther de usar sua câmera",
   "eea5a125daab1c2e": [
     "Outro servidor do T3ther, como o serviço em segundo plano, está usando este diretório de dados, ou um serviço em segundo plano mais antigo está configurado para ele. Pare esse servidor ou tente `t3 update`. Se o inicializador mais antigo não conseguir atualizar, execute `t3 service uninstall` e, se quiser, reinstale com `t3 service install` a partir de uma CLI atual. Use `npx t3@latest` se o `t3` estiver ausente ou desatualizado e passe `",

@@ -11,11 +11,7 @@
   "0b59c01867047580": "Wklej",
   "0b5b18ce5695dd0c": "Zmieniła się tożsamość serwera interfejsu",
   "0c15fe84d7faa09e": "Nie udało się uruchomić T3ther",
-  "0ce4afa127b42905": [
-    "Przełączenie zamknie ",
-    ["runningApp"],
-    ". Polecenia w lokalnych terminalach zostaną zatrzymane, a uruchomieni agenci mogą zostać przerwani."
-  ],
+  "0ce4afa127b42905": ["Przełączenie zamknie ", ["runningApp"], ". Polecenia w lokalnych terminalach zostaną zatrzymane, a uruchomieni agenci mogą zostać przerwani."],
   "0d4569fb5cff90e0": "Sprawdzanie, czy jest nowsza wersja…",
   "0d91c5bf1f88e860": "Plik",
   "0e4182e6c87a82bd": "Zarządzana zasada Twojej organizacji zablokowała uruchomienie T3ther. Przekaż poniższe szczegóły administratorowi IT.",
@@ -39,17 +35,7 @@
   "2a756fa33474e953": "Uruchom ponownie",
   "2d865f0f73e3358d": "Usuń",
   "2dc7e0d301279b12": "Inny serwer T3ther, na przykład usługa w tle, korzysta z tego katalogu danych albo jest dla niego skonfigurowana starsza usługa w tle. Zatrzymaj ten serwer lub wykonaj `t3 update`. Jeśli starszy program uruchamiający nie może się zaktualizować, wykonaj `t3 service uninstall`, a opcjonalnie zainstaluj ponownie poleceniem `t3 service install` z aktualnego interfejsu CLI. Użyj `npx t3@latest`, jeśli polecenie `t3` nie istnieje lub jest nieaktualne, i do każdego polecenia przekaż `--base-dir` z katalogiem domowym T3 usługi. Następnie otwórz T3ther ponownie. Możesz też ustawić oddzielne T3CODE_HOME i sparować się z uruchomionym serwerem.",
-  "2f52c4642a225553": [
-    "Usługa w tle T3ther korzysta z tego katalogu domowego T3 (PID ",
-    ["pid"],
-    ", port ",
-    ["port"],
-    ", wersja ",
-    ["version"],
-    "). Zatrzymaj ją poleceniem `",
-    ["command"],
-    "`, a następnie otwórz T3ther ponownie. Możesz też ustawić oddzielne T3CODE_HOME i sparować się z uruchomionym serwerem."
-  ],
+  "2f52c4642a225553": ["Usługa w tle T3ther korzysta z tego katalogu domowego T3 (PID ", ["pid"], ", port ", ["port"], ", wersja ", ["version"], "). Zatrzymaj ją poleceniem `", ["command"], "`, a następnie otwórz T3ther ponownie. Możesz też ustawić oddzielne T3CODE_HOME i sparować się z uruchomionym serwerem."],
   "2fc9e196cf9b50a6": "Zamknij okno",
   "2fcf62b16083c240": "Nie udało się zapisać wyboru interfejsu",
   "2fee050dedbec431": "Nie udało się uruchomić T3ther",
@@ -152,13 +138,7 @@
   "b98a6454af6f04d4": "Nieszyfrowany protokół HTTP może ujawnić Twój kod i ruch związany z przeładowywaniem na żywo. W sieciach współdzielonych korzystaj z HTTPS lub Tailscale.",
   "b99b41c2bbd45a69": "Zablokuj",
   "bc180ba81f137d59": "Dostępna aktualizacja",
-  "bc6141a0927f0417": [
-    "Po tym komunikacie nastąpi zamknięcie ",
-    ["runningApp"],
-    ". Aby kontynuować, otwórz ",
-    ["requestedApp"],
-    " samodzielnie."
-  ],
+  "bc6141a0927f0417": ["Po tym komunikacie nastąpi zamknięcie ", ["runningApp"], ". Aby kontynuować, otwórz ", ["requestedApp"], " samodzielnie."],
   "bcc8af7701664bbc": "Ten interfejs i jego przyszłe wersje mogą uzyskiwać dostęp do połączonych środowisk i uruchamiać polecenia z Twoimi uprawnieniami.",
   "be24a7c217841756": "↑ Przeciągnij T3ther na powyższą listę",
   "be924a534cb8ecc5": ["Wersja ", ["version"], " jest dostępna. Może zawierać poprawkę."],
@@ -177,15 +157,7 @@
   "cb27bf7770f47446": "Zaufaj i użyj",
   "cb7c384358c99ef5": "Cofnij",
   "cc423ba542c74378": "Odśwież",
-  "cc75dc7122f7db10": [
-    "Usługa w tle T3ther korzysta z tego katalogu domowego T3 (PID ",
-    ["pid"],
-    ", port ",
-    ["port"],
-    "). Zatrzymaj ją poleceniem `",
-    ["command"],
-    "`, a następnie otwórz T3ther ponownie. Możesz też ustawić oddzielne T3CODE_HOME i sparować się z uruchomionym serwerem."
-  ],
+  "cc75dc7122f7db10": ["Usługa w tle T3ther korzysta z tego katalogu domowego T3 (PID ", ["pid"], ", port ", ["port"], "). Zatrzymaj ją poleceniem `", ["command"], "`, a następnie otwórz T3ther ponownie. Możesz też ustawić oddzielne T3CODE_HOME i sparować się z uruchomionym serwerem."],
   "cf80c5ce72c27154": ["Wydany dla: ", ["name"]],
   "cfbdf75fdb0c8102": "Własny interfejs",
   "d0e24bc088b596e9": "Przeglądaj…",
@@ -197,17 +169,7 @@
   "e0475c1e40e72822": "Wyjście",
   "e0b83984bb26f730": "Stabilna",
   "e2bde7802b0fb8b2": ["Strona w przeglądarce chce otworzyć inną aplikację:\n\n", ["url"]],
-  "e370358afa225f8f": [
-    "Ta kompilacja ",
-    ["build"],
-    " nie może samodzielnie zaktualizować się z kanału ",
-    ["saved"],
-    ". Przełącz kanał aktualizacji z powrotem na ",
-    ["build"],
-    " albo użyj opcji Przejrzyj obok ustawienia Kanał aktualizacji, aby ponowić przełączenie na ",
-    ["saved"],
-    "."
-  ],
+  "e370358afa225f8f": ["Ta kompilacja ", ["build"], " nie może samodzielnie zaktualizować się z kanału ", ["saved"], ". Przełącz kanał aktualizacji z powrotem na ", ["build"], " albo użyj opcji Przejrzyj obok ustawienia Kanał aktualizacji, aby ponowić przełączenie na ", ["saved"], "."],
   "e53efea34895f488": "Aktualizacja gotowa",
   "e596d72661bcd5cc": "Sprawdź, czy aplikacja jest nadal zainstalowana i czy masz uprawnienia do jej otwarcia.",
   "e65bbe9fcd576a10": "OK",
@@ -217,12 +179,7 @@
   "e821adbeb7085e2f": "Później",
   "ea5807311cde5ccb": ["Ukryj ", ["appName"]],
   "ed6261c81e85b1be": "Ukryj pozostałe",
-  "ed6a9085ceb2352a": [
-    "Wersja ",
-    ["version"],
-    ". T3ther spróbuje ponownie w tle. Dzienniki: ",
-    ["logDir"]
-  ],
+  "ed6a9085ceb2352a": ["Wersja ", ["version"], ". T3ther spróbuje ponownie w tle. Dzienniki: ", ["logDir"]],
   "ee0a58945a02917c": "macOS zablokował T3ther możliwość korzystania z kamery",
   "eea5a125daab1c2e": [
     "Inny serwer T3ther, na przykład usługa w tle, korzysta z tego katalogu danych albo jest dla niego skonfigurowana starsza usługa w tle. Zatrzymaj ten serwer lub wykonaj `t3 update`. Jeśli starszy program uruchamiający nie może się zaktualizować, wykonaj `t3 service uninstall`, a opcjonalnie zainstaluj ponownie poleceniem `t3 service install` z aktualnego interfejsu CLI. Użyj `npx t3@latest`, jeśli polecenie `t3` nie istnieje lub jest nieaktualne, i do każdego polecenia przekaż `",

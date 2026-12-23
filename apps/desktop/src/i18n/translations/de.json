@@ -11,11 +11,7 @@
   "0b59c01867047580": "Einsetzen",
   "0b5b18ce5695dd0c": "Die Identität des Frontend-Servers hat sich geändert",
   "0c15fe84d7faa09e": "T3ther konnte nicht starten",
-  "0ce4afa127b42905": [
-    "Beim Wechsel wird ",
-    ["runningApp"],
-    " geschlossen. Befehle in lokalen Terminals werden beendet, und laufende Agenten können unterbrochen werden."
-  ],
+  "0ce4afa127b42905": ["Beim Wechsel wird ", ["runningApp"], " geschlossen. Befehle in lokalen Terminals werden beendet, und laufende Agenten können unterbrochen werden."],
   "0d4569fb5cff90e0": "Nach einer neueren Version wird gesucht…",
   "0d91c5bf1f88e860": "Datei",
   "0e4182e6c87a82bd": "Die verwaltete Richtlinie deiner Organisation hat den Start von T3ther verhindert. Sende die folgenden Details an deinen IT-Administrator.",
@@ -39,17 +35,7 @@
   "2a756fa33474e953": "Neu starten",
   "2d865f0f73e3358d": "Löschen",
   "2dc7e0d301279b12": "Ein anderer T3-Code-Server, etwa der Hintergrunddienst, verwendet dieses Datenverzeichnis, oder ein älterer Hintergrunddienst ist dafür eingerichtet. Stoppe diesen Server oder versuche `t3 update`. Wenn der ältere Launcher sich nicht aktualisieren kann, führe `t3 service uninstall` aus und installiere ihn optional mit `t3 service install` aus einer aktuellen CLI neu. Verwende `npx t3@latest`, wenn `t3` fehlt oder veraltet ist, und übergib jedem Befehl `--base-dir` mit dem T3-Home des Dienstes. Öffne T3ther dann erneut. Du kannst auch ein separates T3CODE_HOME setzen und mit dem laufenden Server koppeln.",
-  "2f52c4642a225553": [
-    "Der T3-Code-Hintergrunddienst verwendet dieses T3-Home (PID ",
-    ["pid"],
-    ", Port ",
-    ["port"],
-    ", Version ",
-    ["version"],
-    "). Stoppe ihn mit `",
-    ["command"],
-    "` und öffne T3ther dann erneut. Du kannst auch ein separates T3CODE_HOME setzen und mit dem laufenden Server koppeln."
-  ],
+  "2f52c4642a225553": ["Der T3-Code-Hintergrunddienst verwendet dieses T3-Home (PID ", ["pid"], ", Port ", ["port"], ", Version ", ["version"], "). Stoppe ihn mit `", ["command"], "` und öffne T3ther dann erneut. Du kannst auch ein separates T3CODE_HOME setzen und mit dem laufenden Server koppeln."],
   "2fc9e196cf9b50a6": "Fenster schließen",
   "2fcf62b16083c240": "Die Frontend-Einstellung konnte nicht gespeichert werden",
   "2fee050dedbec431": "T3ther konnte nicht gestartet werden",
@@ -152,20 +138,10 @@
   "b98a6454af6f04d4": "Über unverschlüsseltes HTTP können andere deinen Code und den Hot-Reload-Datenverkehr mitlesen. Nutze in gemeinsam genutzten Netzwerken HTTPS oder Tailscale.",
   "b99b41c2bbd45a69": "Blockieren",
   "bc180ba81f137d59": "Update verfügbar",
-  "bc6141a0927f0417": [
-    "Nach dieser Meldung wird ",
-    ["runningApp"],
-    " geschlossen. Öffne ",
-    ["requestedApp"],
-    " selbst, um fortzufahren."
-  ],
+  "bc6141a0927f0417": ["Nach dieser Meldung wird ", ["runningApp"], " geschlossen. Öffne ", ["requestedApp"], " selbst, um fortzufahren."],
   "bcc8af7701664bbc": "Dieses Frontend und künftige Änderungen können auf deine verbundenen Umgebungen zugreifen und Befehle mit deinen Berechtigungen ausführen.",
   "be24a7c217841756": "↑ Ziehe T3ther in die Liste oben",
-  "be924a534cb8ecc5": [
-    "Version ",
-    ["version"],
-    " ist verfügbar. Sie enthält möglicherweise eine Korrektur."
-  ],
+  "be924a534cb8ecc5": ["Version ", ["version"], " ist verfügbar. Sie enthält möglicherweise eine Korrektur."],
   "be9c862bf6362cf6": "Gib den vollständigen Pfad zu einem Build-Ordner mit index.html ein.",
   "bec9cd92b8557fb9": "Bedienungshilfen einrichten",
   "bfea98a52f6d0ffa": "Sprachausgabe stoppen",
@@ -181,15 +157,7 @@
   "cb27bf7770f47446": "Vertrauen und verwenden",
   "cb7c384358c99ef5": "Widerrufen",
   "cc423ba542c74378": "Neu laden",
-  "cc75dc7122f7db10": [
-    "Der T3-Code-Hintergrunddienst verwendet dieses T3-Home (PID ",
-    ["pid"],
-    ", Port ",
-    ["port"],
-    "). Stoppe ihn mit `",
-    ["command"],
-    "` und öffne T3ther dann erneut. Du kannst auch ein separates T3CODE_HOME setzen und mit dem laufenden Server koppeln."
-  ],
+  "cc75dc7122f7db10": ["Der T3-Code-Hintergrunddienst verwendet dieses T3-Home (PID ", ["pid"], ", Port ", ["port"], "). Stoppe ihn mit `", ["command"], "` und öffne T3ther dann erneut. Du kannst auch ein separates T3CODE_HOME setzen und mit dem laufenden Server koppeln."],
   "cf80c5ce72c27154": ["Ausgestellt für: ", ["name"]],
   "cfbdf75fdb0c8102": "Eigenes Frontend",
   "d0e24bc088b596e9": "Durchsuchen…",
@@ -201,17 +169,7 @@
   "e0475c1e40e72822": "Beenden",
   "e0b83984bb26f730": "Stable",
   "e2bde7802b0fb8b2": ["Eine Seite im Browser möchte eine andere Anwendung öffnen:\n\n", ["url"]],
-  "e370358afa225f8f": [
-    "Dieser ",
-    ["build"],
-    "-Build kann sich über den Kanal ",
-    ["saved"],
-    " nicht selbst aktualisieren. Stelle den Update-Kanal wieder auf ",
-    ["build"],
-    " um oder nutze Review neben Update-Kanal, um den Wechsel zu ",
-    ["saved"],
-    " erneut zu versuchen."
-  ],
+  "e370358afa225f8f": ["Dieser ", ["build"], "-Build kann sich über den Kanal ", ["saved"], " nicht selbst aktualisieren. Stelle den Update-Kanal wieder auf ", ["build"], " um oder nutze Review neben Update-Kanal, um den Wechsel zu ", ["saved"], " erneut zu versuchen."],
   "e53efea34895f488": "Update bereit",
   "e596d72661bcd5cc": "Prüfe, ob die App noch installiert ist und du sie öffnen darfst.",
   "e65bbe9fcd576a10": "OK",
@@ -221,12 +179,7 @@
   "e821adbeb7085e2f": "Später",
   "ea5807311cde5ccb": [["appName"], " ausblenden"],
   "ed6261c81e85b1be": "Andere ausblenden",
-  "ed6a9085ceb2352a": [
-    "Version ",
-    ["version"],
-    ". T3ther versucht es im Hintergrund erneut. Logs: ",
-    ["logDir"]
-  ],
+  "ed6a9085ceb2352a": ["Version ", ["version"], ". T3ther versucht es im Hintergrund erneut. Logs: ", ["logDir"]],
   "ee0a58945a02917c": "macOS hat T3ther den Zugriff auf deine Kamera verweigert",
   "eea5a125daab1c2e": [
     "Ein anderer T3-Code-Server, etwa der Hintergrunddienst, verwendet dieses Datenverzeichnis, oder ein älterer Hintergrunddienst ist dafür eingerichtet. Stoppe diesen Server oder versuche `t3 update`. Wenn der ältere Launcher sich nicht aktualisieren kann, führe `t3 service uninstall` aus und installiere ihn optional mit `t3 service install` aus einer aktuellen CLI neu. Verwende `npx t3@latest`, wenn `t3` fehlt oder veraltet ist, und übergib jedem Befehl `",

@@ -2,7 +2,7 @@ import type { ScopedThreadRef } from "@t3tools/contracts";
 import {
   HTML_RENDER_COLUMN_WIDTH,
   htmlRenderFileName,
-  htmlRenderFrameHeight,
+  htmlRenderFitHeight,
   type HtmlRenderReference,
 } from "@t3tools/shared/htmlRender";
 import { T, useGT } from "gt-react";
@@ -23,6 +23,7 @@ export function HtmlRenderDialog(props: {
   readonly src?: string | undefined;
   readonly htmlRender: HtmlRenderReference;
   readonly threadRef?: ScopedThreadRef | undefined;
+  readonly onComplete?: () => void;
   readonly onClose: () => void;
   readonly onAskForChanges?: (() => void) | undefined;
   readonly onEdit?: (() => void) | undefined;
@@ -49,7 +50,7 @@ export function HtmlRenderDialog(props: {
   const [contentHeight, setContentHeight] = useState<number>();
   // Zoom divides the page's layout width, so the page reflows to fill the card
   // at every level, and the frame is as tall as the page so only the card scrolls.
-  const height = htmlRenderFrameHeight(props.htmlRender, width / zoom, contentHeight);
+  const height = htmlRenderFitHeight(props.htmlRender, width / zoom, contentHeight);
   const download = () => {
     if (!src) return;
     void downloadHtmlPage(src, htmlRenderFileName(title)).catch((cause: unknown) => {
@@ -108,6 +109,7 @@ export function HtmlRenderDialog(props: {
                       threadRef={props.threadRef}
                       className="block size-full outline-none"
                       onContentHeight={setContentHeight}
+                      {...(props.onComplete ? { onComplete: props.onComplete } : {})}
                       onUnhandledEscape={props.onClose}
                     />
                   </div>
